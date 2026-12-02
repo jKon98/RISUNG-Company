@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>RISUNG Company</title>
 <style>
 * { box-sizing: border-box; }
@@ -10,7 +10,7 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
 body { background: #000000; user-select: none; -webkit-user-select: none; }
 input { user-select: text; -webkit-user-select: text; }
 img { -webkit-user-drag: none; user-drag: none; }
-canvas { display: block; width: 100vw; height: 100vh; }
+canvas { display: block; width: 100vw; height: 100dvh; touch-action:none; }
 #world{display:none} body.game-active #world{display:block}
 #mainMenu{position:fixed;inset:0;z-index:30;display:block;overflow:hidden;background:#c8141d;--mx:0;--my:0}
 #mainMenu.hidden{display:none}
@@ -77,10 +77,36 @@ body.game-active #settingsButton{display:block}
 #wardrobeTitle{top:18px;left:22px;font-size:25px;font-weight:800;color:#17120e}
 #wardrobeMessage{left:20px;right:20px;top:92px;text-align:center;font-size:18px;font-weight:700}
 #wardrobePreview{left:50%;top:61%;transform:translate(-50%,-50%);width:160px;height:120px;image-rendering:pixelated}
+#joy{position:fixed;z-index:15;width:116px;height:116px;display:none;pointer-events:none;transform:translate(-50%,-50%);background:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEcAAABHCAYAAABVsFofAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAKWSURBVHhe7dZRUuNAFENRds7iWNjMvEFdMeYkMYlju02r6n7R1pNU+eBtT72/v/+5R56eWyr+KLHsWyq2NjnVj1RiC3L+mFLgrUmU40ghl/Dx8XEXfbeERNtPCnULlf8p8r1Fom4rBREquBa6JxJ5GynAHJV5Fbo/J9FfKx2eovBboTxzUmNd6dAUhd0L5ZuSSutJRxoKuDfKOSW1npfMGwp2FJS3kWrPScYNBToiyl6k4mOSYUMhjow6FKn6M8mooeNHRz0aqbxcMil0uBfUp0jlZZJBoYO9oV5Fqt+XPtahXlG/IvWvSx8VOtIr6ldkguvSRzrQO+pZZIbv0uNC5r2jnkWm+C49lvFZUN8ic1ykR4VMz4Q6Z5KL9EhmZ0O9M8lFeiSzs6HemeRTelDI7Gyod5Fpfu+vpqH+mWaMo/6ZZoyj/plmjFNogzFM0A5jnKAdxjhBO4xxgnYY4wTtMMYJ2mGME7TDGCdohzFO0A7jP+SgDcY4/1D//8OU9EeZnBX1zzRjHPXPNB6nkNEZUfdM8yk9kNHZUO9McpEeyexsqHcmuUiPChmeCXXOJF+lhzI8C+pbZI6v0sNCxr2jnkWm+C49LmTeO+pZZApLHxQ60CvqV2SC29KHOtIr6lek/m3pw0KHekO9ilRfJhkUOtgL6tNI7WWSQUOHj456NFL5Z5JRoeNHRz2KVH1MMiwU4Kgof5GKz0nGDYU5CsrbSLXnJfMpCrY3yjkl1daRDkxRwL1QvimptK50aI7CboXyzEmV10lH5yj8q9D9OYm+jRRgjoqsje7OSeRtpSC3ULlHkPc1EnU/KdQ9VPoa+n4Jibe/FG4vEul4UtitSITjS+FfRU72K5V6lFieVyp9jXyysd7e/gIIrkRymkelpAAAAABJRU5ErkJggg==') center/100% 100% no-repeat}
+#joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;transform:translate(-50%,-50%);background:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEcAAABHCAYAAABVsFofAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAETSURBVHhe7dBBDoMwAANBfs7T28ueKquiKMRO6pF8A7LhqKqqqqqqqqqq+sV5nq9v47H/oX7ClfH6ntSF74zP7UFdcMT4/LrUpUaOY9ajLvPEOG4d6hJPjmPzqfgZ4/hcKnrmyMikgmeOjDwq1jFysqhQx8jJoSKdIyuDCnSOrAwq0Dmy/FRcwsjzUmEJI89LhSWMPC8VljDyvFRYwsjzUmEJI89LhSWMPC8VljDy/FSce6T5qTjnyMqgAp0jK4eKdIycLCrUMXLyqNiZIyOTCp45MnKp6Bnj+Hwq/slx7DrUJZ4Yx61HXWbkOGZd6lIjxuf3oC54Z3xuT+rCV8br/0P9hM/xaFVVVVVVVVVVVd1zHG8XtO3/vBOk0gAAAABJRU5ErkJggg==') center/100% 100% no-repeat}
+#rotateNotice{position:fixed;inset:0;z-index:70;background:#130404;color:#fff;display:none;align-items:center;justify-content:center;font:700 23px system-ui,sans-serif}
+@media (pointer:coarse){
+  #mainMenu,#joinDialog,#settingsOverlay,#wardrobeOverlay{touch-action:manipulation}
+  #nicknameCard{top:max(8px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:min(280px,39vw)}
+  #nicknameInput{font-size:clamp(13px,2.4vw,19px)}
+  #menuLogo{top:12%;width:min(190px,27vw)}
+  #menuButtonStack{top:63%;gap:3px}
+  .menuButton{width:min(150px,24vw)}
+  #roomHud{top:max(8px,env(safe-area-inset-top));font-size:clamp(13px,2.3vw,18px)}
+  #settingsButton{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:48px;height:48px}
+  #settingsWindow,#wardrobeWindow{width:min(300px,64vh,42vw)}
+  #settingsTitle{font-size:17px}
+  #settingsFields{gap:12px}
+  .settingRow{gap:5px}
+  .settingTop{font-size:14px}
+  #closeSettings,#closeWardrobe{width:40px;height:40px}
+  #accessoryGrid{gap:2px}
+  .accessoryCard{width:min(100%,68px)}
+  #joinPanel{width:min(340px,65vw)}
+  #cancelJoin{top:106%}
+}
+@media (pointer:coarse) and (orientation:portrait){#rotateNotice{display:flex}}
 </style>
 </head>
 <body>
 <canvas id="world"></canvas>
+<div id="joy"><div id="joyKnob"></div></div>
+<div id="rotateNotice">화면을 가로로 돌려주세요.</div>
 <div id="mainMenu">
   <div id="menuBackgroundLayer" aria-hidden="true"></div>
   <div id="menuTextLayer" aria-hidden="true"><div id="menuTextTrack"></div></div>
@@ -240,7 +266,7 @@ body.game-active #settingsButton{display:block}
   ];
   const buttonSize = 160;
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const buttonBox = () => ({ x: width - buttonSize - 22, y: height - buttonSize - 22, w: buttonSize, h: buttonSize });
+  const buttonBox = () => {const size=isMobile?Math.min(94,height*.25):buttonSize;return {x:width-size-(isMobile?12:22),y:height-size-(isMobile?12:22),w:size,h:size};};
   const nearCloset = () => Math.hypot(player.x - closet.x, player.y - closet.y) < interactionRange;
 const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const accessoryGrid = document.getElementById('accessoryGrid');
@@ -263,7 +289,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   }
   function openWardrobe() {
     if (!nearCloset()) return;
-    keys.clear();
+    keys.clear();stopJoy();
     renderAccessoryGrid();
     wardrobeOverlay.classList.add('open');
     wardrobeOverlay.setAttribute('aria-hidden','false');
@@ -283,22 +309,18 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     setTimeout(()=>{
       button.classList.remove('tap');
       button.disabled=false;
+      playSound(clickSound);
       action();
     },65);
   }
-  document.addEventListener('pointerdown',event=>{
-    playMusic();
+  document.addEventListener('pointerdown',playMusic);
+  document.addEventListener('click',event=>{
     const button=event.target.closest('button');
-    if(button){
-      if(button.closest('#settingsWindow,#wardrobeWindow,#joinPanel'))playSound(pencilSound);
-      else playSound(clickSound);
-    }
+    if(!button || button.disabled || button.matches('.accessoryCard,#createRoomButton,#showJoinButton'))return;
+    playSound(clickSound);
   });
-  document.addEventListener('keydown',event=>{
-    if(event.key==='Enter'||event.key===' '){
-      const button=event.target.closest('button');
-      if(button)playSound(button.closest('#settingsWindow,#wardrobeWindow,#joinPanel')?pencilSound:clickSound);
-    }
+  document.addEventListener('click',event=>{
+    if(event.target.closest('.accessoryCard'))playSound(pencilSound);
   });
   playMusic();
 
@@ -334,7 +356,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     moveSpeedSlider.disabled = !editable;
     visionSlider.disabled = !editable;
   }
-  function openSettings() { if (!gameActive) return; keys.clear(); applyRoomSettings(roomSettings); syncSettingsPermissions(); settingsOverlay.classList.add('open'); settingsOverlay.setAttribute('aria-hidden','false'); }
+  function openSettings() { if (!gameActive) return; stopJoy(); keys.clear(); applyRoomSettings(roomSettings); syncSettingsPermissions(); settingsOverlay.classList.add('open'); settingsOverlay.setAttribute('aria-hidden','false'); }
   function closeSettings() { settingsOverlay.classList.remove('open'); settingsOverlay.setAttribute('aria-hidden','true'); }
   function sendRoomSettings() {
     applyRoomSettings({ speed: moveSpeedSlider.value, vision: visionSlider.value });
@@ -342,7 +364,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if (multiplayer.socket && multiplayer.socket.readyState === WebSocket.OPEN) multiplayer.socket.send(JSON.stringify({ type:'settings', speed: roomSettings.speed, vision: roomSettings.vision }));
   }
   function resetToMainMenu() {
-    gameActive = false; roomCode = null; isRoomOwner = false;
+    stopJoy();gameActive = false; roomCode = null; isRoomOwner = false;
     remotePlayers.clear(); multiplayer.id = null; multiplayer.networkTimer = 0;
     document.body.classList.remove('game-active');
     mainMenu.classList.remove('hidden'); menuStatus.textContent = ''; roomHud.textContent = '';
@@ -414,8 +436,15 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     });
     socket.addEventListener('error',()=>{});
   }
-  document.getElementById('createRoomButton').addEventListener('click',event=>animateMenuButtonTap(event.currentTarget,createRoom));
-  document.getElementById('showJoinButton').addEventListener('click',event=>animateMenuButtonTap(event.currentTarget,()=>{joinError.textContent='';joinDialog.classList.add('open');joinDialog.setAttribute('aria-hidden','false');roomCodeInput.focus();}));
+  function enterFullscreen(){
+    if(!isMobile)return;
+    const lock=()=>{if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});};
+    if(!document.fullscreenElement && document.documentElement.requestFullscreen){
+      document.documentElement.requestFullscreen().then(lock).catch(()=>{});
+    }else lock();
+  }
+  document.getElementById('createRoomButton').addEventListener('click',event=>{enterFullscreen();animateMenuButtonTap(event.currentTarget,createRoom);});
+  document.getElementById('showJoinButton').addEventListener('click',event=>{enterFullscreen();animateMenuButtonTap(event.currentTarget,()=>{joinError.textContent='';joinDialog.classList.add('open');joinDialog.setAttribute('aria-hidden','false');roomCodeInput.focus();});});
   joinForm.addEventListener('submit',event=>{event.preventDefault();joinRoom();});
   document.getElementById('cancelJoin').addEventListener('click',()=>{joinDialog.classList.remove('open');joinDialog.setAttribute('aria-hidden','true');});
   roomCodeInput.addEventListener('input',()=>{roomCodeInput.value=roomCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
@@ -435,11 +464,33 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   window.addEventListener('keydown',event=>{if(event.key==='Escape'){if(settingsOverlay.classList.contains('open')){closeSettings(); return;} if(wardrobeOverlay.classList.contains('open'))closeWardrobe();}});
   applyRoomSettings(defaultRoomSettings);
   syncSettingsPermissions();
-  function interact() { if(nearCloset())playSound(pencilSound); openWardrobe(); }
-canvas.addEventListener('pointerdown', event => {
+  function interact() { if(nearCloset()){playSound(clickSound);openWardrobe();} }
+  const joy=document.getElementById('joy');
+  const joyKnob=document.getElementById('joyKnob');
+  let joyId=null,joyX=0,joyY=0,joyDx=0,joyDy=0;
+  function stopJoy(){joyId=null;joyDx=0;joyDy=0;joy.style.display='none';}
+  canvas.addEventListener('pointerdown', event => {
+    if(!gameActive || settingsOverlay.classList.contains('open') || wardrobeOverlay.classList.contains('open'))return;
     const rect=canvas.getBoundingClientRect(), x=event.clientX-rect.left, y=event.clientY-rect.top, b=buttonBox();
-    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h) interact();
+    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){interact();return;}
+    if(!isMobile || joyId!==null)return;
+    event.preventDefault();
+    joyId=event.pointerId;joyX=event.clientX;joyY=event.clientY;
+    joy.style.left=joyX+'px';joy.style.top=joyY+'px';joy.style.display='block';
+    joyDx=0;joyDy=0;joyKnob.style.left='50%';joyKnob.style.top='50%';
+    canvas.setPointerCapture(event.pointerId);
   });
+  canvas.addEventListener('pointermove',event=>{
+    if(event.pointerId!==joyId)return;
+    event.preventDefault();
+    const x=event.clientX-joyX,y=event.clientY-joyY,len=Math.hypot(x,y),scale=Math.min(len,45)/(len||1);
+    joyDx=x*scale/45;joyDy=y*scale/45;
+    joyKnob.style.left=`calc(50% + ${x*scale}px)`;
+    joyKnob.style.top=`calc(50% + ${y*scale}px)`;
+  });
+  canvas.addEventListener('pointerup',event=>{if(event.pointerId===joyId)stopJoy();});
+  canvas.addEventListener('pointercancel',event=>{if(event.pointerId===joyId)stopJoy();});
+
   window.addEventListener('keydown', event => { if (gameActive && event.key.toLowerCase() === 'e') interact(); });
 
   function resize() {
@@ -493,12 +544,13 @@ canvas.addEventListener('pointerdown', event => {
     if (keys.has('arrowright') || keys.has('d')) dx += 1;
     if (keys.has('arrowup') || keys.has('w')) dy -= 1;
     if (keys.has('arrowdown') || keys.has('s')) dy += 1;
+    dx += joyDx;dy += joyDy;
 
     const moving = gameActive && !wardrobeOverlay.classList.contains('open') && !settingsOverlay.classList.contains('open') && (dx !== 0 || dy !== 0);
     if (moving) {
       const length = Math.hypot(dx, dy);
-      dx /= length;
-      dy /= length;
+      dx /= Math.max(1,length);
+      dy /= Math.max(1,length);
       player.x += dx * roomSettings.speed * dt;
       player.y += dy * roomSettings.speed * dt;
       if (dx < 0) player.facing = 1;
