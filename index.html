@@ -240,6 +240,8 @@ body.game-active #settingsButton{display:block}
   frames[2].src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAD0AAABHCAYAAAC0209OAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAKHSURBVHhe7ZeBjcIwDEWzE+vcGkzEOuzEKRWpov+dNLGdisq19KTThyZ+daBc+nw+KRoURICCCFAQAQoiQEEEKIgABRGgIAIUeJJSeqSU8h8jPPD6VVDgwaRsi2U3gQIrTsIbuLYXFFjBxjPv9zsLNCu/jtd8WTJtCqzMyEp1hjgFVuqGNSVNHfewQoEVq3SpW1rYxwIFVm5pQ11CWno+awu/zHAvKxRokIQt0sI6tKcFCo5oCSKaZ3QpWOu85/SoHGKRLYVreotTsL/AGx/iIZwLP9MVLvIU7C8oJu0lnasjnjHJUzBK66Z41oH4xvP5zG+l/npQMAvKe0671Ii8QPM0UKABN1xVs/LY594vBhpw2mdWPt4oe4p0xlt6dqoCa493pt7QowSJGZrC29IYaKk39ShBZISu7N4rBlpWSuNeVijQcks71C0t7GeBAi23tEPd0sJ+FijQsOJn6BWk9wa9/suq1xz90TEKBRq8p5wLf3vjnhYo0ABToYkXgZlTcEnpWhKaPywU/knpDH6Z1eKz0rjGT36ma1ry5Qb0Cm/QCuEMBR60xHt1lnCGAi8EAfTcqyF8Sem/WqB3tAXZ+kbR2lYo8EJoXiyc8uv1wutobSsUeFE33poyCkqPuBVHnAIP8IsMC6d7IO0uToEH2PSIcC1+8B7zDaDACk4Zj7YgIdITxz1nocACCn8b3KohsU1Nuq7Qu04LBRawuTLlRuM0sZ68gFqcAgt1U0fCvaZH5fG6USjQMtpoT3Z2PbxmFAo0jDT4ZUh4Yu3p9bY1MdAgNIOomoM9RHl83wgUaMBGPGVrBHHV+hRo8GrmLCiIAAURoCACFESAgghQEAEKIkBBBCiIwD8jLqgTf5zqfQAAAABJRU5ErkJggg==';
   frames[3].src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAD0AAABHCAYAAAC0209OAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAJfSURBVHhe7ZcLbsMgEES5U86WW+ZOqYjqiM4smP3gOF2v9KRqMLAvOHZans9nyQYFGaAgAxRkgIIMUJABCjJAQQYoiKSUciul1D9muOH8VVAQgVK2x7IPgQIvQcIvcO0oKPCCjVcej0cV6FYdxzm/LDltCrxoZKU6QpwCL23DlpJOHffwQoEXr/RWl7SwjwcKvFzSjvoKaen9bC18mOFeXiiwIAl7pIV1aE8PFOzRE0Qs7+itYK3j3tOzcohHditcM1qcgvcAb7xLhHAt/E43hMhT8B4wnHSUdK2BeMUlT8EsvQ8lsnbEX9zv93op9TeCAi0oH3naW83IC3TvBgos4IarSiuPfb77xcACnvaRVW9vlD1EuhItrT1VgbW3d6XdMKIECQ1d4dfSGFhpN40oQWSGoey7VwysrJTGvbxQYOWSDqhLWtjPAwVWLumAuqSF/TxQoAV/gv57aUk46r8sWHfqR8csFMwiCUedci387Y37e6Bgj55stHStj0uPZKNuaamaEw+7xSmQ6AmvlN1qxWlTIIGyRwnXOpW0RhwfSpo1Pikt3t7Y+EhuxEi8vQ77skLBiD15Dz3x9hrsxwoFMxjl/zx9pTUk8XYc+7BCgRap+dlGpbkoPruWBgosSM1rGsU5rTiMhbyrKbDSE8frJKS5mzjmONcCBV6sTfbE8Y2A8yxQ4AWbx/EROHcTt67Xg4IImubV30FJ/CukveyIqz9IhIKzMBLHa7VQcDZQOIs0nTheo4WCM4LiOK6FgrPieSMgFGSAggxQkAEKMkBBBijIAAUZoCADFGSAggz8AOa6KaGoazJWAAAAAElFTkSuQmCC';
 
+  const footShadow = new Image();
+  footShadow.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAC4AAAAKCAYAAADLhGwXAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAABFSURBVEhLYxgRoL6+/j8tMdQa0gE2wwYThjoTAbApGsx4SDoahkcdTm88JJML2NHIAJuiwYShziQeYDOElhhqLR7AwAAAN295lsTIns0AAAAASUVORK5CYII=';
   let width = 0, height = 0, dpr = 1;
   const player = { x: 0, y: 0, angle: 0, distance: 0, facing: 1 };  let gameActive = false, roomCode = null;
   const remotePlayers = new Map();
@@ -274,6 +276,45 @@ body.game-active #settingsButton{display:block}
     const top=closet.y+closet.height/2-39, bottom=closet.y+closet.height/2+5;
     const nx=Math.max(left,Math.min(right,x)), ny=Math.max(top,Math.min(bottom,y));
     return (x-nx)**2+(y-ny)**2 < footR**2;
+  }
+  function syncRemotePlayers(list=[]){
+    const seen=new Set();
+    for(const peer of list){
+      if(!peer || peer.id===multiplayer.id) continue;
+      seen.add(peer.id);
+      const existing=remotePlayers.get(peer.id);
+      if(existing){
+        existing.targetX=Number.isFinite(peer.x)?peer.x:existing.targetX;
+        existing.targetY=Number.isFinite(peer.y)?peer.y:existing.targetY;
+        existing.facing=peer.facing===-1?-1:1;
+        existing.frame=Number.isInteger(peer.frame)?peer.frame:0;
+        existing.hatIndex=Number.isInteger(peer.hatIndex)?peer.hatIndex:-1;
+        existing.nickname=peer.nickname||existing.nickname||peer.id;
+      }else{
+        remotePlayers.set(peer.id,{...peer,renderX:peer.x,renderY:peer.y,targetX:peer.x,targetY:peer.y,nickname:peer.nickname||peer.id});
+      }
+    }
+    for(const id of [...remotePlayers.keys()]) if(!seen.has(id)) remotePlayers.delete(id);
+  }
+  function updateRemotePlayers(dt){
+    const follow=Math.min(1, dt*10);
+    for(const peer of remotePlayers.values()){
+      if(!Number.isFinite(peer.renderX)) peer.renderX=peer.targetX??peer.x??0;
+      if(!Number.isFinite(peer.renderY)) peer.renderY=peer.targetY??peer.y??0;
+      peer.renderX += ((peer.targetX??peer.x??peer.renderX) - peer.renderX) * follow;
+      peer.renderY += ((peer.targetY??peer.y??peer.renderY) - peer.renderY) * follow;
+      peer.x = peer.renderX;
+      peer.y = peer.renderY;
+    }
+  }
+  function drawFootShadow(x,y){
+    if(!footShadow.complete || !footShadow.naturalWidth) return;
+    ctx.save();
+    ctx.globalAlpha=.38;
+    ctx.imageSmoothingEnabled=true;
+    const w=58, h=12;
+    ctx.drawImage(footShadow, x-w/2, y-h/2-3, w, h);
+    ctx.restore();
   }
 const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const accessoryGrid = document.getElementById('accessoryGrid');
@@ -420,13 +461,11 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         isRoomOwner = message.ownerId === multiplayer.id;
         applyRoomSettings(message.settings || defaultRoomSettings);
         if(message.spawn){player.x=message.spawn.x;player.y=message.spawn.y;}
-        remotePlayers.clear();
-        for(const peer of message.players||[]) if(peer.id!==multiplayer.id) remotePlayers.set(peer.id,peer);
+        syncRemotePlayers(message.players||[]);
         updateRoomHud();
         syncSettingsPermissions();
       } else if(message.type==='players') {
-        remotePlayers.clear();
-        for(const peer of message.players||[]) if(peer.id!==multiplayer.id) remotePlayers.set(peer.id,peer);
+        syncRemotePlayers(message.players||[]);
         isRoomOwner = message.ownerId === multiplayer.id;
         updateRoomHud();
         syncSettingsPermissions();
@@ -534,19 +573,23 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
 
   let previous = performance.now();
   function drawPeer(peer) {
+      const px=Number.isFinite(peer.renderX)?peer.renderX:peer.x;
+      const py=Number.isFinite(peer.renderY)?peer.renderY:peer.y;
+      drawFootShadow(px,py);
       const sprite=frames[Number.isInteger(peer.frame)?Math.max(0,Math.min(3,peer.frame)):0];
       if(!sprite.complete||!sprite.naturalWidth)return;
       const facing=peer.facing===-1?-1:1;
-      ctx.save();ctx.translate(peer.x,peer.y);ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;
+      ctx.save();ctx.translate(px,py);ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;
       ctx.drawImage(sprite,-spriteWidth/2,-spriteHeight,spriteWidth,spriteHeight);
       const hatIndex=Number.isInteger(peer.hatIndex)?peer.hatIndex:-1, hat=hatParts[hatIndex];
       if(hat){const frameOffset=(peer.frame===2)?1:0;const hatImg=assets['hats.png'];if(hatImg.complete&&hatImg.naturalWidth){if(hatIndex===5){ctx.save();ctx.scale(facing,1);const blueDx=hat.dx+(facing===-1?2:0);ctx.drawImage(hatImg,hat.x,hat.y,hat.w,hat.h,-hat.w/2+blueDx,-spriteHeight+hat.headY-hat.h+frameOffset,hat.w,hat.h);ctx.restore();}else{ctx.drawImage(hatImg,hat.x,hat.y,hat.w,hat.h,-hat.w/2+hat.dx,-spriteHeight+hat.headY-hat.h+frameOffset,hat.w,hat.h);}}}
       ctx.restore();
-      ctx.save();ctx.fillStyle='#ffffff';ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=3;ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='center';const peerName=(peer.nickname||peer.id||'').slice(0,12);ctx.strokeText(peerName,peer.x,peer.y-spriteHeight-10);ctx.fillText(peerName,peer.x,peer.y-spriteHeight-10);ctx.restore();
+      ctx.save();ctx.fillStyle='#ffffff';ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=3;ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='center';const peerName=(peer.nickname||peer.id||'').slice(0,12);ctx.strokeText(peerName,px,py-spriteHeight-10);ctx.fillText(peerName,px,py-spriteHeight-10);ctx.restore();
   }
   function drawLocal(frame){
     const img = frames[frame];
     if (img.complete && img.naturalWidth) {
+      drawFootShadow(player.x,player.y);
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.scale(player.facing, 1);
@@ -593,6 +636,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if (keys.has('arrowdown') || keys.has('s')) dy += 1;
     dx += joyDx;dy += joyDy;
 
+    updateRemotePlayers(dt);
     const moving = gameActive && !wardrobeOverlay.classList.contains('open') && !settingsOverlay.classList.contains('open') && (dx !== 0 || dy !== 0);
     if (moving) {
       const length = Math.hypot(dx, dy);
@@ -621,7 +665,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     ctx.save();
     ctx.translate(width / 2, height / 2);
     ctx.scale(baseCameraZoom * (100 / roomSettings.vision), baseCameraZoom * (100 / roomSettings.vision));
-    ctx.translate(-player.x, -player.y);
+    ctx.translate(-player.x, -player.y + spriteHeight / 2 + 8);
 
     // Repeat alternating normal and horizontally mirrored plank tiles.
     ctx.imageSmoothingEnabled = false;
@@ -652,7 +696,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       multiplayer.socket.send(JSON.stringify({type:'state',x:player.x,y:player.y,facing:player.facing,frame,hatIndex}));
     }
     const items=[{y:closet.y+closet.height/2,draw:drawCloset},{y:player.y,draw:()=>drawLocal(frame)}];
-    for(const peer of remotePlayers.values())items.push({y:peer.y,draw:()=>drawPeer(peer)});
+    for(const peer of remotePlayers.values())items.push({y:(Number.isFinite(peer.renderY)?peer.renderY:peer.y),draw:()=>drawPeer(peer)});
     items.sort((a,b)=>a.y-b.y);
     for(const item of items)item.draw();
     ctx.restore();
