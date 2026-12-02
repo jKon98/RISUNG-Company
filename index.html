@@ -267,7 +267,14 @@ body.game-active #settingsButton{display:block}
   const buttonSize = 160;
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const buttonBox = () => {const size=isMobile?Math.min(94,height*.25):buttonSize;return {x:width-size-(isMobile?12:22),y:height-size-(isMobile?12:22),w:size,h:size};};
-  const nearCloset = () => Math.hypot(player.x - closet.x, player.y - closet.y) < interactionRange;
+  const nearCloset = () => Math.hypot(player.x - closet.x, player.y - (closet.y + closet.height/2 - 20)) < interactionRange;
+  const footR = 13;
+  function blocked(x,y){
+    const left=closet.x-closet.width*.39, right=closet.x+closet.width*.39;
+    const top=closet.y+closet.height/2-39, bottom=closet.y+closet.height/2+5;
+    const nx=Math.max(left,Math.min(right,x)), ny=Math.max(top,Math.min(bottom,y));
+    return (x-nx)**2+(y-ny)**2 < footR**2;
+  }
 const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const accessoryGrid = document.getElementById('accessoryGrid');
   const accessoryNames = ['갈색 모자','노란 머리','검은 모자','뿔','새싹','67'];
@@ -452,27 +459,27 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   mainMenu.addEventListener('mousemove',event=>{ if(mainMenu.classList.contains('hidden')) return; const rect=mainMenu.getBoundingClientRect(); const mx=((event.clientX-rect.left)/rect.width-.5)*2; const my=((event.clientY-rect.top)/rect.height-.5)*2; mainMenu.style.setProperty('--mx', mx.toFixed(4)); mainMenu.style.setProperty('--my', my.toFixed(4)); });
   mainMenu.addEventListener('mouseleave',()=>{ mainMenu.style.setProperty('--mx','0'); mainMenu.style.setProperty('--my','0'); });
   document.addEventListener('dragstart',event=>{if(event.target instanceof HTMLImageElement)event.preventDefault();});
-  joinDialog.addEventListener('click',event=>{if(event.target===joinDialog){joinDialog.classList.remove('open');joinDialog.setAttribute('aria-hidden','true');}});
+
   settingsButton.addEventListener('click', openSettings);
   document.getElementById('closeSettings').addEventListener('click', closeSettings);
-  settingsOverlay.addEventListener('click', event=>{ if (event.target === settingsOverlay) closeSettings(); });
+
   moveSpeedSlider.addEventListener('input', ()=>{ applyRoomSettings({ speed: moveSpeedSlider.value }); sendRoomSettings(); });
   visionSlider.addEventListener('input', ()=>{ applyRoomSettings({ vision: visionSlider.value }); sendRoomSettings(); });
   document.getElementById('leaveRoomButton').addEventListener('click', leaveRoom);
   document.getElementById('closeWardrobe').addEventListener('click',closeWardrobe);
-  wardrobeOverlay.addEventListener('click',event=>{if(event.target===wardrobeOverlay)closeWardrobe();});
+
   window.addEventListener('keydown',event=>{if(event.key==='Escape'){if(settingsOverlay.classList.contains('open')){closeSettings(); return;} if(wardrobeOverlay.classList.contains('open'))closeWardrobe();}});
   applyRoomSettings(defaultRoomSettings);
   syncSettingsPermissions();
-  function interact() { if(nearCloset()){playSound(clickSound);openWardrobe();} }
+  function interact() { if(!gameActive || wardrobeOverlay.classList.contains('open') || settingsOverlay.classList.contains('open'))return; if(nearCloset()){playSound(clickSound);openWardrobe();} }
   const joy=document.getElementById('joy');
   const joyKnob=document.getElementById('joyKnob');
-  let joyId=null,joyX=0,joyY=0,joyDx=0,joyDy=0;
+  let joyId=null,joyX=0,joyY=0,joyDx=0,joyDy=0,interactId=null;
   function stopJoy(){joyId=null;joyDx=0;joyDy=0;joy.style.display='none';}
   canvas.addEventListener('pointerdown', event => {
     if(!gameActive || settingsOverlay.classList.contains('open') || wardrobeOverlay.classList.contains('open'))return;
     const rect=canvas.getBoundingClientRect(), x=event.clientX-rect.left, y=event.clientY-rect.top, b=buttonBox();
-    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){interact();return;}
+    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){event.preventDefault();interactId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;}
     if(!isMobile || joyId!==null)return;
     event.preventDefault();
     joyId=event.pointerId;joyX=event.clientX;joyY=event.clientY;
@@ -488,10 +495,13 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     joyKnob.style.left=`calc(50% + ${x*scale}px)`;
     joyKnob.style.top=`calc(50% + ${y*scale}px)`;
   });
-  canvas.addEventListener('pointerup',event=>{if(event.pointerId===joyId)stopJoy();});
-  canvas.addEventListener('pointercancel',event=>{if(event.pointerId===joyId)stopJoy();});
+  canvas.addEventListener('pointerup',event=>{
+    if(event.pointerId===interactId){interactId=null;event.preventDefault();const b=buttonBox(),r=canvas.getBoundingClientRect(),x=event.clientX-r.left,y=event.clientY-r.top;if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)interact();return;}
+    if(event.pointerId===joyId)stopJoy();
+  });
+  canvas.addEventListener('pointercancel',event=>{if(event.pointerId===interactId)interactId=null;if(event.pointerId===joyId)stopJoy();});
 
-  window.addEventListener('keydown', event => { if (gameActive && event.key.toLowerCase() === 'e') interact(); });
+  window.addEventListener('keydown', event => { if (gameActive && event.key.toLowerCase() === 'e' && !event.repeat) interact(); });
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -504,8 +514,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       player.x = mapWidth / 2;
       player.y = mapHeight / 2;
     }
-    player.x = Math.max(wallThickness + spriteWidth / 2, Math.min(mapWidth - wallThickness - spriteWidth / 2, player.x));
-    player.y = Math.max(wallThickness + spriteHeight / 2, Math.min(mapHeight - wallThickness - spriteHeight / 2, player.y));
+    player.x = Math.max(wallThickness + footR, Math.min(mapWidth - wallThickness - footR, player.x));
+    player.y = Math.max(wallThickness + footR, Math.min(mapHeight - wallThickness - footR, player.y));
   }
   window.addEventListener('resize', resize);
   resize();
@@ -523,20 +533,57 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   window.addEventListener('blur', () => keys.clear());
 
   let previous = performance.now();
-  function drawRemotePlayers() {
-    for(const peer of remotePlayers.values()){
+  function drawPeer(peer) {
       const sprite=frames[Number.isInteger(peer.frame)?Math.max(0,Math.min(3,peer.frame)):0];
-      if(!sprite.complete||!sprite.naturalWidth)continue;
+      if(!sprite.complete||!sprite.naturalWidth)return;
       const facing=peer.facing===-1?-1:1;
       ctx.save();ctx.translate(peer.x,peer.y);ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(sprite,-spriteWidth/2,-spriteHeight/2,spriteWidth,spriteHeight);
+      ctx.drawImage(sprite,-spriteWidth/2,-spriteHeight,spriteWidth,spriteHeight);
       const hatIndex=Number.isInteger(peer.hatIndex)?peer.hatIndex:-1, hat=hatParts[hatIndex];
-      if(hat){const frameOffset=(peer.frame===2)?1:0;const hatImg=assets['hats.png'];if(hatImg.complete&&hatImg.naturalWidth){if(hatIndex===5){ctx.save();ctx.scale(facing,1);const blueDx=hat.dx+(facing===-1?2:0);ctx.drawImage(hatImg,hat.x,hat.y,hat.w,hat.h,-hat.w/2+blueDx,-spriteHeight/2+hat.headY-hat.h+frameOffset,hat.w,hat.h);ctx.restore();}else{ctx.drawImage(hatImg,hat.x,hat.y,hat.w,hat.h,-hat.w/2+hat.dx,-spriteHeight/2+hat.headY-hat.h+frameOffset,hat.w,hat.h);}}}
+      if(hat){const frameOffset=(peer.frame===2)?1:0;const hatImg=assets['hats.png'];if(hatImg.complete&&hatImg.naturalWidth){if(hatIndex===5){ctx.save();ctx.scale(facing,1);const blueDx=hat.dx+(facing===-1?2:0);ctx.drawImage(hatImg,hat.x,hat.y,hat.w,hat.h,-hat.w/2+blueDx,-spriteHeight+hat.headY-hat.h+frameOffset,hat.w,hat.h);ctx.restore();}else{ctx.drawImage(hatImg,hat.x,hat.y,hat.w,hat.h,-hat.w/2+hat.dx,-spriteHeight+hat.headY-hat.h+frameOffset,hat.w,hat.h);}}}
       ctx.restore();
-      ctx.save();ctx.fillStyle='#ffffff';ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=3;ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='center';const peerName=(peer.nickname||peer.id||'').slice(0,12);ctx.strokeText(peerName,peer.x,peer.y-spriteHeight/2-10);ctx.fillText(peerName,peer.x,peer.y-spriteHeight/2-10);ctx.restore();
+      ctx.save();ctx.fillStyle='#ffffff';ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=3;ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='center';const peerName=(peer.nickname||peer.id||'').slice(0,12);ctx.strokeText(peerName,peer.x,peer.y-spriteHeight-10);ctx.fillText(peerName,peer.x,peer.y-spriteHeight-10);ctx.restore();
+  }
+  function drawLocal(frame){
+    const img = frames[frame];
+    if (img.complete && img.naturalWidth) {
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.scale(player.facing, 1);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, -spriteWidth / 2, -spriteHeight, spriteWidth, spriteHeight);
+      const visibleHat = currentHat;
+      const frameHatY = frame === 2 ? 1 : 0;
+      if (visibleHat) {
+        const hats = assets['hats.png'];
+        if (hats.complete && hats.naturalWidth) {
+          if (hatParts.indexOf(visibleHat) === 5) {
+            ctx.save();
+            ctx.scale(player.facing, 1);
+            const blueDx = visibleHat.dx + (player.facing === -1 ? 2 : 0);
+            ctx.drawImage(hats, visibleHat.x, visibleHat.y, visibleHat.w, visibleHat.h, -visibleHat.w/2 + blueDx, -spriteHeight + visibleHat.headY - visibleHat.h + frameHatY, visibleHat.w, visibleHat.h);
+            ctx.restore();
+          } else {
+            ctx.drawImage(hats, visibleHat.x, visibleHat.y, visibleHat.w, visibleHat.h, -visibleHat.w/2 + visibleHat.dx, -spriteHeight + visibleHat.headY - visibleHat.h + frameHatY, visibleHat.w, visibleHat.h);
+          }
+        }
+      }
+      ctx.restore();
+      ctx.save();ctx.fillStyle='#ffffff';ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=3;ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='center';const myName=nicknameInput.value.slice(0,12);ctx.strokeText(myName,player.x,player.y-spriteHeight-10);ctx.fillText(myName,player.x,player.y-spriteHeight-10);ctx.restore();
     }
-  }  function loop(now) {
-    const dt = Math.min((now - previous) / 1000, 0.04);
+
+  }
+  function drawCloset(){
+    const closetImg = assets['cloth.png'];
+    if (closetImg.complete && closetImg.naturalWidth) {
+      ctx.imageSmoothingEnabled = false;
+      if (nearCloset() && closetOutline) {
+        ctx.drawImage(closetOutline, closet.x - closet.width/2 - 2, closet.y - closet.height/2 - 2, closet.width + 4, closet.height + 4);
+      }
+      ctx.drawImage(closetImg, closet.x - closet.width/2, closet.y - closet.height/2, closet.width, closet.height);
+    }
+  }
+  function loop(now) {    const dt = Math.min((now - previous) / 1000, 0.04);
     previous = now;
 
     let dx = 0, dy = 0;
@@ -551,8 +598,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       const length = Math.hypot(dx, dy);
       dx /= Math.max(1,length);
       dy /= Math.max(1,length);
-      player.x += dx * roomSettings.speed * dt;
-      player.y += dy * roomSettings.speed * dt;
+      const nx=player.x+dx*roomSettings.speed*dt;
+      const ny=player.y+dy*roomSettings.speed*dt;
+      if(!blocked(nx,player.y))player.x=nx;
+      if(!blocked(player.x,ny))player.y=ny;
       if (dx < 0) player.facing = 1;
       else if (dx > 0) player.facing = -1;
       player.angle = Math.atan2(dy, dx);
@@ -560,8 +609,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
 
     // Keep the player inside the map boundaries.
-    player.x = Math.max(wallThickness + spriteWidth / 2, Math.min(mapWidth - wallThickness - spriteWidth / 2, player.x));
-    player.y = Math.max(wallThickness + spriteHeight / 2, Math.min(mapHeight - wallThickness - spriteHeight / 2, player.y));
+    player.x = Math.max(wallThickness + footR, Math.min(mapWidth - wallThickness - footR, player.x));
+    player.y = Math.max(wallThickness + footR, Math.min(mapHeight - wallThickness - footR, player.y));
 
     // The area outside the map is gray.
     ctx.clearRect(0, 0, width, height);
@@ -594,13 +643,6 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       if (pictureImg.complete && pictureImg.naturalWidth) {
         ctx.drawImage(pictureImg, picture.x-picture.width/2, picture.y, picture.width, picture.height);
       }
-    }    const closetImg = assets['cloth.png'];
-    if (closetImg.complete && closetImg.naturalWidth) {
-      ctx.imageSmoothingEnabled = false;
-      if (nearCloset() && closetOutline) {
-        ctx.drawImage(closetOutline, closet.x - closet.width/2 - 2, closet.y - closet.height/2 - 2, closet.width + 4, closet.height + 4);
-      }
-      ctx.drawImage(closetImg, closet.x - closet.width/2, closet.y - closet.height/2, closet.width, closet.height);
     }
     const frame = moving ? Math.floor(player.distance / 30) % 4 : 0;
     multiplayer.networkTimer+=dt;
@@ -609,34 +651,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       const hatIndex=hatParts.indexOf(currentHat);
       multiplayer.socket.send(JSON.stringify({type:'state',x:player.x,y:player.y,facing:player.facing,frame,hatIndex}));
     }
-    const img = frames[frame];
-    if (img.complete && img.naturalWidth) {
-      ctx.save();
-      ctx.translate(player.x, player.y);
-      // Keep the sprite upright; only mirror left/right movement.
-      ctx.scale(player.facing, 1);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, -spriteWidth / 2, -spriteHeight / 2, spriteWidth, spriteHeight);
-      const visibleHat = currentHat;
-      const frameHatY = frame === 2 ? 1 : 0;
-      if (visibleHat) {
-        const hats = assets['hats.png'];
-        if (hats.complete && hats.naturalWidth) {
-          if (hatParts.indexOf(visibleHat) === 5) {
-            ctx.save();
-            ctx.scale(player.facing, 1); // cancel the character mirror for this accessory
-            const blueDx = visibleHat.dx + (player.facing === -1 ? 2 : 0);
-            ctx.drawImage(hats, visibleHat.x, visibleHat.y, visibleHat.w, visibleHat.h, -visibleHat.w/2 + blueDx, -spriteHeight/2 + visibleHat.headY - visibleHat.h + frameHatY, visibleHat.w, visibleHat.h);
-            ctx.restore();
-          } else {
-            ctx.drawImage(hats, visibleHat.x, visibleHat.y, visibleHat.w, visibleHat.h, -visibleHat.w/2 + visibleHat.dx, -spriteHeight/2 + visibleHat.headY - visibleHat.h + frameHatY, visibleHat.w, visibleHat.h);
-          }
-        }
-      }
-      ctx.restore();
-      ctx.save();ctx.fillStyle='#ffffff';ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=3;ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='center';const myName=nicknameInput.value.slice(0,12);ctx.strokeText(myName,player.x,player.y-spriteHeight/2-10);ctx.fillText(myName,player.x,player.y-spriteHeight/2-10);ctx.restore();
-    }
-    drawRemotePlayers();
+    const items=[{y:closet.y+closet.height/2,draw:drawCloset},{y:player.y,draw:()=>drawLocal(frame)}];
+    for(const peer of remotePlayers.values())items.push({y:peer.y,draw:()=>drawPeer(peer)});
+    items.sort((a,b)=>a.y-b.y);
+    for(const item of items)item.draw();
     ctx.restore();
     const button = buttonBox(); const hand = assets['interect.png'];
     if (hand.complete && hand.naturalWidth) {
