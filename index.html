@@ -419,40 +419,58 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     }
     for(const obj of matchProps)if(obj.ground&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))drawMatchProp(obj);
   }
-  const matchEdgeLookup=new Set(matchEdges.map(e=>`${e.side}:${e.x}:${e.y}`));
-  function hasMatchEdge(side,x,y){return matchEdgeLookup.has(`${side}:${x}:${y}`);}
+  const horizontalEdges=new Map(), verticalEdges=new Set();
+  const wallKey=(x,y)=>`${x}:${y}`;
+  for(const edge of matchEdges){
+    const {x,y,side}=edge;
+    if(side==='north'||side==='south'){
+      const key=wallKey(x,y+(side==='south'?matchTile:0));
+      if(!horizontalEdges.has(key))horizontalEdges.set(key,[]);
+      horizontalEdges.get(key).push(edge);
+    }else verticalEdges.add(wallKey(x+(side==='east'?matchTile:0),y));
+  }
+  function horizontalAt(x,y){
+    return [...(horizontalEdges.get(wallKey(x-matchTile,y))||[]),...(horizontalEdges.get(wallKey(x,y))||[])];
+  }
+  function sideBounds(edge){
+    const x=edge.x+(edge.side==='east'?matchTile:0), y=edge.y, end=y+matchTile;
+    const top=horizontalAt(x,y), bottom=horizontalAt(x,end);
+    const same=e=>matchWalls[e.name]===matchWalls[edge.name];
+    const h=matchWalls[edge.name]==='WhiteFence'?52:64;
+    const startY=!verticalEdges.has(wallKey(x,y-matchTile))&&top.some(same)?y-h:y;
+    const endY=!verticalEdges.has(wallKey(x,end))&&bottom.some(same)?end-h+3:end;
+    return {x:x-1, y:startY, w:3, h:Math.max(3,endY-startY)};
+  }
   function drawMatchWall(edge){
-    const {x,y,side,name}=edge,t=matchTile,img=assets[matchWalls[name]],outdoor=name==='yard'||name==='garden'||name==='court';
+    const {x,y,side,name}=edge,t=matchTile,img=assets[matchWalls[name]],outdoor=matchWalls[name]==='WhiteFence';
     ctx.save();ctx.imageSmoothingEnabled=false;
     const h=outdoor?52:64;
-    const capColor=outdoor?'#f6f3ea':'#342d29';
-    const capShadow=outdoor?'#b8b2a0':'#1e1917';
-    const faceColor=outdoor?'#ece7d6':'#655347';
+    const capColor='#342d29';
     if(side==='north'||side==='south'){
-      const wy=side==='north'?y-h:y+t-h;
-      if(img.complete&&img.naturalWidth)ctx.drawImage(img,x,wy,t,h);
-      else{ctx.fillStyle=faceColor;ctx.fillRect(x,wy,t,h);}
-      if(!outdoor){ctx.fillStyle=capColor;ctx.fillRect(x,wy,t,3);ctx.fillStyle=capShadow;ctx.fillRect(x,wy+h-3,t,3);}
-      const leftConnected=hasMatchEdge(side,x-t,y)||hasMatchEdge('west',x,y);
-      const rightConnected=hasMatchEdge(side,x+t,y)||hasMatchEdge('east',x,y);
-      const endW=4;
-      if(!leftConnected){
-        ctx.fillStyle=capShadow;ctx.fillRect(x,wy,endW,h);
-        if(!outdoor){ctx.fillStyle=capColor;ctx.fillRect(x+1,wy+3,1,h-6);} 
-      }
-      if(!rightConnected){
-        ctx.fillStyle=capShadow;ctx.fillRect(x+t-endW,wy,endW,h);
-        if(!outdoor){ctx.fillStyle=capColor;ctx.fillRect(x+t-2,wy+3,1,h-6);} 
+      const base=y+(side==='south'?t:0),wy=base-h;
+      const left=horizontalEdges.get(wallKey(x-t,base))||[];
+      const right=horizontalEdges.get(wallKey(x+t,base))||[];
+      if(outdoor){
+        const l=left.some(e=>matchWalls[e.name]==='WhiteFence')?0:2;
+        const r=right.some(e=>matchWalls[e.name]==='WhiteFence')?0:1;
+        if(img.complete&&img.naturalWidth){
+          const w=img.naturalWidth;
+          ctx.drawImage(img,l,0,w-l-r,img.naturalHeight,x+l*t/w,wy,(w-l-r)*t/w,h);
+        }
+      }else{
+        if(img.complete&&img.naturalWidth)ctx.drawImage(img,x,wy,t,h);
+        else{ctx.fillStyle='#655347';ctx.fillRect(x,wy,t,h);}
+        ctx.fillStyle=capColor;
+        ctx.fillRect(x,wy,t,3);
+        ctx.fillRect(x,wy+h-3,t,3);
+        const connected=at=>verticalEdges.has(wallKey(at,base))||verticalEdges.has(wallKey(at,base-t));
+        if(!left.some(e=>matchWalls[e.name]!=='WhiteFence')&&!connected(x))ctx.fillRect(x,wy,3,h);
+        if(!right.some(e=>matchWalls[e.name]!=='WhiteFence')&&!connected(x+t))ctx.fillRect(x+t-3,wy,3,h);
       }
     }else{
-      const sideW=14, rise=edge.rise||0, totalH=h+rise;
-      const wx=side==='west'?x:x+t-sideW, wy=y-h-rise;
-      ctx.fillStyle=capShadow;ctx.fillRect(wx,wy,sideW,totalH);
-      ctx.fillStyle=capColor;ctx.fillRect(wx+1,wy+1,sideW-2,totalH-2);
-      if(!outdoor){
-        ctx.fillStyle='rgba(255,255,255,0.18)';ctx.fillRect(wx+2,wy+2,1,totalH-4);
-        ctx.fillStyle='rgba(0,0,0,0.22)';ctx.fillRect(wx+sideW-2,wy+2,1,totalH-4);
-      }
+      const line=sideBounds(edge);
+      ctx.fillStyle=outdoor?'#bfbfbf':capColor;
+      ctx.fillRect(line.x,line.y,line.w,line.h);
     }
     for(const obj of edge.decor||[])drawMatchProp(obj);
     ctx.restore();
@@ -1175,12 +1193,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(phase==='match'){
       for(const obj of matchProps)if(!obj.ground&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.y,draw:()=>drawMatchProp(obj)});
       for(const edge of matchEdges){
-        const drawY=edge.side==='south'?edge.y+matchTile:edge.side==='north'?edge.y:edge.y+matchTile-2;
-        const visX=edge.side==='east'?edge.x+matchTile-14:edge.x;
-        const visY=edge.y-64-(edge.rise||0);
-        const visW=edge.side==='north'||edge.side==='south'?matchTile:14;
-        const visH=(edge.side==='north'||edge.side==='south'?64:64+matchTile+(edge.rise||0));
-        if(matchVisible(visX,visY,visW,visH,view))items.push({y:drawY,order:edge.side==='south'?2:edge.side==='north'?1:1.5,draw:()=>drawMatchWall(edge)});
+        const horizontal=edge.side==='north'||edge.side==='south';
+        const y=edge.y+(edge.side==='north'?0:matchTile);
+        const bounds=horizontal?{x:edge.x,y:y-64,w:matchTile,h:64}:sideBounds(edge);
+        if(matchVisible(bounds.x,bounds.y,bounds.w,bounds.h,view))items.push({y,order:edge.side==='south'?2:edge.side==='north'?1:1.5,draw:()=>drawMatchWall(edge)});
       }
     }else{
     items.push({y:closet.y+closet.height/2,draw:drawCloset},{y:decor.bear.ySort,draw:drawBear});
