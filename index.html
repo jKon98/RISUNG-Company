@@ -206,6 +206,8 @@ body.game-active #settingsButton{display:block}
     rctx.drawImage(mask, radius, radius);
     closetOutline = ring;
   };  assets['keyE.png'] = new Image(); assets['keyE.png'].src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAAcCAYAAABsxO8nAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAB1SURBVEhL7ZJLCsAwCETnQDlM77/pUSxdFJLxE6WUUMiD2eUZFYHNegRoApyUxu9MBDgMeQg7JiwZSXfEYl7uKY/g8Z9C3SnM9+XcjQp7Cha8sKdIdjQf7ab0c8TnhYyx4xGNnbhhd4AfB3ndUVzgobyLzRouPJfeW8HLK7EAAAAASUVORK5CYII=';
+  assets['window_fixed.png'] = new Image(); assets['window_fixed.png'].src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEcAAABHCAYAAABVsFofAAAD2klEQVR4nO2bv0sjQRTHvx6HRToFO7tr5TiMpLKwcrGzCcHW7uQ6u/wBKQ6Oa4LltRLSWB3sNVdcJ+bguHRynYUgmM5Wi7jL7OzM7HvzKws3HwiJZpPZ+e73vXkzkwUSiUQikWCwC+D59fm/p4ulGKZHN/RJrIVuwJJn4nFBz/9NyC/3yfj0MHqbrXeOLMqnbz/EP5NzCiRhgMg5qC00JeOVJelVQxmpogjUppzTBXBjOiAfDpT/z0YTaht7AGbUg9uSc7TC5MNBmZSz0QS39wvlMUSM4su0wTlKYcQOy85wdBC5z21wTkWYfDiodV4czlX1zu39AtloUntvfHroVB+1wTllTcMIjwomx4xPD61rozY4R0tnaxO9sxN0tjbJn7EVWEWrxdnpZ+Xz+n4P2WiC9f1eTawidHxPMVYdVpVkLF/13tlJ+Xpj+7h8vbi7wnya4+nhUfmlDYm51WElFnmVZMyoV0pXMdnjHBxbnMZCTyfQz+9fKs8WsApAAHhr25Il2nqmEEWXUD+8f4fF3ZVtu2xhgLg5x5hfVHS2NrXhw8g51n2MKY5zPUNBEZbWfYwVVsGXEjS5ipWAZWIkZHY4cTEIw84zIqHFaRydfBAqTEPnnNouQtEROdnOp7ky+ZoSrwrJRU7uCekc4wacLIRuVNrpZ6y5lYSTa0OJswvDFeN2llMNK0LMejAIIU5FGNVk0LL0JyMJZO0e3+J00SCMb4jzMSv3+BSnMjLphHHIHzUKYVQC+XCPL3HIQ3bokDLA3rbxIU5NmFj72qZFePn9V1gO8jF9UAqj2LpdCb++fsROP8PB0Tn+/P0HSHnRhI8ikPpzEQCwXna4vrjUvie6RnSLXGgKq4mkfvsIK6fJXShMyx1UXMPKuFMpw1kGFZlPc/Kx2WiCfDioCXNwdM5ulxtWxlHJdQFLBXVuJQsvhq+QbwDGfIsbVk7CAMDTwyOuLy5JbuBOOkUKp0jCrIExEeU4h1TLhFzlM0EIWfYMneqcmjC6Ucc2r7hCuCjBFtgrw7VKGHHTrSC2i3xt5nE+UHFNU50ii+RTIFPn8+HA9H6wrZnSNdQCThTIVRyHMHUucFv9QwLH/OW84xFtx7Opo1SH6dyryHk3cHRPFOdQHJCNJo3HmcLaYatYS3BxuKGhW8DiDgTwMOeLmXO6WNpcftQ6wRVGgfOGHhBAHFW9g+XJ/tZ8ZAaNSA44CwPEcQ51PjODpUCaC+IMRZzyhDe2j40n4iHulQIFbtOZ4jbCmPcg2NwDsbIbQzgn6+skV9GmM58R9wSbRGqNMIlEIpFIJBKJRCKRqPICbWOhJs8llrIAAAAASUVORK5CYII=';
+  assets['bear.png'] = new Image(); assets['bear.png'].src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAG4AAABYCAYAAAAUeMJLAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAP/SURBVHhe7Z1BbhNbEEWzCiTWwIw/YgNM2QOrYA2M/36hjJ5LJ6X73M+J3dWOb0lHhKjr+riuAkJCyYvH4/F4PB7Po8x/wZ/xq+eB5lSa0fwODjvnrzjTx5v+tHNxx+Dq8nL5/5/fTYH32YGrJheVuLkvvH9w1eSiCjb3hfcPlufV328q2NwX3j9YnleLKpQfPzO8yy0pr7M8ubQRaBaoN1yhZCxPLl0K/PT5y6vfm+uotyXl2eXJpUuBp+KOBN1+/fj2D35O7bwX5r+X2Z2D5cklhtVA9Ua6oNeJvYrbgq+/grpzsDy5xNJqoBLtgl7n0o5QXIU+CnXnYHlyiaXVQCXWBb2OXJyCjurOwfLkEkurgUqiC3q5uICl1UAl0QW9XFzA0mqgkuiCXi4uYGk1UEl0QS8XF7C0GqgkuqCXiwtYWg1UEl3Qy8UFLK0GKoku6OXiApZWA5VEF/RycQFLq4FKogt6ubiApdVAJdEFvVxcwNJqoJLogl4fsLjl/+mVSyytBiqJLuj1AYs7sTS5wNJqoJLogE4s7ZGLq7cOliYXGFTDlEQHdHJxAwbVMCXRAZ1c3IBBNUxJdEAnFzdgUA1TEh3QycUNGFTDlEQHdHJxAwbVMCXRAZ1c3IBBNUxJ7A19amln+MxbUa99K/g6s1sHS5MLDKphSmJv6KNKO8Fnjs7s1sHS5AKDalg9XDeqtDPq+SMyu3WwNLnAIBF2KFRht0K93j24cOulyQUG1bA939AW9dCPBN/H7NbB0uQCg2qYkjDXw5vObh0sTS4wqIYpiaNyZGfedHbrYGlygUEiTKLkOlGOR2Zy66XJBZYmwg6BKuuMev4ReIriznyk0sStlyYXWFoNq/8YPsNn9mZWmvI8CvSc3TpYmlxgUA1TEh3QycUNGFTDlEQHdDoXV8tTe0eBnrNbB0uTCwyqYUqiAzq5uAGDapiS6IBOLm7AoBqmJDqgk4sbMKiGKYkO6OTiBgyqYUqiAzq5uAGDapiS6IBOLm7AoBqmJDqgk4sbMKiGKYkO6OTiBgyqYUqiAzq5uMEsSAl0QS8XN5gFKYEu6OXiBrMgJdAFvVzcYBakBLqgl4sbzIKUQAd0OuHiBrMgJdABnViai5sEKYEO6OTisDALUgId0MnFYWEWpAQ6oNOzFzf9KR/8vBLogE7PXlw+zJAapAQ6oJOLGzBEBCVKZi/o4eIGDBFBV6Ok3wvzH6E4Oiku3Htz8mGGTMLMDdm49ebkwzVoBnfM21i46+bkwyrsPTD7WVF3mVF2vwYXJx9WYWY/2MXg4uSDKszsB7sI/BX3KLCLYHPy4Y0gsy+bo5ZMP5vjn7h/PJa/J/OsvOUAj8fj8Xg8nuvn5eUvJsQiNdYAxWUAAAAASUVORK5CYII=';
   assets['wallfront.png'] = new Image(); assets['wallfront.png'].src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEkAAABJCAYAAABxcwvcAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsIAAA7CARUoSoAAAAGHaVRYdFhNTDpjb20uYWRvYmUueG1wAAAAAAA8P3hwYWNrZXQgYmVnaW49J++7vycgaWQ9J1c1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCc/Pg0KPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0idXVpZDpmYWY1YmRkNS1iYTNkLTExZGEtYWQzMS1kMzNkNzUxODJmMWIiIHhtbG5zOnRpZmY9Imh0dHA6Ly9ucy5hZG9iZS5jb20vdGlmZi8xLjAvIj48dGlmZjpPcmllbnRhdGlvbj4xPC90aWZmOk9yaWVudGF0aW9uPjwvcmRmOkRlc2NyaXB0aW9uPjwvcmRmOlJERj48L3g6eG1wbWV0YT4NCjw/eHBhY2tldCBlbmQ9J3cnPz4slJgLAAAAv0lEQVR4Xu3asRFAUBRFQV/nuiJQjAqUQM4Mp4Dd8IVnbvjGeWzXxKf5eeBNpECkQKRApECkQKRApECkQKRApECkQKRApECkQKRApECkQKRApECkQKRApECkQKRApECkQKRApECkQKRApECkQKRApECkQKRgrPvi+/aHJQUiBSIFIgUiBSIFIgUiBSIFIgUiBSIFIgUiBSIFIgUiBSIFIgUiBSIFIgUiBSIFIgUiBSIFIgUiBSIFIgUiBSIFIgU3hggHDpCjzzoAAAAASUVORK5CYII=';
   const wallThickness = 73;
   let wallPattern = null;
@@ -217,18 +219,11 @@ body.game-active #settingsButton{display:block}
   assets['picture1.png'] = new Image(); assets['picture1.png'].src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEkAAABJCAYAAABxcwvcAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAIeSURBVHhe7Zo7TsQwFEWzCdZBwSqoaVkETSRqKmoqCropp6GgAAr2QEFDxwpYwiDPKJZz/XkvsUMU+x7paiTkT+6RyXyUriOEEEIIGXHRdd0BYv5GHFBQyVQjG4uVThXYQv3V+TGBojmpAltokJSbpiQFTkUwwrwq8MqiBE2akoTltWlW0v75Nhmc24wkLIliKClQEsVIkkBQG5K0icyVPnGHvhJNjbRHEeyGkaKqROZK4PjSucYN52IXTdxXkknMk8DxSyQL76i7Zedm4gXasa93l5OD1x9JFrjYEpGwY1FATiZeQxLvJC0QCTsWi+Zk4jWoWEqW5l3Hjk+U9IJSMDC+GIMoTbGSeMVRiCb/JWktvKIoQJtmJf3+vHlBOdIauOHWGN0LQwVREKYFSWJBlIIJzcc1cNOtIRZEKRjNGrjp1hALohSMZg3cdGuIBV0h3y+Ph/vu7PhKSRFJRtCQpiXFBFGSQtLwr0ZJCUmuIEqiJA+vICX5eAVLSAJBlCStscJPP8VJFiwkafMkC8YkSZ+4Kck5RZQEkvr+6SjIvFJSRNLNw4cNJQUkfX2+U1KsYOgUGWGUJEhyBVESJVmSBSnpRLIgJZ1IFhxEDO9ueNMOSQJB9UuamsD8zX+5NYwKmux2OyyqTkBSFYwKukEBmgTmVcGo4JzgfEpShJIUqVpSiVDSvFSBeVofi+UEH5AlEdZ6QJYQQgghhBAi8gcE16TARdMjFgAAAABJRU5ErkJggg==';
   assets['picture2.png'] = new Image(); assets['picture2.png'].src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABJCAYAAADL0IO8AAAD40lEQVR4nO2cPW/TQBjH/0XFAgY6ZwgFlYFOlZpOjEwVC0MZywfoQlFEBz5BhkQt8BlYu3fqmMkZKoTEglCbSkwdkgWEKpmBXuu49r0+9xL7ftJJeXGc8/Pz89wlcQ6IRAjpAMiuWsdzXxpPXka+RTEeqJLB2rq/rjUPkYyYLQ65JSNNU2RZhizLMBqNUHweUYw1uDJYS9MUxe2uWoSI0hLFZHAE2GiNzTSVcSL0FpzEOgXXpG3LBGtBZiMBHQApwX6M2Ntas7r//uEJxW6E8VYV4iz4tgPsghKJJEKMJdQhuLoUpGwAGPG2X5TYp5SMkIJOUV4sHU8KQRLIZEiWv+Mj8ET12xjdYy/0nxtzmQy5hlpGKIGWpay/1DERCZGeQ4cU3Hefj4338fHtC6ntisdtKkhUsrjlyqUEiiCbICsIEMaJrmRx3kQL30FWoaqvKqJkkBYiSsV5Ci4l7LgVxHTAmfre0e1ISNPcOYP7MUJbSEQelZNXewyZJ6bJGMPWAADw/Nd7PPzb9tyjamqfIdPk/FoGAAxbA0yTscce8althuSzosiwNcDm6SfHPZKjthlSJYMRapbUUohMsEMtXbUTwitVRWS3c0mwY0j78gzdSe/W4/tLHzBefFT6GhUZ+ddQz7r6hyfan9OCy5D25RkOLnZKZQBAd9LDwcUO2pdnM4/ryADoShfVNxVBCanKijK6k96MFJPyE9J4EowQFRkMJmWanBu/fyhSghCiI4PRnfQwbPVJ+hGClCCE6MoAgNfP7hL2xP/My9ssKz8IH1zo7WN1PSHs0Q0qM6/8cdxbuY8/P34D0J9pecmQ4vdLOmf5y5XN69tPJrQ/EolK1zQZ42h5F0fLuzPH8Xj/qfF7OxfyX8Zszf/2YEH5bP+5dFx6m4oqKbrTa1mcCimTkUdWiq1SVSQvhWWF7THGmRCRDIYo2K5kMJgUV4O9EyGyMhhVQXctg+Fy5mVdiKoMxup6MiPAlwzXWJ326srI0xQRDGsZQiGjiVgREmXoQ1qyXM5G6gpphkQZ5pAJ8f0taV0QCdlgN0QXV8fsoEEkhPt/uAg9QfweErkh2KtOQuf7q69W9huFcLAVdB5RSA5KAbrXZTVaiKkAG39aUhJickUeFS7LiI9jlRGyAceLy/io3QzfJ5yMEKnPIj6DaIJvAUWMxpC9rTUvCwaEFkRKjAd1W1LmPei6MSGZZc178FSwXRFkFzCbWTOrDgI8rs3yBsCXqidVVpTzvkyTLp6CL1ysrAyVkuV8+quC46BrBdsGvlf2pGzBLd+qw7wu+VqL4FexDf8BblzQI5FIJBKJRCKRGvEP6J6rB4KbznQAAAAASUVORK5CYII=';
   const pictureAssets = ['picture.png','picture2.png','picture1.png'];
-  const wallPictures = [];
-  assets['picture.png'].onload = () => {
-    const count = 2 + Math.floor(Math.random()*3), spacing = 130;
-    for (let n=0; n<count; n++) {
-      let x, attempts=0;
-      do { x=100 + Math.random()*(mapWidth-200); attempts++; } while (wallPictures.some(pic=>Math.abs(pic.x-x)<spacing) && attempts<60);
-      const image = pictureAssets[Math.floor(Math.random()*pictureAssets.length)];
-      const size = image === 'picture2.png' ? [100,73] : [73,73];
-      const height = 55, width = height*size[0]/size[1];
-      wallPictures.push({image, x, y:9, width, height});
-    }
-  };
+  const wallPictures = [
+    {image:'picture1.png', x: 360, y: 9, width: 73, height: 55},
+    {image:'picture2.png', x: 560, y: 9, width: 75, height: 55},
+    {image:'picture.png', x: 1370, y: 9, width: 55, height: 55}
+  ];
   const frames = [
     new Image(),
     new Image(),
@@ -255,9 +250,14 @@ body.game-active #settingsButton{display:block}
   const baseCameraZoom = 1.6;
   const spriteWidth = 75;
   const spriteHeight = 89;
-  const mapWidth = 2400;
-  const mapHeight = 1700;
-  const closet = { x: 1390, y: 850, width: 88, height: 127 };
+  const mapWidth = 1800;
+  const mapHeight = 1200;
+  const closet = { x: wallThickness + 72, y: wallThickness + 72, width: 88, height: 127 };
+  const decor = {
+    bear: { x: 520, y: 845, width: 110, height: 88, ySort: 892 },
+    window: { x: 1035, y: 10, width: 92, height: 92 },
+    bottomWallAlphaNear: 0.42
+  };
   const interactionRange = 170;
   let currentHat = null;
   const hatParts = [
@@ -315,7 +315,7 @@ body.game-active #settingsButton{display:block}
     ctx.globalAlpha=.68;
     ctx.imageSmoothingEnabled=true;
     const w=58, h=12;
-    ctx.drawImage(footShadow,x-w/2,y-16-h/2,w,h);
+    ctx.drawImage(footShadow,x-w/2,y-8-h/2,w,h);
     ctx.restore();
   }
 const wardrobeOverlay = document.getElementById('wardrobeOverlay');
@@ -633,6 +633,40 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
 
   }
+  function drawWindowDecor(){
+    const img = assets['window_fixed.png'];
+    if (img.complete && img.naturalWidth) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, decor.window.x - decor.window.width/2, decor.window.y, decor.window.width, decor.window.height);
+      ctx.restore();
+    }
+  }
+  function drawBear(){
+    const img = assets['bear.png'];
+    if (img.complete && img.naturalWidth) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, decor.bear.x - decor.bear.width/2, decor.bear.y - decor.bear.height/2, decor.bear.width, decor.bear.height);
+      ctx.restore();
+    }
+  }
+  function drawBottomWallForeground(){
+    const nearBottom = player.y > mapHeight - wallThickness - 180;
+    ctx.save();
+    ctx.globalAlpha = nearBottom ? decor.bottomWallAlphaNear : 1;
+    ctx.imageSmoothingEnabled = false;
+    if (wallPattern) {
+      ctx.fillStyle = wallPattern;
+      ctx.fillRect(0, mapHeight - wallThickness, mapWidth, wallThickness);
+    } else {
+      ctx.fillStyle = '#795537';
+      ctx.fillRect(0, mapHeight - wallThickness, mapWidth, wallThickness);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.28)';
+    ctx.fillRect(0, mapHeight - wallThickness, mapWidth, 4);
+    ctx.restore();
+  }
   function drawCloset(){
     const closetImg = assets['cloth.png'];
     if (closetImg.complete && closetImg.naturalWidth) {
@@ -690,22 +724,23 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     ctx.fillStyle = floorPattern || '#b98550';
     ctx.fillRect(0, 0, mapWidth, mapHeight);
 
-    // Only the top wall face uses the wall texture; every other edge stays black.
+    // Top wall uses the wall texture. Left and right edges stay dark, bottom wall is drawn later as foreground.
     ctx.imageSmoothingEnabled = false;
     if (wallPattern) {
       ctx.fillStyle = wallPattern;
       ctx.fillRect(0, 0, mapWidth, wallThickness);
     }
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, mapHeight-wallThickness, mapWidth, wallThickness);
     ctx.fillRect(0, 0, wallThickness, mapHeight);
-    ctx.fillRect(mapWidth-wallThickness, 0, wallThickness, mapHeight);    ctx.imageSmoothingEnabled = false;
+    ctx.fillRect(mapWidth-wallThickness, 0, wallThickness, mapHeight);
+    ctx.imageSmoothingEnabled = false;
     for (const picture of wallPictures) {
       const pictureImg = assets[picture.image];
       if (pictureImg.complete && pictureImg.naturalWidth) {
         ctx.drawImage(pictureImg, picture.x-picture.width/2, picture.y, picture.width, picture.height);
       }
     }
+    drawWindowDecor();
     const frame = moving ? Math.floor(player.distance / 30) % 4 : 0;
     multiplayer.networkTimer+=dt;
     if(multiplayer.socket&&multiplayer.socket.readyState===WebSocket.OPEN&&multiplayer.networkTimer>=0.05){
@@ -713,10 +748,11 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       const hatIndex=hatParts.indexOf(currentHat);
       multiplayer.socket.send(JSON.stringify({type:'state',x:player.x,y:player.y,facing:player.facing,frame,hatIndex}));
     }
-    const items=[{y:closet.y+closet.height/2,draw:drawCloset},{y:player.y,draw:()=>drawLocal(frame)}];
+    const items=[{y:closet.y+closet.height/2,draw:drawCloset},{y:decor.bear.ySort,draw:drawBear},{y:player.y,draw:()=>drawLocal(frame)}];
     for(const peer of remotePlayers.values())items.push({y:(Number.isFinite(peer.renderY)?peer.renderY:peer.y),draw:()=>drawPeer(peer)});
     items.sort((a,b)=>a.y-b.y);
     for(const item of items)item.draw();
+    drawBottomWallForeground();
     ctx.restore();
     const button = buttonBox(); const hand = assets['interect.png'];
     if (hand.complete && hand.naturalWidth) {
