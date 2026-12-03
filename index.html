@@ -254,8 +254,8 @@ body.game-active #settingsButton{display:block}
   const mapHeight = 1200;
   const closet = { x: wallThickness + 72, y: wallThickness + 72, width: 88, height: 127 };
   const decor = {
-    bear: { x: 520, y: 845, width: 110, height: 88, ySort: 892 },
-    window: { x: 1035, y: 10, width: 92, height: 92 },
+    bear: { x: 520, y: 855, width: 58, height: 46, ySort: 878 },
+    window: { x: 1035, y: 3, width: 66, height: 66 },
     bottomWallAlphaNear: 0.42
   };
   const interactionRange = 170;
@@ -636,9 +636,22 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function drawWindowDecor(){
     const img = assets['window_fixed.png'];
     if (img.complete && img.naturalWidth) {
+      const x = decor.window.x - decor.window.width/2;
+      const y = decor.window.y;
+      const w = decor.window.width;
+      const h = decor.window.height;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, decor.window.x - decor.window.width/2, decor.window.y, decor.window.width, decor.window.height);
+      // draw simple outside scenery behind the window so the glass shows through the wall
+      ctx.fillStyle = '#9bc2de';
+      ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+      ctx.fillStyle = '#6d98be';
+      ctx.fillRect(x + 4, y + 4, w - 8, (h - 8) * 0.58);
+      ctx.fillStyle = '#6c8f5a';
+      ctx.fillRect(x + 4, y + h * 0.58, w - 8, h * 0.20);
+      ctx.fillStyle = '#89b36f';
+      ctx.fillRect(x + 4, y + h * 0.78, w - 8, h * 0.10);
+      ctx.drawImage(img, x, y, w, h);
       ctx.restore();
     }
   }
@@ -656,15 +669,17 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     ctx.save();
     ctx.globalAlpha = nearBottom ? decor.bottomWallAlphaNear : 1;
     ctx.imageSmoothingEnabled = false;
+    const innerX = wallThickness;
+    const innerW = mapWidth - wallThickness * 2;
     if (wallPattern) {
       ctx.fillStyle = wallPattern;
-      ctx.fillRect(0, mapHeight - wallThickness, mapWidth, wallThickness);
+      ctx.fillRect(innerX, mapHeight - wallThickness, innerW, wallThickness);
     } else {
       ctx.fillStyle = '#795537';
-      ctx.fillRect(0, mapHeight - wallThickness, mapWidth, wallThickness);
+      ctx.fillRect(innerX, mapHeight - wallThickness, innerW, wallThickness);
     }
     ctx.fillStyle = 'rgba(0,0,0,.28)';
-    ctx.fillRect(0, mapHeight - wallThickness, mapWidth, 4);
+    ctx.fillRect(innerX, mapHeight - wallThickness, innerW, 4);
     ctx.restore();
   }
   function drawCloset(){
