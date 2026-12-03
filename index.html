@@ -419,13 +419,41 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     }
     for(const obj of matchProps)if(obj.ground&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))drawMatchProp(obj);
   }
+  const matchEdgeLookup=new Set(matchEdges.map(e=>`${e.side}:${e.x}:${e.y}`));
+  function hasMatchEdge(side,x,y){return matchEdgeLookup.has(`${side}:${x}:${y}`);}
   function drawMatchWall(edge){
     const {x,y,side,name}=edge,t=matchTile,img=assets[matchWalls[name]],outdoor=name==='yard'||name==='garden'||name==='court';
     ctx.save();ctx.imageSmoothingEnabled=false;
-    const h=outdoor?52:64,wy=side==='north'?y-h:y+t-h;
-    if(img.complete&&img.naturalWidth)ctx.drawImage(img,x,wy,t,h);
-    else{ctx.fillStyle='#655347';ctx.fillRect(x,wy,t,h);}
-    if(!outdoor){ctx.fillStyle='#342d29';ctx.fillRect(x,wy,t,3);ctx.fillRect(x,wy+h-3,t,3);}
+    const h=outdoor?52:64;
+    const capColor=outdoor?'#f6f3ea':'#342d29';
+    const capShadow=outdoor?'#b8b2a0':'#1e1917';
+    const faceColor=outdoor?'#ece7d6':'#655347';
+    if(side==='north'||side==='south'){
+      const wy=side==='north'?y-h:y+t-h;
+      if(img.complete&&img.naturalWidth)ctx.drawImage(img,x,wy,t,h);
+      else{ctx.fillStyle=faceColor;ctx.fillRect(x,wy,t,h);}
+      if(!outdoor){ctx.fillStyle=capColor;ctx.fillRect(x,wy,t,3);ctx.fillStyle=capShadow;ctx.fillRect(x,wy+h-3,t,3);}
+      const leftConnected=hasMatchEdge(side,x-t,y)||hasMatchEdge('west',x,y);
+      const rightConnected=hasMatchEdge(side,x+t,y)||hasMatchEdge('east',x,y);
+      const endW=4;
+      if(!leftConnected){
+        ctx.fillStyle=capShadow;ctx.fillRect(x,wy,endW,h);
+        if(!outdoor){ctx.fillStyle=capColor;ctx.fillRect(x+1,wy+3,1,h-6);} 
+      }
+      if(!rightConnected){
+        ctx.fillStyle=capShadow;ctx.fillRect(x+t-endW,wy,endW,h);
+        if(!outdoor){ctx.fillStyle=capColor;ctx.fillRect(x+t-2,wy+3,1,h-6);} 
+      }
+    }else{
+      const sideW=14, rise=edge.rise||0, totalH=h+rise;
+      const wx=side==='west'?x:x+t-sideW, wy=y-h-rise;
+      ctx.fillStyle=capShadow;ctx.fillRect(wx,wy,sideW,totalH);
+      ctx.fillStyle=capColor;ctx.fillRect(wx+1,wy+1,sideW-2,totalH-2);
+      if(!outdoor){
+        ctx.fillStyle='rgba(255,255,255,0.18)';ctx.fillRect(wx+2,wy+2,1,totalH-4);
+        ctx.fillStyle='rgba(0,0,0,0.22)';ctx.fillRect(wx+sideW-2,wy+2,1,totalH-4);
+      }
+    }
     for(const obj of edge.decor||[])drawMatchProp(obj);
     ctx.restore();
   }
@@ -1147,9 +1175,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(phase==='match'){
       for(const obj of matchProps)if(!obj.ground&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.y,draw:()=>drawMatchProp(obj)});
       for(const edge of matchEdges){
-        if(edge.side!=='north'&&edge.side!=='south')continue;
-        const y=edge.y+(edge.side==='south'?matchTile:0);
-        if(matchVisible(edge.x,y-64,matchTile,64,view))items.push({y,order:edge.side==='south'?2:1,draw:()=>drawMatchWall(edge)});
+        const drawY=edge.side==='south'?edge.y+matchTile:edge.side==='north'?edge.y:edge.y+matchTile-2;
+        const visX=edge.side==='east'?edge.x+matchTile-14:edge.x;
+        const visY=edge.y-64-(edge.rise||0);
+        const visW=edge.side==='north'||edge.side==='south'?matchTile:14;
+        const visH=(edge.side==='north'||edge.side==='south'?64:64+matchTile+(edge.rise||0));
+        if(matchVisible(visX,visY,visW,visH,view))items.push({y:drawY,order:edge.side==='south'?2:edge.side==='north'?1:1.5,draw:()=>drawMatchWall(edge)});
       }
     }else{
     items.push({y:closet.y+closet.height/2,draw:drawCloset},{y:decor.bear.ySort,draw:drawBear});
