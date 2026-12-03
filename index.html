@@ -436,7 +436,13 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const x=edge.x+(edge.side==='east'?matchTile:0), y=edge.y, end=y+matchTile;
     const top=horizontalAt(x,y), bottom=horizontalAt(x,end);
     const same=e=>matchWalls[e.name]===matchWalls[edge.name];
-    const h=matchWalls[edge.name]==='WhiteFence'?52:64;
+    if(matchWalls[edge.name]==='WhiteFence'){
+      const rail=17;
+      const startY=top.some(same)&&!verticalEdges.has(wallKey(x,y-matchTile))?y-rail:y;
+      const endY=bottom.some(same)&&!verticalEdges.has(wallKey(x,end))?end-rail:end;
+      return {x:x-7,y:startY,w:14,h:endY-startY};
+    }
+    const h=64;
     const startY=!verticalEdges.has(wallKey(x,y-matchTile))&&top.some(same)?y-h:y;
     const endY=!verticalEdges.has(wallKey(x,end))&&bottom.some(same)?end-h+3:end;
     return {x:x-1, y:startY, w:3, h:Math.max(3,endY-startY)};
@@ -470,7 +476,15 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       const line=sideBounds(edge);
       if(outdoor){
         const fence=assets.WhiteFenceSide;
-        if(fence.complete&&fence.naturalWidth)ctx.drawImage(fence,29,0,14,73,line.x-5,line.y,14,line.h);
+        if(fence.complete&&fence.naturalWidth){
+          const end=line.y+line.h;
+          for(let pos=line.y;pos<end;){
+            const offset=(pos%18+18)%18;
+            const size=Math.min(18-offset,end-pos);
+            ctx.drawImage(fence,29,1+offset,14,size,line.x,pos,line.w,size);
+            pos+=size;
+          }
+        }
       }else{
         ctx.fillStyle=capColor;
         ctx.fillRect(line.x,line.y,line.w,line.h);
