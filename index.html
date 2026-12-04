@@ -840,7 +840,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   let sightPath=null,sightPoints=[],sightKey='';
   function updateSight(x,y,direction){
-    const angle=Math.PI*2,radius=detectiveOn?430:780,ox=x,oy=y-spriteHeight/2;
+    const angle=Math.PI*2,radius=detectiveOn?430:780,ox=x,oy=y;
     const key=[Math.round(ox/8),Math.round(oy/8),radius].join(':');
     if(key===sightKey)return;
     sightKey=key;
@@ -868,6 +868,10 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     sightPath=new Path2D();
     sightPath.moveTo(ox,oy);
     for(const point of sightPoints)sightPath.lineTo(point.x,point.y);
+    sightPath.closePath();
+    const bodyY=y-spriteHeight/2;
+    sightPath.moveTo(x+spriteHeight*.58,bodyY);
+    sightPath.arc(x,bodyY,spriteHeight*.58,0,Math.PI*2);
     sightPath.closePath();
   }
   function drawMatchWall(edge,bounds){
