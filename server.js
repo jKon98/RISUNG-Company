@@ -73,7 +73,7 @@ function resetRound(room){
   room.phase='lobby';room.emergencyUntil=0;room.tasks=0;room.completed=0;room.bodies=null;
   for(const p of room.players.values()){
     Object.assign(p.state,p.lobbySpawn,{dead:false,ready:!!p.bot,frame:0,facing:1});
-    p.role=null;p.tasks=[];p.done.clear();p.mission=null;p.killAt=0;p.step=0;p.path=null;p.work=0;
+    p.role=null;p.job=null;p.tasks=[];p.done.clear();p.mission=null;p.killAt=0;p.step=0;p.path=null;p.work=0;
   }
   const players=playerList(room);
   for(const p of room.players.values()){
@@ -258,12 +258,14 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
   if(room.meeting||room.winner)return;
   if(msg.type==='ready'){if(room.phase!=='lobby'||room.ownerId===client.id)return;client.state.ready=msg.ready===true;broadcast(room);return;}if(msg.type==='start'){if(room.players.size<4||room.phase!=='lobby'||room.ownerId!==client.id||room.settings.mode!=='mafia'||[...room.players.values()].some(p=>p.id!==room.ownerId&&!p.state.ready))return;room.phase='match';room.bodies=new Map();let i=0;for(const p of room.players.values()){const spawn=matchSpawns[i++];Object.assign(p.state,spawn,{frame:0});}
   const pool=[...room.players.values()];
-  for(const p of pool)p.role='citizen';
+  for(const p of pool){p.role='citizen';p.job='citizen';}
   const count=Math.min(room.settings.mafia.count,Math.floor((pool.length-1)/2));
   for(let n=0;n<count;n++){
     const index=crypto.randomInt(pool.length);
     pool.splice(index,1)[0].role='mafia';
   }
+  const citizenPool=pool.filter(p=>p.role==='citizen');
+  for(const job of ['doctor','detective','sheriff'])if(room.settings.mafia.roles[job]&&citizenPool.length)citizenPool.splice(crypto.randomInt(citizenPool.length),1)[0].job=job;
   room.tasks=0;
   room.completed=0;
   for(const p of room.players.values()){
@@ -274,7 +276,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
   const players=playerList(room);
   const allies=[...room.players.values()].filter(p=>p.role==='mafia').map(p=>p.id);
   for(const p of room.players.values()){
-    sendObject(p.socket,{type:'started',role:p.role,mafiaCount:count,tasks:p.tasks,allies:p.role==='mafia'?allies:undefined,phase:room.phase,spawn:{x:p.state.x,y:p.state.y},players});
+    sendObject(p.socket,{type:'started',role:p.role,job:p.job||'citizen',mafiaCount:count,tasks:p.tasks,allies:p.role==='mafia'?allies:undefined,phase:room.phase,spawn:{x:p.state.x,y:p.state.y},players});
   }
   if([...room.players.values()].some(p=>p.bot)){
     room.botsAt=Date.now()+3450;
@@ -338,20 +340,27 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
     return;
   }
   if(msg.type==='kill'){
-    const victim=room.players.get(msg.id),now=Date.now();
-    if(room.phase!=='match'||client.role!=='mafia'||client.state.dead||now<client.killAt||now<room.emergencyUntil)return;
-    if(!victim||victim.role!=='citizen'||victim.state.dead)return;
-    const {x,y}=victim.state;
-    if(Math.hypot(client.state.x-x,client.state.y-y)>160*room.settings.interaction||wallBetween(client.state.x,client.state.y,x,y))return;
+    const victim=room.players.get(msg.id),now=Date.now(),sheriff=client.job==='sheriff';
+    if(room.phase!=='match'||(client.role!=='mafia'&&!sheriff)||client.state.dead||now<client.killAt||now<room.emergencyUntil)return;
+    if(!victim||victim.state.dead||(!sheriff&&victim.role!=='citizen'))return;
+    const {x,y}=victim.state,killerX=client.state.x,killerY=client.state.y;
+    if(Math.hypot(killerX-x,killerY-y)>160*room.settings.interaction||wallBetween(killerX,killerY,x,y))return;
     const cooldown=room.settings.mafia.cooldown*1000;
     client.killAt=now+cooldown;
     client.step=(client.step||0)+1;
-    Object.assign(client.state,{x,y,frame:0});
+    const shotFailed=sheriff&&victim.role!=='mafia';
+    if(!shotFailed)Object.assign(client.state,{x,y,frame:0});
     victim.state.dead=true;
     victim.mission=null;
     room.bodies.set(victim.id,{x,y,color:victim.state.color});
     for(const p of room.players.values()){
-      sendObject(p.socket,{type:'killed',id:victim.id,killer:client.id,x,y,color:victim.state.color,pet:victim.state.pet,step:client.step,cooldown});
+      sendObject(p.socket,{type:'killed',id:victim.id,killer:client.id,x,y,killerX,killerY,color:victim.state.color,pet:victim.state.pet,step:client.step,cooldown,job:sheriff?'sheriff':'mafia',shotFailed});
+    }
+    if(shotFailed){
+      client.state.dead=true;
+      client.mission=null;
+      room.bodies.set(client.id,{x:killerX,y:killerY,color:client.state.color});
+      for(const p of room.players.values())sendObject(p.socket,{type:'killed',id:client.id,killer:client.id,x:killerX,y:killerY,color:client.state.color,pet:client.state.pet,step:client.step,cooldown,job:'sheriff',shotFailed:true,sound:false});
     }
     broadcast(room);
     checkWinner(room);
