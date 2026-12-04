@@ -430,7 +430,8 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   let roomSettings = JSON.parse(JSON.stringify(defaultRoomSettings));
   const personalSettingsKey = 'risungPersonalSettings';
   const personalSettings = { sfx: 70, music: 45 };
-  const defaultShirtFit={x:16,y:19,w:29,h:25};
+  const defaultShirtFit={x:15,y:18,w:29,h:25};
+  const shirtFitVersion=1;
   let shirtFit={...defaultShirtFit};
   const fitPanel=document.getElementById('shirtFit');
   const fitCanvas=document.getElementById('shirtFitCanvas'),fitCtx=fitCanvas.getContext('2d');
@@ -1391,7 +1392,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     try {
       const saved = JSON.parse(localStorage.getItem(personalSettingsKey) || '{}');
       if (saved && typeof saved === 'object') {
-        const fit=saved.shirtFit;
+        const fit=saved.shirtFitVersion===shirtFitVersion?saved.shirtFit:null;
         if(fit&&Number.isInteger(fit.x)&&Number.isInteger(fit.y)&&Number.isInteger(fit.w)&&Number.isInteger(fit.h)&&
           fit.x>=-16&&fit.y>=-12&&fit.w>=4&&fit.h>=4&&fit.x+fit.w<=85&&fit.y+fit.h<=80){
           shirtFit={x:fit.x,y:fit.y,w:fit.w,h:fit.h};
@@ -1402,7 +1403,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     } catch {}
   }
   function savePersonalSettings(){
-    try { localStorage.setItem(personalSettingsKey, JSON.stringify({...personalSettings,shirtFit})); } catch {}
+    try { localStorage.setItem(personalSettingsKey, JSON.stringify({...personalSettings,shirtFit,shirtFitVersion})); } catch {}
   }
   function applyPersonalSettings(settings = {}) {
     const nextSfx = Number(settings.sfx);
