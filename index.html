@@ -616,8 +616,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     {image:'RichDecor',sx:0,sy:934.5,sw:315.75,sh:311.5,x:520,y:3130,w:155,h:112,solid:106,depth:50},
     {image:'RichDecor',sx:631.5,sy:934.5,sw:315.75,sh:311.5,x:640,y:3755,w:110,h:128,solid:14,depth:90},
     {image:'RichDecor',sx:315.75,sy:934.5,sw:315.75,sh:311.5,x:3900,y:2270,w:125,h:185,solid:82,depth:65},
-    {image:'RichDecor',sx:315.75,sy:934.5,sw:315.75,sh:311.5,x:4200,y:2270,w:125,h:185,solid:82,depth:65}
-
+    {image:'RichDecor',sx:315.75,sy:934.5,sw:315.75,sh:311.5,x:4200,y:2270,w:125,h:185,solid:82,depth:65},
     {image:'new_medcab',x:280,y:3620,w:68,h:69.26,solid:56,depth:22},
     {image:'new_medbed',x:330,y:3850,w:86,h:117.42,solid:58,depth:46},
     {image:'new_medbed',x:540,y:3850,w:86,h:117.42,solid:58,depth:46},
@@ -1192,7 +1191,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function playMusic(){if(entryGate.hidden&&!mainMenu.classList.contains('hidden'))mainMusic.play().catch(()=>{});}
   document.getElementById('entryForm').addEventListener('submit',event=>{
     event.preventDefault();
-    if(entryCode.value!=='99991'){
+    if(entryCode.value.trim()!=='99991'){
       entryError.textContent='코드가 올바르지 않습니다.';
       entryCode.focus();
       entryCode.select();
