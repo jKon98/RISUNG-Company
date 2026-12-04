@@ -840,9 +840,8 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   let sightPath=null,sightPoints=[],sightKey='';
   function updateSight(x,y,direction){
-    const angle=(detectiveOn?58:(roomSettings.fieldOfView||110))*Math.PI/180,radius=780,ox=x,oy=y-spriteHeight*.52;
-    const start=(Number.isFinite(direction)?direction:0)-angle/2,span=angle;
-    const key=[Math.round(ox/8),Math.round(oy/8),angle,Math.round(start*100)].join(':');
+    const angle=Math.PI*2,radius=detectiveOn?430:780,ox=x,oy=y-spriteHeight*.52;
+    const key=[Math.round(ox/8),Math.round(oy/8),radius].join(':');
     if(key===sightKey)return;
     sightKey=key;
     const segments=[],rays=[],step=Math.PI/360;
@@ -852,8 +851,8 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       if(Math.max(ax,bx)<ox-radius||Math.min(ax,bx)>ox+radius||Math.max(ay,by)<oy-radius||Math.min(ay,by)>oy+radius)continue;
       segments.push([ax,ay,bx,by]);
     }
-    const count=Math.ceil(span/step);
-    for(let i=0;i<=count;i++)rays.push(start+span*i/count);
+    const count=Math.ceil(angle/step);
+    for(let i=0;i<count;i++)rays.push(angle*i/count);
     sightPoints=[];
     for(const ray of rays){
       const dx=Math.cos(ray),dy=Math.sin(ray);
@@ -951,7 +950,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const buttonBox = () => {const size=isMobile?Math.min(94,height*.25):buttonSize;return {x:width-size-(isMobile?12:22),y:height-size-(isMobile?12:22),w:size,h:size};};
   const reportY=b=>b.y-b.h-(isMobile?12:40);
-  const skillBox=b=>{const size=Math.min(isMobile?72:90,b.w*.56);return{x:b.x-size-(isMobile?8:12),y:b.y+(b.h-size)/2,w:size,h:size};};
+  const skillBox=b=>({x:b.x-b.w-(isMobile?8:12),y:b.y,w:b.w,h:b.h});
   const nearCloset = () => Math.hypot(player.x - closet.x, player.y - (closet.y + closet.height/2 - 20)) < interactionRange*roomSettings.interaction;
   const nearTable = () => Math.hypot(player.x-table.x,player.y-table.y)<interactionRange*roomSettings.interaction;
   const bodies=new Map(),tracks=new Map();
@@ -2010,7 +2009,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       event.preventDefault();report();
       return;
     }
-    if(phase==='match'&&x>=skill.x&&x<=skill.x+skill.w&&y>=skill.y&&y<=skill.y+skill.h&&playerJob!=='doctor'&&performance.now()>=skillReadyAt&&performance.now()>=killAt){
+    if(phase==='match'&&x>=skill.x&&x<=skill.x+skill.w&&y>=skill.y&&y<=skill.y+skill.h&&playerJob==='detective'&&performance.now()>=skillReadyAt){
       event.preventDefault();skillId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;
     }
     const left=width-b.x-b.w;
@@ -2055,12 +2054,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   canvas.addEventListener('pointercancel',event=>{if(pickupPress?.id===event.pointerId)pickupPress=null;if(event.pointerId===interactId)interactId=null;if(event.pointerId===skillId)skillId=null;if(event.pointerId===killId)killId=null;if(event.pointerId===joyId)stopJoy();});
 
   window.addEventListener('keydown',event=>{
-    if(event.code==='KeyR'&&playerJob!=='doctor'&&phase==='match'&&!settingsOverlay.classList.contains('open')){event.preventDefault();if(!event.repeat)useSkill();}
+    if(event.code==='KeyR'&&playerJob==='detective'&&phase==='match'&&!settingsOverlay.classList.contains('open')){event.preventDefault();if(!event.repeat)useSkill();}
     if(event.code==='Space'&&(mafia||playerJob==='sheriff')&&phase==='match'&&!settingsOverlay.classList.contains('open')){
       event.preventDefault();if(!event.repeat)kill();
     }
   });
-  window.addEventListener('keydown', event => { if (gameActive && event.key.toLowerCase() === 'e' && !event.repeat) interact(); });
+  window.addEventListener('keydown', event => { if(event.code==='KeyF'&&gameActive&&phase==='match'&&!event.repeat&&!settingsOverlay.classList.contains('open')){event.preventDefault();report();}if (gameActive && event.key.toLowerCase() === 'e' && !event.repeat) interact(); });
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -2675,11 +2674,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
       ctx.restore();
     }
-    if(phase==='match'&&mafia){
+    if(phase==='match'&&(mafia||playerJob==='sheriff')){
       const x=width-button.x-button.w, img=assets['kill.png'], space=assets['space.png'];
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.globalAlpha=target?1:0.45;
-      if(img.complete&&img.naturalWidth)ctx.drawImage(img,x,button.y+button.h*3/62,button.w,button.h*56/62);
+      if(mafia&&img.complete&&img.naturalWidth)ctx.drawImage(img,x,button.y+button.h*3/62,button.w,button.h*56/62);
+      if(playerJob==='sheriff'&&roleSheet.complete&&roleSheet.naturalWidth)ctx.drawImage(roleSheet,173,20,62,56,x,button.y+button.h*3/62,button.w,button.h*56/62);
       ctx.globalAlpha=1;
       if(!isMobile&&space.complete&&space.naturalWidth)ctx.drawImage(space,x+button.w*.1,button.y-button.w*.28,button.w*.8,button.w*.272);
       if(performance.now()<killAt){ctx.fillStyle='#fff';ctx.font='bold '+Math.max(15,button.w*.2)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(Math.ceil((killAt-performance.now())/1000),x+button.w/2,button.y+button.h/2);}
@@ -2693,8 +2693,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         ctx.restore();
       }
     }
-    if(phase==='match'&&playerJob!=='citizen'){
-      const q=skillBox(button),regions={doctor:[13,18,62,56],detective:[93,20,62,56],sheriff:[173,20,62,56]},r=regions[playerJob],cooldown=performance.now()<skillReadyAt?Math.ceil((skillReadyAt-performance.now())/1000):0;
+    if(phase==='match'&&(playerJob==='doctor'||playerJob==='detective')){
+      const q=skillBox(button),regions={doctor:[13,18,62,56],detective:[93,20,62,56]},r=regions[playerJob],cooldown=performance.now()<skillReadyAt?Math.ceil((skillReadyAt-performance.now())/1000):0;
       ctx.save();const buttonCooldown=cooldown||(playerJob==='sheriff'&&performance.now()<killAt?Math.ceil((killAt-performance.now())/1000):0);ctx.globalAlpha=playerJob==='doctor'||buttonCooldown?0.42:1;ctx.imageSmoothingEnabled=false;
       if(roleSheet.complete&&roleSheet.naturalWidth)ctx.drawImage(roleSheet,r[0],r[1],r[2],r[3],q.x,q.y,q.w,q.h);
       if(detectiveOn){ctx.fillStyle='rgba(0,0,0,.38)';ctx.fillRect(q.x,q.y,q.w,q.h);}
