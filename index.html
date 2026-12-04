@@ -861,7 +861,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         const sx=bx-ax,sy=by-ay,den=dx*sy-dy*sx;
         if(Math.abs(den)<.000001)continue;
         const qx=ax-ox,qy=ay-oy,t=(qx*sy-qy*sx)/den,u=(qx*dy-qy*dx)/den;
-        if(t>0&&t<distance&&u>=0&&u<=1)distance=t;
+        if(t>=0&&t<distance&&u>=0&&u<=1)distance=t;
       }
       sightPoints.push({x:ox+dx*distance,y:oy+dy*distance});
     }
@@ -2630,14 +2630,9 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     if(phase==='lobby'){drawBottomWallForeground();drawPickups(now);}
     ctx.restore();
-    if(phase==='match'&&!meeting?.seats&&sightPoints.length){
-      ctx.save();ctx.fillStyle='rgba(0,0,0,.76)';ctx.fillRect(0,0,width,height);ctx.globalCompositeOperation='destination-out';
-      ctx.beginPath();
-      sightPoints.forEach((point,index)=>{
-        const x=width/2+(point.x-camera.x)*zoom,y=height/2+(point.y-camera.y)*zoom;
-        if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
-      });
-      ctx.closePath();ctx.fill();ctx.restore();
+    if(phase==='match'&&!meeting?.seats&&sightPath){
+      ctx.save();ctx.fillStyle='rgba(0,0,0,.76)';ctx.fillRect(0,0,width,height);ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1;ctx.fillStyle='#000';
+      ctx.translate(width/2,height/2);ctx.scale(zoom,zoom);ctx.translate(-camera.x,-camera.y);ctx.fill(sightPath);ctx.restore();
     }
     if(phase==='match'&&!meeting&&missionArrow.complete&&missionArrow.naturalWidth){
       const zoom=baseCameraZoom*100/roomSettings.vision;
