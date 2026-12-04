@@ -2272,14 +2272,14 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         if(!tasks.includes(obj.bin)||done.has(obj.bin))continue;
         const x=width/2+(obj.x-player.x)*zoom;
         const y=height/2+(obj.y-obj.h/2-player.y+spriteHeight/2)*zoom;
-        const inside=x>=26&&x<=width-26&&y>=45&&y<=height-26;
-        const ax=inside?x:Math.max(26,Math.min(width-26,x));
-        const ay=inside?Math.max(18,y-obj.h*zoom/2-16):Math.max(26,Math.min(height-26,y));
+        const inside=x>=40&&x<=width-40&&y>=60&&y<=height-40;
+        const ax=inside?x:Math.max(38,Math.min(width-38,x));
+        const ay=inside?Math.max(26,y-obj.h*zoom/2-30):Math.max(38,Math.min(height-38,y));
         ctx.save();
         ctx.imageSmoothingEnabled=false;
         ctx.translate(ax,ay);
         if(!inside)ctx.rotate(Math.atan2(y-ay,x-ax)-Math.PI/2);
-        ctx.drawImage(missionArrow,-15,-16,30,33);
+        ctx.drawImage(missionArrow,-23,-25,46,51);
         ctx.restore();
       }
     }
