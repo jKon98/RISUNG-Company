@@ -832,9 +832,10 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const saved=JSON.parse(localStorage.getItem('risungAccessories')||'{}');
     for(const index of saved.owned||[]) if(index>=3&&index<=5)owned.add(index);
     for(const index of saved.revealed||[]) if(owned.has(index))revealed.add(index);
+    if(Number.isInteger(saved.hatIndex)&&saved.hatIndex>=0&&saved.hatIndex<hatParts.length&&(saved.hatIndex<3||owned.has(saved.hatIndex)))currentHat=hatParts[saved.hatIndex];
   } catch {}
   function saveAccessories(){
-    try {localStorage.setItem('risungAccessories',JSON.stringify({owned:[...owned],revealed:[...revealed]}));} catch {}
+    try {localStorage.setItem('risungAccessories',JSON.stringify({owned:[...owned],revealed:[...revealed],hatIndex:hatParts.indexOf(currentHat)}));} catch {}
   }
   const buttonSize = 160;
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -1059,10 +1060,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
       card.addEventListener('click',()=>{
         if(card.classList.contains('locked')){playSound(lockedSound);return;}
-        currentHat=part;
+        currentHat=currentHat===part?null:part;
+        saveAccessories();
         for(const [i,other] of [...accessoryGrid.querySelectorAll('.accessoryCard')].entries()){
-          other.classList.toggle('equipped',i===index);
-          other.setAttribute('aria-label',accessoryNames[i]+(i===index?' 착용됨':''));
+          const equipped=currentHat===hatParts[i];
+          other.classList.toggle('equipped',equipped);
+          other.setAttribute('aria-label',accessoryNames[i]+(equipped?' 착용됨':''));
         }
       });
       const label=document.createElement('div');label.className='accessoryName';label.textContent=accessoryNames[index];
@@ -1172,6 +1175,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     ['남색',0x414777],['청록',0x16ad9f],['살구색',0xf6b88b],['자주색',0xa53068]
   ];
   let myColor=0;
+  try {
+    const saved=Number(localStorage.getItem('risungColor'));
+    if(Number.isInteger(saved)&&saved>=0&&saved<colors.length)myColor=saved;
+  } catch {}
   const swatches=colors.map(([name,rgb],color)=>{
     const button=document.createElement('button');
     button.type='button';
@@ -1230,7 +1237,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function syncLobby(message){
     ownerId=message.ownerId;isRoomOwner=ownerId===multiplayer.id;
     const me=(message.players||[]).find(p=>p.id===multiplayer.id);
-    if(me){ready=!!me.ready;myColor=me.color??0;}
+    if(me){ready=!!me.ready;myColor=me.color??0;try{localStorage.setItem('risungColor',String(myColor));}catch{}}
     if(!paintOverlay.hidden)updateColors();
     updateReady();
   }
@@ -1507,7 +1514,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     closeReward();closeSettings();closeTable();closeWardrobe();
   }
   function resetToMainMenu() {
-    clearRound();myColor=0;
+    clearRound();
     gameActive = false; roomCode = null; isRoomOwner = false; phase='lobby';ready=false;ownerId=null;updateReady();
     remotePlayers.clear(); multiplayer.id = null; multiplayer.networkTimer = 0;
     document.body.classList.remove('game-active');
@@ -1547,7 +1554,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   }
   function connectRoom(code) {
     const scheme=location.protocol==='https:'?'wss':'ws';
-    const socket=new WebSocket(`${scheme}://${location.host}/ws?code=${encodeURIComponent(code)}&nickname=${encodeURIComponent(nicknameInput.value)}`);
+    const socket=new WebSocket(`${scheme}://${location.host}/ws?code=${encodeURIComponent(code)}&nickname=${encodeURIComponent(nicknameInput.value)}&color=${myColor}`);
     multiplayer.socket=socket;
     socket.addEventListener('open',()=>updateRoomHud());
     socket.addEventListener('message',event=>{
@@ -1555,6 +1562,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       if(message.type==='welcome'){
         multiplayer.id=message.id;
         myColor=message.color??0;
+        try{localStorage.setItem('risungColor',String(myColor));}catch{}
         isRoomOwner = message.ownerId === multiplayer.id;
         applyRoomSettings(message.settings || defaultRoomSettings);
         if(message.spawn){player.x=message.spawn.x;player.y=message.spawn.y;}
