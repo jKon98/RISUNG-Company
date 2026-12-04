@@ -2155,6 +2155,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     voteResult.textContent=m.text.slice(0,Math.max(0,Math.floor((t-(out?3100:1150))/75)));
   }
+  function drawPortraitName(name,x,y){
+    portrait.font='600 11px system-ui,sans-serif';portrait.textAlign='center';portrait.textBaseline='top';portrait.lineWidth=3;portrait.strokeStyle='#000';portrait.fillStyle='#fff';
+    portrait.strokeText(name||'',x,y);portrait.fillText(name||'',x,y);
+  }
   function drawResult(now){
     const players=resultScreen.players.filter(p=>resultScreen.winner!=='mafia'||p.role==='mafia');
     portrait.clearRect(0,0,900,230);
@@ -2163,16 +2167,16 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       if(p.dead){
         if(ghost.complete&&ghost.naturalWidth){portrait.globalAlpha=.55;portrait.drawImage(ghost,0,0,55,70,-spriteWidth/2,-spriteHeight,spriteWidth,spriteHeight);}
       }else drawAvatar(portrait,0,0,0,1,hatParts[p.hatIndex]||null,p.color,p.id===multiplayer.id?shirtFit:defaultShirtFit);
-      portrait.restore();
+      portrait.restore();drawPortraitName(p.nickname||p.id,x,y+3);
     };
     if(resultScreen.winner==='mafia'){
-      const scale=Math.min(2,840/(players.length*90));
-      players.forEach((p,i)=>paint(p,450+(i-(players.length-1)/2)*88*scale,210,scale));
+      const scale=Math.min(1.8,840/(players.length*120));
+      players.forEach((p,i)=>paint(p,450+(i-(players.length-1)/2)*118*scale,210,scale));
     }else{
       const own=players.find(p=>p.id===multiplayer.id),crowd=players.filter(p=>p.id!==multiplayer.id);
       for(let i=crowd.length-1;i>=0;i--){
         const rank=Math.floor(i/2)+1,side=i%2?1:-1;
-        paint(crowd[i],450+side*(104+(rank-1)*43),210-rank*9,Math.max(.65,1.8-rank*.15));
+        paint(crowd[i],450+side*(110+(rank-1)*41),210-rank*10,Math.max(.65,1.8-rank*.15));
       }
       if(own)paint(own,450,210,2.2);
     }
@@ -2193,23 +2197,27 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           const crowd=mafia?pendingMatch.players.filter(p=>allies.includes(p.id)&&p.id!==multiplayer.id):pendingMatch.players.filter(p=>p.id!==multiplayer.id);
           if(mafia){
             const group=[...crowd,{id:multiplayer.id,color:myColor,hatIndex:hatParts.indexOf(currentHat)}];
-            const scale=Math.min(2,840/(group.length*90));
+            const scale=Math.min(1.8,840/(group.length*120));
             group.forEach((p,i)=>{
-              portrait.save();portrait.translate(450+(i-(group.length-1)/2)*88*scale,210);portrait.scale(scale,scale);
+              const x=450+(i-(group.length-1)/2)*118*scale;
+              portrait.save();portrait.translate(x,210);portrait.scale(scale,scale);
               drawAvatar(portrait,0,0,0,1,p.id===multiplayer.id?currentHat:hatParts[p.hatIndex]||null,p.color,p.id===multiplayer.id?shirtFit:defaultShirtFit);
               portrait.restore();
+              drawPortraitName(p.nickname||(p.id===multiplayer.id?nicknameInput.value:p.id),x,213);
             });
           }else{
             for(let i=crowd.length-1;i>=0;i--){
-              const rank=Math.floor(i/2)+1,side=i%2?1:-1,scale=Math.max(.65,1.8-rank*.15);
+              const rank=Math.floor(i/2)+1,side=i%2?1:-1,scale=Math.max(.65,1.8-rank*.15),x=450+side*(110+(rank-1)*41),y=210-rank*10;
               const p=crowd[i];
-              portrait.save();portrait.translate(450+side*(104+(rank-1)*43),210-rank*9);portrait.scale(scale,scale);
+              portrait.save();portrait.translate(x,y);portrait.scale(scale,scale);
               drawAvatar(portrait,0,0,0,1,hatParts[p.hatIndex]||null,p.color,defaultShirtFit);
               portrait.restore();
+              drawPortraitName(p.nickname||p.id,x,y+3);
             }
             portrait.save();portrait.translate(450,210);portrait.scale(2.2,2.2);
             drawAvatar(portrait,0,0,0,1,currentHat,myColor);
             portrait.restore();
+            drawPortraitName(nicknameInput.value,450,213);
           }
         }
         roleCard.style.opacity=String(Math.min(1,(elapsed-300)/250,(showUntil-elapsed)/350));
