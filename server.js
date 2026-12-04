@@ -13,6 +13,10 @@ const matchSpawns = [{"x":2043,"y":1535},{"x":2193,"y":1535},{"x":2343,"y":1535}
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function createCode(){let code;do{code=Array.from({length:6},()=>CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('')}while(rooms.has(code));return code;}
 function sendJson(res,status,data){const body=JSON.stringify(data);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(body),'Cache-Control':'no-store'});res.end(body);}
+function freeColor(room){
+  const used=new Set([...room.players.values()].map(p=>p.state.color));
+  for(let color=0;color<16;color++)if(!used.has(color))return color;
+}
 function playerList(room){return [...room.players.values()].map(client=>({...client.state}));}
 function roomPacket(room){return {type:'players',phase:room.phase,players:playerList(room),settings:{...room.settings},ownerId:room.ownerId};}
 function sendFrame(socket,payload,opcode=1){if(socket.destroyed)return;const data=Buffer.isBuffer(payload)?payload:Buffer.from(payload);let header;if(data.length<126)header=Buffer.from([0x80|opcode,data.length]);else if(data.length<65536){header=Buffer.alloc(4);header[0]=0x80|opcode;header[1]=126;header.writeUInt16BE(data.length,2);}else{header=Buffer.alloc(10);header[0]=0x80|opcode;header[1]=127;header.writeBigUInt64BE(BigInt(data.length),2);}socket.write(Buffer.concat([header,data]));}
@@ -41,7 +45,32 @@ function wallCross(ax,ay,bx,by,[x,y,endX,endY]){
 function wallBetween(ax,ay,bx,by){
   return walls.some(line=>wallCross(ax,ay,bx,by,line));
 }
-function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{return;}const room=rooms.get(client.code);if(!room)return;if(msg.type==='ready'){if(room.phase!=='lobby'||room.ownerId===client.id)return;client.state.ready=msg.ready===true;broadcast(room);return;}if(msg.type==='start'){if(room.phase!=='lobby'||room.ownerId!==client.id||room.settings.mode!=='mafia'||[...room.players.values()].some(p=>p.id!==room.ownerId&&!p.state.ready))return;room.phase='match';let i=0;for(const p of room.players.values()){const spawn=matchSpawns[i++];Object.assign(p.state,spawn,{frame:0});}
+function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{return;}const room=rooms.get(client.code);if(!room)return;
+  if(msg.type==='color'){
+    const {color}=msg;
+    if(room.phase!=='lobby'||!Number.isInteger(color)||color<0||color>=16)return;
+    if([...room.players.values()].some(p=>p!==client&&p.state.color===color))return;
+    client.state.color=color;
+    broadcast(room);
+    return;
+  }
+  if(msg.type==='endRound'){
+    if(room.phase!=='match'||room.ownerId!==client.id)return;
+    room.phase='lobby';
+    room.emergencyUntil=0;
+    room.tasks=0;
+    room.completed=0;
+    for(const p of room.players.values()){
+      Object.assign(p.state,p.lobbySpawn,{dead:false,ready:false,frame:0,facing:1});
+      p.role=null;p.tasks=[];p.done.clear();p.mission=null;p.killAt=0;p.step=0;
+    }
+    const players=playerList(room);
+    for(const p of room.players.values()){
+      sendObject(p.socket,{type:'roundEnded',spawn:p.lobbySpawn,players,ownerId:room.ownerId});
+    }
+    return;
+  }
+  if(msg.type==='ready'){if(room.phase!=='lobby'||room.ownerId===client.id)return;client.state.ready=msg.ready===true;broadcast(room);return;}if(msg.type==='start'){if(room.phase!=='lobby'||room.ownerId!==client.id||room.settings.mode!=='mafia'||[...room.players.values()].some(p=>p.id!==room.ownerId&&!p.state.ready))return;room.phase='match';let i=0;for(const p of room.players.values()){const spawn=matchSpawns[i++];Object.assign(p.state,spawn,{frame:0});}
   const pool=[...room.players.values()];
   for(const p of pool)p.role='citizen';
   const count=Math.min(room.settings.mafia.count,pool.length);
@@ -114,7 +143,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
     victim.state.dead=true;
     victim.mission=null;
     for(const p of room.players.values()){
-      sendObject(p.socket,{type:'killed',id:victim.id,killer:client.id,x,y,step:client.step,cooldown});
+      sendObject(p.socket,{type:'killed',id:victim.id,killer:client.id,x,y,color:victim.state.color,step:client.step,cooldown});
     }
     broadcast(room);
     return;
@@ -137,5 +166,5 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
 function readFrames(client,chunk){client.buffer=Buffer.concat([client.buffer,chunk]);while(client.buffer.length>=2){const b0=client.buffer[0],b1=client.buffer[1],opcode=b0&15,masked=(b1&128)!==0;let length=b1&127,offset=2;if(length===126){if(client.buffer.length<4)return;length=client.buffer.readUInt16BE(2);offset=4;}else if(length===127){if(client.buffer.length<10)return;const n=client.buffer.readBigUInt64BE(2);if(n>1048576n){client.socket.destroy();return;}length=Number(n);offset=10;}if(!masked){client.socket.destroy();return;}if(client.buffer.length<offset+4+length)return;const mask=client.buffer.subarray(offset,offset+4);offset+=4;const payload=Buffer.from(client.buffer.subarray(offset,offset+length));for(let i=0;i<payload.length;i++)payload[i]^=mask[i%4];client.buffer=client.buffer.subarray(offset+length);if(opcode===8){client.socket.end();removeClient(client);return;}if(opcode===9){sendFrame(client.socket,payload,10);continue;}if(opcode===1)handleMessage(client,payload.toString('utf8'));}}
 function readBody(req,res,callback){let body='';req.on('data',chunk=>{body+=chunk;if(body.length>65536)req.destroy();});req.on('end',()=>{try{callback(body?JSON.parse(body):{});}catch{sendJson(res,400,{error:'요청 형식이 올바르지 않습니다.'});}});}
 const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost');if(req.method==='GET'&&['/MAIN.mp3','/Pencil.mp3','/Click.mp3','/WalkHard.mp3','/WalkGrass.mp3','/Kill.mp3','/Success.mp3','/Trash.mp3','/ButtonClick.mp3','/gongseubgyeongbo.mp3','/GTADeath.mp3'].includes(url.pathname)){const file=path.join(__dirname,url.pathname.slice(1));fs.stat(file,(err,stat)=>{if(err)return sendJson(res,404,{error:'파일을 찾을 수 없습니다.'});const range=req.headers.range;if(range){const match=/bytes=(\d*)-(\d*)/.exec(range);if(match){const start=match[1]?Number(match[1]):0;const end=match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1;if(start<=end&&end<stat.size){res.writeHead(206,{'Content-Type':'audio/mpeg','Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Content-Length':end-start+1});fs.createReadStream(file,{start,end}).pipe(res);return;}}}res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':stat.size,'Accept-Ranges':'bytes'});fs.createReadStream(file).pipe(res);});return;}if(req.method==='GET'&&url.pathname==='/health')return sendJson(res,200,{ok:true,rooms:rooms.size});if(req.method==='POST'&&url.pathname==='/api/rooms/create')return readBody(req,res,()=>{const code=createCode();rooms.set(code,{code,phase:'lobby',players:new Map(),nextSpawn:0,createdAt:Date.now(),settings:{"speed":175,"vision":100,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"missions":6,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}},ownerId:null});sendJson(res,201,{code});});if(req.method==='POST'&&url.pathname==='/api/rooms/join')return readBody(req,res,data=>{const code=String(data.code||'').trim().toUpperCase(),room=rooms.get(code);if(!/^[A-Z0-9]{6}$/.test(code)||!room)return sendJson(res,404,{error:'코드에 맞는 방이 없습니다.'});if(room.phase!=='lobby')return sendJson(res,409,{error:'이미 게임이 시작되었습니다.'});if(room.players.size>=16)return sendJson(res,409,{error:'방 인원이 가득 찼습니다.'});sendJson(res,200,{code});});if(req.method==='GET'&&(url.pathname==='/'||url.pathname==='/index.html')){fs.readFile(path.join(__dirname,'index.html'),(err,data)=>{if(err)return sendJson(res,500,{error:'게임 파일을 열지 못했습니다.'});res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(data);});return;}sendJson(res,404,{error:'요청한 경로를 찾을 수 없습니다.'});});
-server.on('upgrade',(req,socket)=>{const url=new URL(req.url,'http://localhost'),code=String(url.searchParams.get('code')||'').toUpperCase(),room=rooms.get(code),key=req.headers['sec-websocket-key'];if(url.pathname!=='/ws'||!room||room.phase!=='lobby'||room.players.size>=16||!key){socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');return;}const accept=crypto.createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');socket.setNoDelay(true);const id='P'+String(nextPlayerId++).padStart(3,'0'),spawn=SPAWNS[room.nextSpawn++%SPAWNS.length],nickname=sanitizeNickname(url.searchParams.get('nickname')||''),client={id,code,socket,buffer:Buffer.alloc(0),removed:false,state:{id,nickname,x:spawn.x,y:spawn.y,facing:1,frame:0,hatIndex:-1,ready:false}},existing=playerList(room);room.players.set(id,client);if(!room.ownerId)room.ownerId=id;sendObject(socket,{type:'welcome',phase:room.phase,id,code,spawn,players:existing,settings:{...room.settings},ownerId:room.ownerId});broadcast(room);socket.on('data',chunk=>readFrames(client,chunk));socket.on('close',()=>removeClient(client));socket.on('end',()=>removeClient(client));socket.on('error',()=>removeClient(client));});
+server.on('upgrade',(req,socket)=>{const url=new URL(req.url,'http://localhost'),code=String(url.searchParams.get('code')||'').toUpperCase(),room=rooms.get(code),key=req.headers['sec-websocket-key'];if(url.pathname!=='/ws'||!room||room.phase!=='lobby'||room.players.size>=16||!key){socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');return;}const accept=crypto.createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');socket.setNoDelay(true);const id='P'+String(nextPlayerId++).padStart(3,'0'),spawn=SPAWNS[room.nextSpawn++%SPAWNS.length],nickname=sanitizeNickname(url.searchParams.get('nickname')||''),client={id,code,socket,lobbySpawn:spawn,buffer:Buffer.alloc(0),removed:false,state:{id,nickname,x:spawn.x,y:spawn.y,facing:1,frame:0,hatIndex:-1,color:freeColor(room),ready:false}},existing=playerList(room);room.players.set(id,client);if(!room.ownerId)room.ownerId=id;sendObject(socket,{type:'welcome',phase:room.phase,id,code,spawn,color:client.state.color,players:existing,settings:{...room.settings},ownerId:room.ownerId});broadcast(room);socket.on('data',chunk=>readFrames(client,chunk));socket.on('close',()=>removeClient(client));socket.on('end',()=>removeClient(client));socket.on('error',()=>removeClient(client));});
 server.listen(PORT,'0.0.0.0',()=>{console.log('Among Us host is running. Keep this window open.');console.log(`On this computer: http://localhost:${PORT}`);for(const group of Object.values(os.networkInterfaces()))for(const info of group||[])if(info.family==='IPv4'&&!info.internal)console.log(`On the same Wi-Fi/LAN: http://${info.address}:${PORT}`);console.log('For internet players, forward TCP port '+PORT+' on your router.');});
