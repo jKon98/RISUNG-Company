@@ -157,13 +157,27 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 #roleCard.mafia{color:#ff4545}
 #roleName{font:bold clamp(28px,8vmin,68px) system-ui,sans-serif}
 #rolePortrait{width:min(70vmin,420px);height:auto;image-rendering:pixelated;background:radial-gradient(ellipse at center,currentColor 0%,transparent 69%)}
+#entryGate{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#000;color:#fff;font:16px system-ui,sans-serif}
+#entryGate[hidden]{display:none}
+#entryForm{display:grid;gap:12px;width:min(260px,85vw)}
+#entryForm input,#entryForm button{color:inherit;background:#000;font:inherit;padding:8px;border:1px solid #fff}
+#entryForm button{cursor:pointer}
+#entryError{min-height:1.4em;margin:0}
 </style>
 </head>
 <body>
+<div id="entryGate">
+  <form id="entryForm">
+    <label for="entryCode">코드 입력</label>
+    <input id="entryCode" type="text" inputmode="numeric" maxlength="5" autocomplete="off" enterkeyhint="go" required>
+    <button type="submit">확인</button>
+    <p id="entryError" role="status"></p>
+  </form>
+</div>
 <canvas id="world"></canvas>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="rotateNotice">화면을 가로로 돌려주세요.</div>
-<div id="mainMenu">
+<div id="mainMenu" inert>
   <div id="menuBackgroundLayer" aria-hidden="true"></div>
   <div id="menuTextLayer" aria-hidden="true"><div id="menuTextTrack"></div></div>
   <img id="menuLogo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGkAAAAmCAYAAADHjLWDAAAFQ0lEQVR42u1bT4scVRD/OR9AGfoLSE/uE3SNB0dvRul48CDZjgcJKI6bgweVXhPXg+DGrAEPgrMqCQQRnA2ClxDbLLige3KCsGdn9+DBkzurn6A9WO3WFO9PvZ6ezYBd0FDd897relXv/epPvwEaaqiheqkHoLBcEwBDaqOhnPXNlH0SesdEvDdXvJfLnlva8Pn0AnVhGzNTtLFRSvMdi3eNAAyqGIlf6RyMNPC8M3vARrLNu4qRumQIn57/o5ZjsIfo6gC4z55/WPMOTgGssPs32LtPA1gF8PcCIM0AQDTjGF0AOwCW6P4HAOeErs/Rc9XqkVBk+23WnTQLZJzkTioInmaRfeQYy0otZbuHGb8/x9V6BkC8gP66XNnLAX7Z5HOX2P2VOo3UE47szZoV8Dvj2wSt2YIZa5XxtyrC3lPC6Ad1GKnclj+T8vYJL+/WrIAhgE1hqA16Xx1+oA7aY4bqAHirwhiPM/5HBbTmoXB3BGBtDgYq6RKACwYoXQHwGzncB00fM/munKRMvujuNBmoDeAbwtV50RDAKUN00wZweUFg7yLjbwT2/YvxjzF+l0V3q1V80h6Aa+z+6xOAn7sAnhcQuBzQ/5SizR8VZdsFcJX4JQCvB/TdYfzZunaSaZu3K+JxFboTqLwj5jNiQ37Co9ODGeT6hOmjE9Bvm8nYDqjEqH3Smggd64y8+iRwVyj1A3a/pRhnU7QvZYwFNH05o7yHFSPcA/K9JW0AWGdyRgAeDUkIC08i5kvcqiaztrqhxklHinLLoEJyXDh8aIHwRLyvLL8Nqwgmf09qMlKP2o8Nk84CfWBEShgZxkoDxtEYKcJ0MTikWhLTLpJyjsk4KRpqqKGGGmqooYYa+h9STHmFDBNHlrDaFFb6zkYUhhDURqZP7Lawv6gQgk9En1iZ12UBaUjumWtfqQuAlF14Js0pNUxSk0ia2nWVSgwxki+ZTQxt+wHJd6w0ksy/5OLluaJzUQ3ETuizhDKizgNH4scT0EQod91iJFcbmxILhVIig1ITRfXAtZIzxaJ1JfS5paqQaHdRolzVNuubVl/XsXo4hE6YwWwLZxRoJFNJKzNUDrgcuWf+tjJWXylPz7ILc9sukgVWXtS8in8/VbgoxXEl+AjAF4Y2e5gukL5saLME4B7xbcNqL4W+V9G/HjL+EfHbs4y/AeA7dn/eM+59HFe2P1KWsHYx/b3sVTLUc3S/L+t2LbGi+EGJ7xUvfIbxvzja/cr4JyxtvmL8C8JAbeJvVzQSV548HvY247fpKmlZYfzLbHF9ppTnU8avAHiH3a+5OmqKigiAGBdEmAIHWCBvKHB6Vp8Ui4iUQ50JwhPHXHLDuxOlbsYGn2z0RS0sFg0F5EVsNW8FjLNBk/6T+JIuYPqD30uM51C6ZdnVNrokdokG9viOaWt2kc/Bu5SqKdXbDhHKXZGIcDk17IDQEHxMY8We1ez6nqWZSyYiVA3KjEPyIlMuovm823dMxmbMdYeRuOAT1m/k6RMCvbZFqT3/7jq1OhJK98mTaWRuWeAGAN5VhODfYvq7vS0E5w74pmfMLTbeWRZ11U1c1k0cn9gpL/45/kXlmK8xvlOXoNJI7wul79Aqipij5cnsocDjz0Xym2D6lMwq/IdAbhuwensORuK74yfD73dElKfxM3s4Pk00V+oqsNpUFvJBxrqnLGTD6pGyTwjcyaQ9UsB/qoC7MqIcK+t7leCuXA1PUiQk/4JxRM9uGWCyQxDBT6Hu07OnAbwXsFCuiwSzbnpFwOuhJ9qU+ZQvd7qIhhpqaMHoHzhg5RXVq/9+AAAAAElFTkSuQmCC" alt="RISUNG Company">
@@ -826,7 +840,22 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const successSound=document.getElementById('successSound');
   const trashSound=document.getElementById('trashSound');
   function playSound(sound){sound.currentTime=0;sound.play().catch(()=>{});}
-  function playMusic(){if(!mainMenu.classList.contains('hidden'))mainMusic.play().catch(()=>{});}
+  const entryGate=document.getElementById('entryGate');
+  const entryCode=document.getElementById('entryCode');
+  const entryError=document.getElementById('entryError');
+  function playMusic(){if(entryGate.hidden&&!mainMenu.classList.contains('hidden'))mainMusic.play().catch(()=>{});}
+  document.getElementById('entryForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    if(entryCode.value!=='99991'){
+      entryError.textContent='코드가 올바르지 않습니다.';
+      entryCode.focus();
+      entryCode.select();
+      return;
+    }
+    entryGate.hidden=true;
+    mainMenu.inert=false;
+    playMusic();
+  });
   function animateMenuButtonTap(button,action){
     if(button.disabled)return;
     button.disabled=true;
