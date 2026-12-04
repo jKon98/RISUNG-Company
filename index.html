@@ -2052,6 +2052,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const votePerson=document.getElementById('votePerson').getContext('2d');
   const voteCrusher=document.getElementById('voteCrusher'),voteSplash=document.getElementById('voteSplash');
   const voteCenter={x:2268,y:1776};
+  const reportMark=new Image();
+  reportMark.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEMAAABKCAYAAADgxem7AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAP+lSURBVHhe7ZpBbttADEW9aXuJLrsPUJ+iu16rOV57jiy67iIlDZH4or41MxJlI6N5wEMQmxpyfsZK3PoyGAwGg8FgMBjUchXfg/rYKYlBmKfjdipePn95f/v67fZVv588HbeNaxAmBHKql8p3cRGGao+L3TO7YdpL5IxhLH5zxCDOEoa/LEzlbGEsToNqnCkMehqQs4RRDEI5Qxi/xNUQjJ7DWNwfSvQaRtXLItJbGM2nAekpjNm9QW3lo4dB/25Qt/CRw1jcF9Q9FMIw9Qewi7s/QXHL4ptukCUqw1A3B7IWhKmbq2GxViYNYaibAmEL3XOtwew0XK/XaQt5rIWhYP/J5kD84rVmQWyyOA3qEazNZ+AMk034hayZijWghrAIwq45ApzJtL4IziM24ReyZijWMrH274+f02h54Pqm9UZwJrEJv5A1i2I9ymqzYT2sv4Ezibn3jCjWl67LhvWwGRScabIZv5g1Y9Zek/1SYT1wlmDzqVB8AdZsr5mw9XF+cFMQii/Cmu3xSSdjcxCKL8Sa7TEb1gPmT6EYBtas1UWzYT1grhTubhKfi8ZaZjasB8yUAi5YLRvMtBp7f6Jf8Vp1C2u9xBRwwXvaTckfY4OpWFNjC7HXER9LwAWj8c7sz8XBTKyptZZCrxR0w7Zg6deSN4+DmVBzby3sN7PESi/14XjzONiG4ZpC+ff7z95+6XjzONiO4WgokcR+aXjz5OGKpyS5Xwre/KDh7p6Sg/rtwpuz4VSoeRW3QAMpfIRJfTjePA5mYo24l9k/Mr98mgeCz4kPx5vjUCjWiBn4ScE+4Q8urXk4PgAOhmKNmMmrnYwQRO3/6aTjQ8QQTKwRs4nrH9GjGh+CBaFijZgNu7k+DR+CBaFijXgEGMhT7hWGb5QFoWKN+NRhj8Y3yoIwsU7sEv/kDQsAtbrJLvENsgBQrBW7o/pUqFY72R2+Obb5KNaL3eGbY5uPYr3YFbM/dNjmo1gvdoVvjG2cideIXeEbYxtn4jViV/jG2MaZeI3YFXFzrXYF22Ct3b03mf02abDrN2mDweAsXC7/AQWKwCi2rLIyAAAAAElFTkSuQmCC';
   let meeting=null;
   function voteZoom(){return Math.min(baseCameraZoom*100/roomSettings.vision,width/505,height/510);}
   function beginVote(message){
@@ -2061,7 +2063,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const seats=new Map(message.players.map(p=>[p.id,p]));
     const own=seats.get(multiplayer.id);
     if(own)Object.assign(player,{x:own.x,y:own.y,facing:own.facing,distance:0});
-    meeting={stage:'discussion',seats,voted:new Set(),start:now,discuss:message.discussMs,vote:message.voteMs,end:now+message.discussMs+message.voteMs};
+    meeting={stage:'discussion',seats,reporter:message.reporter||null,voted:new Set(),start:now,discuss:message.discussMs,vote:message.voteMs,end:now+message.discussMs+message.voteMs};
     voteHud.hidden=false;
   }
   function voteClick(event){
@@ -2320,6 +2322,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         const frame=meeting.voted.has(seat.id)?4:0;
         const marked=meeting.stage==='vote'&&meeting.seats.has(multiplayer.id)&&!meeting.sent&&seat.id!==multiplayer.id?'#fff':false;
         items.push({y:seat.y,draw:()=>drawPeer({...seat,frame},marked)});
+        if(seat.id===meeting.reporter)items.push({y:seat.y-spriteHeight-40,order:1,draw:()=>{
+          if(!reportMark.complete||!reportMark.naturalWidth)return;
+          ctx.save();ctx.globalAlpha=.55;ctx.drawImage(reportMark,seat.x-17,seat.y-spriteHeight-39,34,37);ctx.restore();
+        }});
       }
     }
     for(const peer of remotePlayers.values()){
