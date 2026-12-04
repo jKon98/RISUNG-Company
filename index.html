@@ -424,7 +424,6 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const fitPanel=document.getElementById('shirtFit');
   const fitCanvas=document.getElementById('shirtFitCanvas'),fitCtx=fitCanvas.getContext('2d');
   const fitValues=document.getElementById('shirtFitValues'),fitStatus=document.getElementById('shirtFitStatus');
-  const fitSx=spriteWidth/61,fitSy=spriteHeight/71;
   let fitDrag=null;
   function updateFitValues(){
     fitValues.value='X='+shirtFit.x+' Y='+shirtFit.y+' W='+shirtFit.w+' H='+shirtFit.h;
@@ -493,6 +492,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const baseCameraZoom = 2.15;
   const spriteWidth = 75;
   const spriteHeight = 89;
+  const fitSx=spriteWidth/61,fitSy=spriteHeight/71;
   const mapWidth = 1080;
   const mapHeight = 760;
   const closet = { x: wallThickness + 72, y: wallThickness + 72, width: 88, height: 127 };
