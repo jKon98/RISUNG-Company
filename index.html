@@ -186,9 +186,10 @@ body.game-active #settingsButton{display:block}
 body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{opacity:.5;cursor:default}#readyButton.prepared{color:#63ed72}#readyButton.host{color:#ffe44b}
 #missionHud{position:fixed;z-index:12;top:84px;left:max(12px,env(safe-area-inset-left));pointer-events:none;color:#fff;font:clamp(12px,2.4vmin,17px) system-ui,sans-serif}
 @media (pointer:coarse){#missionHud{top:62px}}
-#missionMeter{position:relative;width:clamp(120px,26vw,236px)}
+#missionMeter{position:relative;width:clamp(120px,26vw,236px);aspect-ratio:236/38;overflow:hidden}
 #missionMeter img{display:block;width:100%;image-rendering:pixelated}
 #missionFill{position:absolute;inset:0;clip-path:inset(0 100% 0 0)}
+#missionTitle{padding-left:6%;font-weight:600}
 #missionList{white-space:pre-line;padding-left:5px}
 #missionOverlay{position:fixed;z-index:50;inset:0;background:rgba(0,0,0,.78);touch-action:none;user-select:none}
 #closeMission{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:1;border:0;background:none;color:#fff;font:42px/1 system-ui;cursor:pointer}
@@ -325,7 +326,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 <audio id="mainMusic" src="MAIN.mp3" preload="auto" loop></audio>
 <audio id="pencilSound" src="Pencil.mp3?v=balanced4" preload="auto"></audio>
 <audio id="clickSound" src="Click.mp3?v=balanced4" preload="auto"></audio>
-<div id="missionHud" hidden><div id="missionMeter"><img alt="Missions"><img id="missionFill" alt=""></div><div id="missionList"></div></div>
+<div id="missionHud" hidden><div id="missionMeter"><img alt="임무 진행도"><img id="missionFill" alt=""></div><div id="missionTitle">임무</div><div id="missionList"></div></div>
 <div id="missionOverlay" hidden>
   <button id="closeMission" type="button" aria-label="미션 닫기">×</button>
   <div id="missionCan"><img alt="재활용 쓰레기통"><div id="missionMouth"></div></div>
@@ -1243,6 +1244,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   document.querySelector('#missionMeter img').src=missionArt.missionMeter;
   missionFill.src=missionArt.missionFill;
   const missionBins=matchProps.filter(obj=>obj.bin!==undefined);
+  const missionArrow=new Image();
+  missionArrow.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAA3CAYAAABO8hkCAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAIySURBVGhD7ZZLTsNADIa7KkIVEgdgyR6Jcgr2HIreggsgzgIn6IoVeySkFnuwLefP5NFMMs2gfNInaMbx2HUeXS0sLCz8K7bkUf4WDTehFt2Mb4QtFmyELXIysUbY4og1wd6TRWHFM/4zWVQzVrjij5E57hd9BSTttyM1yU560c/q1Iy2nyVR6P9Kg+RU8OVr+4uDsSQef5wc+37xlxM6GEuC+DVyjGbaGmCT7slKcsSvkUkbEZgPTcaSxfDr5JBmapNQ4HgyliyGXxdPacY/OIIKHE+ddqDyjcXw62IXtSmwChwf9WGyJyubIboutn2DsceqZPkD1kZHE+9lvxouho2BTdiLVoH1US4pxDZowseQWkTrZYRA3CREf7IgLoY9qQkGYifDNmnCx8RsA2InuayUIVMJdkExuX7DGb2K6xun+HgyCweyV4F9YhTNKWbhmjypyD5oTpLfWdnQTQ9SRxKUx164ZFZ0UyklDZ+PzIo9YR4vNy9fN7fHn/cPKasdjvPxmkd8ILMTNuei1K5mtAmVzn/WPGSWR26McF37wti2ZjCWz3eelePd+qJWYAycBp/H54uTvsX7EArBZnAq2ASr54pnh2/OUAwW6sG1uU1DCfdK01Q6Lil2VoSituuLT1/09+tbpQlWY8XZTEOx4rBwL0xjlti9gpdYQxOzm4TH3vYdTbCzJxTqp/K0ucImZj0NBYtGi2iC4UJjDbDFNKE0NVMk2Exx01hYWFiYitXqF4i0wqcNl5avAAAAAElFTkSuQmCC';
   const emergencyTable=matchProps.find(obj=>obj.image==='MusterTable');
   const emergencyOutline=new Image();
   emergencyOutline.src='data:image/png;base64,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';
@@ -2021,7 +2024,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function drawVotes(now){
     const m=meeting,counts=new Map();
     for(const [i,[from,to]] of m.votes.entries()){
-      const progress=Math.min(1,(now-m.start-i*m.interval)/430);
+      const progress=Math.min(1,(now-m.start-i*m.interval)/700);
       if(progress<=0)break;
       const a=m.seats.get(from),b=m.seats.get(to);
       if(!a||!b)continue;
@@ -2066,7 +2069,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
     }
     if(m.stage!=='result')return;
-    const t=now-m.start,out=m.out,total=out?6800:4650;
+    const t=now-m.start,out=m.out,total=out?7500:5350;
     voteScene.style.opacity=String(Math.min(1,t/330));
     voteRoom.style.opacity=String(Math.max(0,Math.min(1,(t-670)/420,(total-390-t)/460)));
     if(out){
@@ -2263,6 +2266,23 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     if(phase==='lobby'){drawBottomWallForeground();drawPickups(now);}
     ctx.restore();
+    if(phase==='match'&&!meeting&&missionArrow.complete&&missionArrow.naturalWidth){
+      const zoom=baseCameraZoom*100/roomSettings.vision;
+      for(const obj of missionBins){
+        if(!tasks.includes(obj.bin)||done.has(obj.bin))continue;
+        const x=width/2+(obj.x-player.x)*zoom;
+        const y=height/2+(obj.y-obj.h/2-player.y+spriteHeight/2)*zoom;
+        const inside=x>=26&&x<=width-26&&y>=45&&y<=height-26;
+        const ax=inside?x:Math.max(26,Math.min(width-26,x));
+        const ay=inside?Math.max(18,y-obj.h*zoom/2-16):Math.max(26,Math.min(height-26,y));
+        ctx.save();
+        ctx.imageSmoothingEnabled=false;
+        ctx.translate(ax,ay);
+        if(!inside)ctx.rotate(Math.atan2(y-ay,x-ax)-Math.PI/2);
+        ctx.drawImage(missionArrow,-15,-16,30,33);
+        ctx.restore();
+      }
+    }
     if(!meeting){
     const button = buttonBox(); const hand = assets['interect.png'];
     if (hand.complete && hand.naturalWidth) {
