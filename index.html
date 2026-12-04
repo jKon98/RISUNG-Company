@@ -91,14 +91,14 @@ body.game-active #settingsButton{display:block}
 #rotateNotice{position:fixed;inset:0;z-index:70;background:#130404;color:#fff;display:none;align-items:center;justify-content:center;font:700 23px system-ui,sans-serif}
 @media (pointer:coarse){
   #mainMenu,#joinDialog,#settingsOverlay,#wardrobeOverlay{touch-action:manipulation}
-  #nicknameCard{top:max(8px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:min(280px,39vw)}
-  #nicknameInput{font-size:clamp(13px,2.4vw,19px)}
-  #menuLogo{top:12%;width:min(190px,27vw)}
-  #menuButtonStack{top:63%;gap:3px}
-  .menuButton{width:min(150px,24vw)}
+  #nicknameCard{top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:min(340px,88vw)}
+  #nicknameInput{font-size:clamp(16px,4vw,22px)}
+  #menuLogo{top:12%;width:min(230px,54vw)}
+  #menuButtonStack{top:59%;gap:8px}
+  .menuButton{width:min(230px,60vw)}
   #roomHud{top:max(8px,env(safe-area-inset-top));font-size:clamp(13px,2.3vw,18px)}
   #settingsButton{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:48px;height:48px}
-  #settingsWindow,#wardrobeWindow{width:min(300px,64vh,42vw)}
+  #settingsWindow,#wardrobeWindow{width:min(440px,92vw);max-height:88dvh;overflow:auto}
   #settingsTitle{font-size:17px}
   #settingsFields{gap:12px}
   .settingRow{gap:5px}
@@ -106,10 +106,10 @@ body.game-active #settingsButton{display:block}
   #closeSettings,#closeWardrobe{width:40px;height:40px}
   #accessoryGrid{gap:2px}
   .accessoryCard{width:min(100%,68px)}
-  #joinPanel{width:min(340px,65vw)}
+  #joinPanel{width:min(420px,90vw)}
   #cancelJoin{top:106%}
 }
-@media (pointer:coarse) and (orientation:portrait){#rotateNotice{display:flex}}
+@media (pointer:coarse) and (orientation:portrait){#rotateNotice{display:none}}
 .accessoryCard{background-image:none}
 .accessoryCard::before{content:'';position:absolute;inset:0;background-image:var(--cardImage);background-size:100% 100%;background-repeat:no-repeat;pointer-events:none}
 .accessoryCard.locked::before,.accessoryCard.locked .accessoryIcon{filter:brightness(.55)}
@@ -158,7 +158,7 @@ body.game-active #settingsButton{display:block}
 #skipVote{position:fixed;z-index:18;bottom:18px;left:50%;transform:translateX(-50%);width:min(165px,34vw);padding:0;border:0;background:transparent;cursor:pointer}
 #skipVote[hidden]{display:none}
 #skipVote img{display:block;width:100%;height:auto;image-rendering:pixelated}
-@media(pointer:coarse){#voiceToggle{right:12px;top:50%;left:auto;bottom:auto;width:54px;height:68px}#skipVote{bottom:12px}}
+@media(pointer:coarse){#voiceToggle{right:max(16px,env(safe-area-inset-right));top:50%;left:auto;bottom:auto;width:72px;height:88px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}#skipVote{bottom:max(16px,env(safe-area-inset-bottom));width:min(220px,56vw);touch-action:manipulation}}
 #voteHud{position:fixed;z-index:16;top:clamp(5px,1vh,10px);left:50%;width:min(55vw,320px);transform:translateX(-50%);pointer-events:none}
 #voteHud[hidden],#voteScene[hidden],#voteWinner[hidden]{display:none}
 #voteHud img{display:block;width:100%;image-rendering:pixelated}
@@ -952,7 +952,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   const buttonSize = 160;
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const buttonBox = () => {const size=isMobile?Math.min(94,height*.25):buttonSize;return {x:width-size-(isMobile?12:22),y:height-size-(isMobile?12:22),w:size,h:size};};
+  const buttonBox = () => {const size=isMobile?Math.max(76,Math.min(102,width*.24,height*.22)):buttonSize,margin=isMobile?16:22;return {x:width-size-margin,y:height-size-margin,w:size,h:size};};
   const reportY=b=>b.y-b.h-(isMobile?12:40);
   const skillBox=b=>({x:b.x-b.w-(isMobile?8:12),y:b.y,w:b.w,h:b.h});
   const nearCloset = () => Math.hypot(player.x - closet.x, player.y - (closet.y + closet.height/2 - 20)) < interactionRange*roomSettings.interaction;
@@ -2014,13 +2014,13 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       return;
     }
     if(phase==='match'&&x>=skill.x&&x<=skill.x+skill.w&&y>=skill.y&&y<=skill.y+skill.h&&playerJob==='detective'&&performance.now()>=skillReadyAt){
-      event.preventDefault();skillId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;
+      event.preventDefault();if(isMobile){useSkill();return;}skillId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;
     }
     const left=width-b.x-b.w;
     if(phase==='match'&&(mafia||playerJob==='sheriff')&&x>=left&&x<=left+b.w&&y>=b.y&&y<=b.y+b.h){
-      event.preventDefault();killId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;
+      event.preventDefault();if(isMobile){kill();return;}killId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;
     }
-    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){event.preventDefault();interactId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;}
+    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){event.preventDefault();if(isMobile){interact();return;}interactId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;}
     const pick=pickupAt(x,y);
     if(pick&&!pickupPress){event.preventDefault();pickupPress={id:event.pointerId,pick};canvas.setPointerCapture(event.pointerId);return;}
     if(!isMobile || joyId!==null)return;
