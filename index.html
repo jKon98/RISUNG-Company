@@ -839,9 +839,9 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     wallsByRow.get(row).push({bounds,y,order,draw:()=>drawMatchWall(edge,bounds)});
   }
   let sightPath=null,sightPoints=[],sightKey='';
-  function updateSight(x,y,facing){
+  function updateSight(x,y,direction){
     const angle=(detectiveOn?58:(roomSettings.fieldOfView||110))*Math.PI/180,radius=780,ox=x,oy=y-spriteHeight*.52;
-    const start=(facing===1?0:Math.PI)-angle/2,span=angle;
+    const start=direction-angle/2,span=angle;
     const key=[Math.round(ox/8),Math.round(oy/8),facing,angle].join(':');
     if(key===sightKey)return;
     sightKey=key;
@@ -2514,7 +2514,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     ctx.scale(zoom,zoom);
     const camera=meeting?.seats?voteCenter:{x:player.x,y:player.y-spriteHeight/2};
     ctx.translate(-camera.x,-camera.y);
-    if(phase==='match'&&!meeting?.seats)updateSight(player.x,player.y,player.facing);
+    if(phase==='match'&&!meeting?.seats)updateSight(player.x,player.y,player.angle);
     else{sightPath=null;sightPoints=[];sightKey='';}
 
     // Repeat alternating normal and horizontally mirrored plank tiles.
