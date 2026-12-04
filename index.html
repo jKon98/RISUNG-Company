@@ -840,7 +840,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   let sightPath=null,sightPoints=[],sightKey='';
   function updateSight(x,y,direction){
-    const angle=Math.PI*2,radius=detectiveOn?430:780,ox=x,oy=y-spriteHeight*.52;
+    const angle=Math.PI*2,radius=detectiveOn?430:780,ox=x,oy=y-spriteHeight*.12;
     const key=[Math.round(ox/8),Math.round(oy/8),radius].join(':');
     if(key===sightKey)return;
     sightKey=key;
