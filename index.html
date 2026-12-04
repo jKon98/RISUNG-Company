@@ -257,7 +257,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 </div>
 <div id="paintOverlay" hidden><section id="paintPaper" role="dialog" aria-modal="true" aria-labelledby="paintTitle">
   <button id="closePaint" type="button" aria-label="닫기">×</button>
-  <h2 id="paintTitle">캐릭터 색상</h2>
+  <h2 id="paintTitle">옷 색상</h2>
   <div id="paintColors"></div>
 </section></div>
 <div id="tableOverlay" aria-hidden="true"><section id="tableWindow" role="dialog" aria-modal="true" aria-label="서버 설정">
@@ -294,6 +294,8 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const canvas = document.getElementById('world');
   const ctx = canvas.getContext('2d');
   const assets = {};
+  assets.shirt=new Image(); assets.shirt.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB0AAAAZCAYAAADNAiUZAAAAx0lEQVR4nO2WSw7DIAwFh1yp3P8GPZO7CFC+VgqYVZ9kBUXIk4chBuAFSHjmY1PJIEzBI+gOcFy5JpcGnQXnsG6+9CJqEq6BinBhcFuWNMQ5N2GwlYg0uS5t8ios5qhzFU5HwF9cjz42z3EBXpsQEz2NJ7qAdw9sqVjTk2BfF6u7k1dVlcsNd6+lzKGVSw/3kcm1fXnrpYXS6fau0nOZyEFHXMKBmvb0h1qo2ahFA1Ya+WoA3x2175+nqzmn1moaSu9+Y3YF/QBigKc84eZgBwAAAABJRU5ErkJggg==';
+  assets.droppedShirt=new Image(); assets.droppedShirt.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADMAAAATCAYAAAA9DTUcAAAA6ElEQVR4nNWX6w3DIAyEjyobwThdo0swWzsT/RGRh2PAYFDIJ1lKFMe5ixEywDgsgFARdqAWFbVGYkxHq5GpzHgwAnNw+YqwRmnAAvimHq560xij/Typ1/ieysRJQEdDL2EeXUIXIyGELWo4vtcSR7jf4gF8asTcBemqi3fZZcNxp4kIMWMWCIzMIFyCAdnfnyIcuHbmtAE82IgD1t3MJRJEBXMxClLbAvgB+262tSR2Z4SYXp2nyyteLIXErkhqV04NjstpGQ59UVliXquJwjyXhBoacb5Qm4PQzCxIDU97mMvBmXtziX+D7RTio485wAAAAABJRU5ErkJggg==';
   assets.paint=new Image(); assets.paint.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFIAAABXCAYAAACX4RIoAAAEBklEQVR4nO2bTW7iMBSAXyJugCpVasWGngA4T2/RdZQtx5jzlBvQxaAuRmqr3iCZRTHjGDvxz/uxM3xSVVGK7Xw82892ApA3WwDoA3+2Ii3NiBhpN6kaFAL/K5m+AkNEuMqctUzKC7YJnZ1Mrqix1TMruCNlliLNKOHobnp9G4b6WJDoahJfHimSF7SBGXVx6ajYa/XvBepHwYxGKcjaUGEX6MBsOFe9Jno7UNtQYxbmyU6gTsVJsG4UcujWCtWO39INiSFHkUWmQjmJ3EFe7QkipOEp22q+ac1sRVLtSbq67uxE7oFG4JRUdJELrIIC2QLAq+vNr8en6IKX70fXW6o+kvRLKiG/IkWeixGpOigOREVSyHMxIhXFgcTKBgB4JU7Uh5JLckTkYDzkFmjDEp3JHqgjMjuJVFCLHMzMnoN/kVCLlNzpcULRMzjGSPEZ24bRO7IfI51IdnOKullFNk0zeL18P7IKpayPPSJNmQA8QqnLZx0jTYlt21o/QLTWHiPZg6hIRYrQUHGqDUadyR6kdn8GNE1jlYnZHV1fIhZZiARwRkp0Odywr7VDLnRKaoq0Erv2IfaDUtEVg1hCPjfYRbZtmzwO5ohYRErKpKhb/MyGaxyckFdEQg6gi/z1B+D53vpPFFI9o68YkXsAeAGAH5EATpkmmOnSCMWIBDCjUuEpFAV3vUXkkeNQS9XLJ0RepI7tokPkMkmzkZdIGwxyPlbrbd1VV7fQdHW/uzu9ea3M8hfJgE2i+ru5leeSexMZiC5XlyozawOIjmfmuJt6otnV/U5u0+L5njf1IaTuqle5iNShjs6JLwzjjD0PkQpMoQHRXqxIfdlnXdbFCg1Ydur1YogUn7WtB1/IYyf1DpPsZKNBdaFN07BIvDu9HcQjUlHKKWIxCXmuB15Ty8Usunbu+Ky5RUSWdvh1Xhb2H6u188Z9b5GfD+v91+NTr37GCnUwuHu3NJkA40In88jPh/W+qqoX23vL92NMHnqVmHOPixg5pNndrSJMeVUF0Pf/ftsKCsD6+BylzLHoT7yF8OJvINK1wTlVSCRXQjFkhgwZGLs+g200X4F6RCKIVGzAcn8Q5ekh5oMAykN1LjjpcduEbq6wysSE6ikKVJEmkWJHHz0Ogflh0R+RIeNiCIlRGiRV8pkdJXJBIRHgcqAUO44ebJ+l+tIxKGaJmLNEgIJE5iixq/vLaq3WX9zwx5wDFucXZJMOFl3d78bah5CCJUE6oCMm7dnjvFCKCJWOGkq8IgY7YQeYn1TWiByjdLHRuz9UlCr0IvJ7td50XZXNBZQmdKGisOukmzIkcYnJTi3dledCMUvE3LmJRCJbkaXtASym1rCclDZT6wQdfqVQsiQf/gKPi5//uq/wwAAAAABJRU5ErkJggg==';
   assets.paintRing=new Image(); assets.paintRing.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFYAAABbCAYAAADpyHIpAAAET0lEQVR4nO1d7XXbMAw85XWOdoc4HS0dwl3Nzg7NIuyPmA4E8UsSABE27z39iK0Q1OkEgqAITyEEdIwTgMvONt4AXAX6sgpTR8RKkFiDGckvFkYqOAEIKJN6BTCtPFIEXm721HGkYnMKveJLWZLghKor90hiuWENQilMyT3CFcRHPyI+5jVSL7f/azlSTwInUtWfH6FYbnBKnCPlC1NPAW07ZVsE1oqlZEWlctRIfUN+wOIkpvw4Pee13uVtsFYsNcZJTRG61Q+mCKX2aD9UfK2lYrlaKSRJje2XfPYHsy2PEILVQVH67qRk98I+v5DvztLXa+UK6KPJ1UTVqvFY0gv8wPzJKLmmXbByBfRxy5EK6MSVfLB6J3//UbAHwG7wika4WtUHkRteWdupgcylYiNyA4r2FPMDwN/KOf8kDVorlqrCJFDP9OMXgE/2GSB4g48kVm3gaOgHtfkTc7WK9KWHtGFqttSaE6gdZ9b2J5b4hIIb6kGxE2yS3MDXTYx2LgB+Z/qzGz0oNpeN2pLcjkcujMqFfeLoQbEUWjnZXGJHLezqQbHAl8JacrJbQTNiJmtePyyMFKC9apBCtPcQiW6V2Y0wYh9FYlkLV2CyKioIESVrE2sVRklA1PdquwK+aGjtT9dCzGVZRQUeSBWFlWJ7HrQo3CnWi58Vg6WP9aBaN4p9Kr9KYTFB8ORn3Sj2aTGIVcIgVgmDWCUMYpVgSexTTRIswy2g/5DLVbj1lJOEsYIwhyvFPiUGsUoYxCrBmtj3+imPAevBC+h7AHM3eNVe+u0NubcXm5fyLfd5eQi5tpCRfMFjDF5z5N5wLL1zQPf43hU9FLsdpa2pb4NYGSxIHq5ABvE10bvLGIqVRwCGYtUwiFXCIFYJg1hZ3JefBrFymIVcR2/u8IziBGEQux4txYCua1zBGeV9q942cWxBjtTFPrKWCcIZ7QnqUvD/SBOEanGgnGKpOjmpcRfh1p1+j/DixmIKC35drPrOKeTx3lApqLWKUe1cTwethnSvwFQjtERmquHSedwGL9fk+aBACN/lofZUxkw56dK2SesqnBZYlGHhPra1MmaLoVzEkKuoYV7uWRALvl5QvugWtAxk9I7mbh4v4eQaU7j5gvi3cPs8LEm1zwn16hpm4SR1BVpV2mrt8rJ4tNiO29CMKlYzcG+xsWaneI+qzir2aNCl5xJpPZK6QE+KtWhDC8Vwy60/OxjJxAwltuWHHvZCIiNW69+a6vMSRzJcnUIIFj/00LLGXosgzNbpN2KR3coF7JIKbv25kpKa197kUvV5jWN2TTwfWwt5NAaOpoy8gl1VUB/7inqNQQ1wZaUqzrtbocj52B5ixZSSewy1kuC5AmA5xTwaR1RG3g1KbA8qzaHnyUESVjOvvfDQxxl6yhU8FAaxSvBArMscRq9JmOROFE/gSRgLcluSJLnXeNyglITpAS6ns8B3ruAIct2S1oL/ybLhWEHavfoAAAAASUVORK5CYII=';
   assets.report=new Image(); assets.report.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAD4AAAA4CAYAAAClmEtZAAAEnklEQVR4nOVbu27kNhQ9GhhJo85IkCLpArvcgahy1GU/YQO4SjGq/APZ2m7yB25kIPsdBtLIpTTQljJcJS4WWKRTrxReaskrkrrUy2PkAAJGEinz8J57efkwMA8EgFa5xEzfPVpQwpS87Z3PdXSdOBexV9UJEdYnPWtHBCPqCAAFp2Ce5yM+/xVJknCLxgBKn2/7EO8RnkrMFwMd4UXeh3hLH6xNXIWlE9jkN4wyMohpMJGu6xpJkiBJEtR1zfn7o5HnuakNBZh+z7G4RtplZWqF29tbnJ2dcdoxCQbrD1p+yOKReuMr7f1+j7u7O686Y2CxvDPqu4hHUHptiLRN2ldXV3h4eHDWnQOW9lmlb5O6FsE5lh4aei4uLnB5eTn4nalwtEOTv41459cm0mEYYrvdAgCqqkLTNNof/APfAQDe43OvbpZlOD8/d7d+BgxFfZPUB6OiJC1/+0TwNE1Xk77F9wH0ibMkXlWVdn9zc9P9ltamv1Xs9/tVyAN2DpQ4KxVtmkYjXxSsahrWJE8gAJ24JvGhgNY0jXbfti2E6HuJzerAM/m1Eh4FBaAT9zYblXxRFPhBvOmVo+TbtpcIIk3TxcibjCiJe1lbgkoeAH4rzAmLSj4IAiv5teQviXuN2SrKskQcx939h/gtu27btr0OkPJfWvpyHHeO2y6Yxm8X1LGdkg4CPa2YM9cn43rMmZ2thiWtTwxabLDAOpa06nt87i4J6usUJvlzAp/vlDjABJkDfamb0lT1PeCWe9cwQ6cA/ZS3rmukadorZ+KittUp9TAMsdvtEIahq9gisHWItL60sIk0YJ8tSjgtvtvt2A2N4xjvyr97srbJfIrVuaB82Bb3wZi01Qf//viz8528uHASp8mJC+pYvhRMxHzIqjhxvWyaBvf3984PqPJ5R8ZxV6Abi7FEKWYfx32TmJfCIgmMibytQ2yBbW7QFRmn1H0ghMDvRYEP8Vt8Kj9aiXKi+QqYJ2WNoqiL6rbZGXAcEv+CcjLxKIpQll/X7rmzsyFrTx3Dh7DB88ojAK/dSQDPmZ1K+k/xCz6VH3vlaL7uK/G/vv+JVe706dH43MTrBJ7bqyrU1VYhBH49/NMrQ+XNIU2t/eabb53lTYSzLLMVj4EJUZ3m74fDoVdmDtKA3ZK2d+pExmDtEhgZ1dUNBaCftZmC2FjSEqdPj4PJC2Ozomvohj4Y8nNKWgih+fkY0kEQzBLMGDs0XUM39MEQVNJVVWkStw1XkpjtssHhpyzQ5Sb15oS8KGQFzqIEXVufC1P31wwrNgKAFoRU4iyrV1WF7XbbzdyyLLMuBnAx50bi9fW1aRGiF3mpztinH9aCKldTcFOjep7n7NMRdDjT/MA3oXlpGJQnYFEyJV6CkH9NIBKPYZC4hCmB0ci/pNWHFgwdic3g4R/X4KmdgQFe9kCfLXkxkGeddXOlrAeQzYZX4POzHfA74Ih9XrF2jGf1shMxziTlaHxe4vTpkZL2nmFyJynahyX5tX3e4M+9jIyLSaeXVczVCUse1VbhOyVin1WX4HaIpwtNIj0F/8t/yzBhyY44SsIu+HbGqgT/A+qglxbC1xUYAAAAAElFTkSuQmCC';
@@ -1567,10 +1569,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const paint=canvas.getContext('2d');
     paint.drawImage(img,0,0);
     const pixels=paint.getImageData(0,0,canvas.width,canvas.height),data=pixels.data;
-    const rgb=colors[color][1],min=img===assets.report?245:185;
+    const rgb=colors[color][1];
     for(let i=0;i<data.length;i+=4){
       const shade=data[i];
-      if(!data[i+3]||shade<min||shade!==data[i+1]||shade!==data[i+2])continue;
+      if(!data[i+3]||shade<185||shade!==data[i+1]||shade!==data[i+2])continue;
       data[i]=(rgb>>16)*shade/255;
       data[i+1]=((rgb>>8)&255)*shade/255;
       data[i+2]=(rgb&255)*shade/255;
@@ -1604,7 +1606,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     target.translate(x, y);
     target.scale(facing, 1);
     target.imageSmoothingEnabled = false;
-    target.drawImage(tinted(img,color), -spriteWidth / 2, -spriteHeight, spriteWidth, spriteHeight);
+    target.drawImage(img,-spriteWidth/2,-spriteHeight,spriteWidth,spriteHeight);
+    const shirt=assets.shirt;
+    if(shirt.complete&&shirt.naturalWidth){
+      const sx=spriteWidth/img.naturalWidth,sy=spriteHeight/img.naturalHeight;
+      target.drawImage(tinted(shirt,color),-spriteWidth/2+16*sx,-spriteHeight+19*sy,shirt.naturalWidth*sx,shirt.naturalHeight*sy);
+    }
     const frameHatY = frame === 2 ? 1 : 0;
     if (visibleHat) {
       const hats = assets['hats.png'];
@@ -1684,7 +1691,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       ctx.drawImage(closetImg, closet.x - closet.width/2, closet.y - closet.height/2, closet.width, closet.height);
     }
   }
-  function drawGhost(x,y,facing,now,color){
+  function drawGhost(x,y,facing,now){
     if(!ghost.complete||!ghost.naturalWidth)return;
     const w=spriteWidth*55/61,h=spriteHeight*70/71;
     ctx.save();
@@ -1693,7 +1700,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     ctx.globalAlpha=.52;
     const frame=Math.floor(now/155)%4;
     const pose=frame===3?1:frame;
-    ctx.drawImage(tinted(ghost,color),pose*55,0,55,70,-w/2,-h,w,h);
+    ctx.drawImage(ghost,pose*55,0,55,70,-w/2,-h,w,h);
     ctx.restore();
   }
   let walkingSound=null;
@@ -1812,7 +1819,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
             if(body===report&&ring.complete&&ring.naturalWidth){
               ctx.drawImage(ring,frame*56,0,56,69,body.x-w/2-2*spriteWidth/61,body.y-h-8*spriteHeight/71,56*spriteWidth/61,69*spriteHeight/71);
             }
-            ctx.drawImage(tinted(deathSprite,body.color),frame*52,0,52,65,body.x-w/2,body.y-h-6*spriteHeight/71,w,h);
+            ctx.drawImage(deathSprite,frame*52,0,52,65,body.x-w/2,body.y-h-6*spriteHeight/71,w,h);
+            const shirt=assets.droppedShirt;
+            if(shirt.complete&&shirt.naturalWidth){
+              const sw=shirt.naturalWidth*spriteWidth/61,sh=shirt.naturalHeight*spriteHeight/71;
+              ctx.drawImage(tinted(shirt,body.color),body.x+w/2+3,body.y-sh-6*spriteHeight/71,sw,sh);
+            }
           }});
         }
       }
@@ -1838,8 +1850,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     items.sort((a,b)=>a.y-b.y||(a.order||0)-(b.order||0));
     for(const item of items)item.draw();
     if(dead&&deathAt===null){
-      drawGhost(player.x,player.y,player.facing,now,myColor);
-      for(const peer of remotePlayers.values())if(now>=bodies.get(peer.id)?.ghostAt)drawGhost(peer.renderX,peer.renderY,peer.facing,now,peer.color);
+      drawGhost(player.x,player.y,player.facing,now);
+      for(const peer of remotePlayers.values())if(now>=bodies.get(peer.id)?.ghostAt)drawGhost(peer.renderX,peer.renderY,peer.facing,now);
     }
     if(phase==='lobby'){drawBottomWallForeground();drawPickups(now);}
     ctx.restore();
@@ -1853,7 +1865,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       const y=reportY(button),img=assets.report,key=assets.reportKey;
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.globalAlpha=report?1:0.45;
-      if(img.complete&&img.naturalWidth)ctx.drawImage(tinted(img,report?.color??myColor),button.x,y+button.h*3/62,button.w,button.h*56/62);
+      if(img.complete&&img.naturalWidth)ctx.drawImage(img,button.x,y+button.h*3/62,button.w,button.h*56/62);
       ctx.globalAlpha=1;
       if(!isMobile&&key.complete&&key.naturalWidth){
         const w=Math.min(20,button.w*.23);
