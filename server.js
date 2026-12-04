@@ -312,7 +312,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
     room.meeting={stage:'alert'};
     const meeting=room.meeting;
     tellRoom(room,{type:'emergency',id:client.id});
-    setTimeout(()=>{if(room.meeting===meeting)startMeeting(room);},1500);
+    setTimeout(()=>{if(room.meeting===meeting)startMeeting(room);},2500);
     return;
   }
   if(msg.type==='report'){
@@ -325,7 +325,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
     room.meeting={stage:'alert'};
     const meeting=room.meeting;
     tellRoom(room,{type:'reported',id:client.id,color:body.color});
-    setTimeout(()=>{if(room.meeting===meeting)startMeeting(room);},1500);
+    setTimeout(()=>{if(room.meeting===meeting)startMeeting(room);},2500);
     return;
   }
   if(msg.type==='kill'){
