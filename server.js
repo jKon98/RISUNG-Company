@@ -105,7 +105,8 @@ function randomSpawns(){
 }
 function startMeeting(room){
   const living=[...room.players.values()].filter(p=>!p.state.dead);
-  const meeting={stage:'discussion',voters:living.map(p=>p.id),votes:new Map(),end:Date.now()+discussMs+voteMs};
+  const reporter=room.meeting?.reporter||null;
+  const meeting={stage:'discussion',reporter,voters:living.map(p=>p.id),votes:new Map(),end:Date.now()+discussMs+voteMs};
   room.meeting=meeting;
   const rx=Math.max(153,living.length*12),ry=Math.max(139,living.length*10);
   living.forEach((p,i)=>{
@@ -114,7 +115,7 @@ function startMeeting(room){
   });
   for(const p of room.players.values()){p.mission=null;p.path=null;p.work=0;}
   const players=living.map(p=>({...p.state}));
-  tellRoom(room,{type:'meetingStart',players,discussMs,voteMs});
+  tellRoom(room,{type:'meetingStart',players,discussMs,voteMs,reporter});
   setTimeout(()=>{
     if(room.meeting!==meeting)return;
     meeting.stage='vote';
@@ -322,7 +323,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
       wallBetween(client.state.x,client.state.y,body.x,body.y))return;
     room.emergencyUntil=now+1500;
     room.bodies.clear();
-    room.meeting={stage:'alert'};
+    room.meeting={stage:'alert',reporter:client.id};
     const meeting=room.meeting;
     tellRoom(room,{type:'reported',id:client.id,color:body.color});
     setTimeout(()=>{if(room.meeting===meeting)startMeeting(room);},2500);
