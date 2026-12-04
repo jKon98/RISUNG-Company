@@ -56,6 +56,15 @@ body.game-active #settingsButton{display:block}
 .settingValue{font:700 18px ui-monospace,monospace}
 .settingSlider{width:100%;height:18px;accent-color:#333;cursor:pointer}
 .settingSlider:disabled{opacity:.6;cursor:default}
+#openShirtFit{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);padding:4px 9px;border:1px solid #6a5745;background:#f4e7cb;color:#211a13;font:700 clamp(11px,2.3vmin,16px) system-ui;white-space:nowrap;cursor:pointer}
+#shirtFit{position:fixed;inset:0;z-index:28;display:grid;place-items:center;background:rgba(0,0,0,.54)}
+#shirtFit[hidden]{display:none}
+#shirtFitPanel{position:relative;display:grid;justify-items:center;gap:8px;width:min(360px,92vw);max-height:94dvh;overflow:auto;padding:14px;background:#f3e6cd;color:#241b14;font:14px system-ui,sans-serif}
+#shirtFitPanel h2,#shirtFitPanel p{margin:0}
+#shirtFitCanvas{width:min(260px,76vw,45dvh);height:auto;background:#63564a;image-rendering:pixelated;touch-action:none;cursor:grab}
+#shirtFitPanel button{font:inherit;cursor:pointer}
+#closeShirtFit{position:absolute;top:8px;right:8px}
+#shirtFitValues{width:100%;text-align:center;font:14px monospace}
 #leaveRoomButton{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:45%;padding:0;border:0;background:transparent;cursor:pointer}
 #leaveRoomButton img{width:100%;height:auto;display:block;image-rendering:pixelated}
 #leaveRoomButton:hover{transform:translate(-50%,-2px)}
@@ -243,11 +252,21 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         <input id="musicVolumeSlider" class="settingSlider" type="range" min="0" max="100" step="1" value="45">
       </label>
     </div>
+    <button id="openShirtFit" type="button">옷 위치·크기 조절</button>
     <button id="leaveRoomButton" type="button" aria-label="로비 나가기">
       <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJMAAABICAYAAADyHMf5AAADXUlEQVR4nO3dv07jQBAG8PFxBxRBKUChobyaJpF4jvAO9wh5mpTpj+dAshtqyjSHksKCAhJFewUy8uX8Z72e3Zlsvp9kKRIhXpwvMxtniRNjDAFw+CY9AIgHwgRsECZggzABG4QJ+BhjRLfZbGaICJuiLU1T4/JcIiTYWrfFYmEVrqTLeaYsy8xkMrG+P8TDGJO03ee77YP5CtL65if7Y4K7y+Wz8+9aV6YkSexLGCEkMSgHi7UylSEoUAWnBoANwgRsnNocHI7VZkcPL29ERDQdDejq9MTbvlCZIlcEaf+2DwhT5KajQbB9RdHmilLuu4xrGEu5be2r2mfI4xFFZSoOru8ybsPHWFabHc2XOc2XeePjSv/9UVSm2DRVH81EwqSpLdV5zN/p6fWj8T6+xt8WpP39zpc5+xhciISp3AokA9W3Ajy8vNGvmyHjiD5NR4P/xqX5hVcQCVP5YPl6QmxobSVXpydix6QPkTBpeYVVVYDC7cUZ3Q3PK3+mpa1oc9QT8EOtAFpFcWoAdECYgA3CBGyOes7kW9ePPg6dWGW6vTj7uv2YvwfZ53r7+bHEersLsj/NH334IFaZ7obnX2eYn14/at+Gu2qqCr//yJ3bKoT8ND+U6NqczTmg+2v3J3K16VbVYmxndaILU5vpaECXP9yf3HK1a6su0tUvtKjD5LsqaKg4XSulT9GFyWc1CDVxt7Xe6lqqEl2YfKiazEtPoDWOSU2YiolzXWuSWgNV9eq/v+437+JQHlPTeEK2QTVhKrSV7VBLVupOLfSdwPdVNa6m8YRsg6JhaloCElrbQjkN1ahva/PdBkXDtL8ExGblo68D0rRfjdWIqPubDd/TA1VtTnJ9kealsnXtVhtVYZLEEeQQk10tAa+CJSiMfM3/iiqkOUhECBOrcuvhbENF1dQcJCLHb47T9mVfh/B/eFL6HJuu3xwXRZiA3/53W9qECW0OWqVpanU/hAlajcfj1qpEhDABI4QJ2CBMwAZhAjYIE7BBmIANwgRsECZggzABG4QJ2GBxnJA+FwnUyipMWZb9s7QgxgMB/Vm1OVyX93jZrhggIrurh6dpKn4F69g218u9a946XT0coAnezQEbhAnYIEzABmECNggTsEGYgA3CBGwQJmCDMAGbvxyPMlDPbpDyAAAAAElFTkSuQmCC" alt="나가기">
     </button>
   </section>
 </div>
+<div id="shirtFit" hidden><section id="shirtFitPanel" role="dialog" aria-modal="true" aria-labelledby="shirtFitTitle">
+  <button id="closeShirtFit" type="button" aria-label="조절 창 닫기">×</button>
+  <h2 id="shirtFitTitle">옷 위치·크기 조절</h2>
+  <p>옷을 드래그해 옮기고, 오른쪽 아래 손잡이로 크기를 조절하세요.</p>
+  <canvas id="shirtFitCanvas" width="135" height="130" aria-label="옷 조절 미리보기"></canvas>
+  <input id="shirtFitValues" aria-label="옷 위치와 크기 값" type="text" readonly>
+  <button id="copyShirtFit" type="button">값 복사</button>
+  <span id="shirtFitStatus" role="status"></span>
+</section></div>
 <div id="wardrobeOverlay" aria-hidden="true">
     <section id="wardrobeWindow" role="dialog" aria-modal="true" aria-label="옷장">
     <button id="closeWardrobe" type="button" aria-label="창 닫기"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEkAAABJCAYAAABxcwvcAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAGcSURBVHhe7ZhBTsMwEEVzEJbsEEKCC7Bkz1k4BnfggpyhKEhGzs84mbgu8jjvSV9VWzv2PI2tqtMEAAAAAAAAAAAAcCZepmm6ZJnfgyGmlFMJ80rxZih5reVohpClRf3l4/1pMzp+I6FFrbpIRdREnxlZ1kKQFtoihqRwohab1wJbRtfSjfTKzbtIE7Gb/q2L8kTrJpegz7fHy/fd/e+rfndkTEq0bnJJmovPoyKSoBSdbyVKN7nvI5WQi7K+0/lWonTTYqNahMaS8fX6sPpMu6wUXV831wtuQSmWqKMdlGdISXNKorwdlAdJOxFB3d5J7os7pSSoRlSELkq4JVmCGl7cXeOSZAna+gmwJ0oEdXvUEosNazElCZ4xW6IiddHM7r3kLd4SpWMMQd13UWKzm/LiS4KssZYkWetZN9IzTf+VTKIsobJOOHaP3bURQWGOmXIzUSIo1DGzWBSkxdZEn6kLRqTp/aTPinzMlKtF6fzRBCVWoryydM6oghKmqIoMKyinVtYp5OQcEXU6OQAAAAAAAAAAAAAAAP3xA6BLwi9Tot+7AAAAAElFTkSuQmCC" alt="닫기"></button>
@@ -294,7 +313,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const canvas = document.getElementById('world');
   const ctx = canvas.getContext('2d');
   const assets = {};
-  assets.shirt=new Image(); assets.shirt.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB0AAAAZCAYAAADNAiUZAAAAx0lEQVR4nO2WSw7DIAwFh1yp3P8GPZO7CFC+VgqYVZ9kBUXIk4chBuAFSHjmY1PJIEzBI+gOcFy5JpcGnQXnsG6+9CJqEq6BinBhcFuWNMQ5N2GwlYg0uS5t8ios5qhzFU5HwF9cjz42z3EBXpsQEz2NJ7qAdw9sqVjTk2BfF6u7k1dVlcsNd6+lzKGVSw/3kcm1fXnrpYXS6fau0nOZyEFHXMKBmvb0h1qo2ahFA1Ya+WoA3x2175+nqzmn1moaSu9+Y3YF/QBigKc84eZgBwAAAABJRU5ErkJggg==';
+  assets.shirt=new Image(); assets.shirt.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB0AAAAZCAYAAADNAiUZAAAAwUlEQVR4nN2WWw6EIAxFD2xp2P8OXFP9GOvwbBykZjI3aSSG9HhLBQBegBzPfOwqGYQreARdAdbKNbks6Cw4h3XznS9Uk3ALVEQ4Bm/Lcg4JIUwYbCUiTa5oTb4L0xx1rsLpCPiN69HH5jkikKwJmuhqXFEEth7YU7qmruC6cvVidTt5JRBIw+51UgK2p50GMP5TT+VQ9+NMlXtfXlr40fIu12j7/D+nlZodrziAjYP8bgCf7l3XrrYe7167vDhfQXe/kqfV1pgfBgAAAABJRU5ErkJggg==';
   assets.droppedShirt=new Image(); assets.droppedShirt.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADMAAAATCAYAAAA9DTUcAAAA6ElEQVR4nNWX6w3DIAyEjyobwThdo0swWzsT/RGRh2PAYFDIJ1lKFMe5ixEywDgsgFARdqAWFbVGYkxHq5GpzHgwAnNw+YqwRmnAAvimHq560xij/Typ1/ieysRJQEdDL2EeXUIXIyGELWo4vtcSR7jf4gF8asTcBemqi3fZZcNxp4kIMWMWCIzMIFyCAdnfnyIcuHbmtAE82IgD1t3MJRJEBXMxClLbAvgB+262tSR2Z4SYXp2nyyteLIXErkhqV04NjstpGQ59UVliXquJwjyXhBoacb5Qm4PQzCxIDU97mMvBmXtziX+D7RTio485wAAAAABJRU5ErkJggg==';
   assets.paint=new Image(); assets.paint.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFIAAABXCAYAAACX4RIoAAAEBklEQVR4nO2bTW7iMBSAXyJugCpVasWGngA4T2/RdZQtx5jzlBvQxaAuRmqr3iCZRTHjGDvxz/uxM3xSVVGK7Xw82892ApA3WwDoA3+2Ii3NiBhpN6kaFAL/K5m+AkNEuMqctUzKC7YJnZ1Mrqix1TMruCNlliLNKOHobnp9G4b6WJDoahJfHimSF7SBGXVx6ajYa/XvBepHwYxGKcjaUGEX6MBsOFe9Jno7UNtQYxbmyU6gTsVJsG4UcujWCtWO39INiSFHkUWmQjmJ3EFe7QkipOEp22q+ac1sRVLtSbq67uxE7oFG4JRUdJELrIIC2QLAq+vNr8en6IKX70fXW6o+kvRLKiG/IkWeixGpOigOREVSyHMxIhXFgcTKBgB4JU7Uh5JLckTkYDzkFmjDEp3JHqgjMjuJVFCLHMzMnoN/kVCLlNzpcULRMzjGSPEZ24bRO7IfI51IdnOKullFNk0zeL18P7IKpayPPSJNmQA8QqnLZx0jTYlt21o/QLTWHiPZg6hIRYrQUHGqDUadyR6kdn8GNE1jlYnZHV1fIhZZiARwRkp0Odywr7VDLnRKaoq0Erv2IfaDUtEVg1hCPjfYRbZtmzwO5ohYRErKpKhb/MyGaxyckFdEQg6gi/z1B+D53vpPFFI9o68YkXsAeAGAH5EATpkmmOnSCMWIBDCjUuEpFAV3vUXkkeNQS9XLJ0RepI7tokPkMkmzkZdIGwxyPlbrbd1VV7fQdHW/uzu9ea3M8hfJgE2i+ru5leeSexMZiC5XlyozawOIjmfmuJt6otnV/U5u0+L5njf1IaTuqle5iNShjs6JLwzjjD0PkQpMoQHRXqxIfdlnXdbFCg1Ydur1YogUn7WtB1/IYyf1DpPsZKNBdaFN07BIvDu9HcQjUlHKKWIxCXmuB15Ty8Usunbu+Ky5RUSWdvh1Xhb2H6u188Z9b5GfD+v91+NTr37GCnUwuHu3NJkA40In88jPh/W+qqoX23vL92NMHnqVmHOPixg5pNndrSJMeVUF0Pf/ftsKCsD6+BylzLHoT7yF8OJvINK1wTlVSCRXQjFkhgwZGLs+g200X4F6RCKIVGzAcn8Q5ekh5oMAykN1LjjpcduEbq6wysSE6ikKVJEmkWJHHz0Ogflh0R+RIeNiCIlRGiRV8pkdJXJBIRHgcqAUO44ebJ+l+tIxKGaJmLNEgIJE5iixq/vLaq3WX9zwx5wDFucXZJMOFl3d78bah5CCJUE6oCMm7dnjvFCKCJWOGkq8IgY7YQeYn1TWiByjdLHRuz9UlCr0IvJ7td50XZXNBZQmdKGisOukmzIkcYnJTi3dledCMUvE3LmJRCJbkaXtASym1rCclDZT6wQdfqVQsiQf/gKPi5//uq/wwAAAAABJRU5ErkJggg==';
   assets.paintRing=new Image(); assets.paintRing.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFYAAABbCAYAAADpyHIpAAAET0lEQVR4nO1d7XXbMAw85XWOdoc4HS0dwl3Nzg7NIuyPmA4E8UsSABE27z39iK0Q1OkEgqAITyEEdIwTgMvONt4AXAX6sgpTR8RKkFiDGckvFkYqOAEIKJN6BTCtPFIEXm721HGkYnMKveJLWZLghKor90hiuWENQilMyT3CFcRHPyI+5jVSL7f/azlSTwInUtWfH6FYbnBKnCPlC1NPAW07ZVsE1oqlZEWlctRIfUN+wOIkpvw4Pee13uVtsFYsNcZJTRG61Q+mCKX2aD9UfK2lYrlaKSRJje2XfPYHsy2PEILVQVH67qRk98I+v5DvztLXa+UK6KPJ1UTVqvFY0gv8wPzJKLmmXbByBfRxy5EK6MSVfLB6J3//UbAHwG7wika4WtUHkRteWdupgcylYiNyA4r2FPMDwN/KOf8kDVorlqrCJFDP9OMXgE/2GSB4g48kVm3gaOgHtfkTc7WK9KWHtGFqttSaE6gdZ9b2J5b4hIIb6kGxE2yS3MDXTYx2LgB+Z/qzGz0oNpeN2pLcjkcujMqFfeLoQbEUWjnZXGJHLezqQbHAl8JacrJbQTNiJmtePyyMFKC9apBCtPcQiW6V2Y0wYh9FYlkLV2CyKioIESVrE2sVRklA1PdquwK+aGjtT9dCzGVZRQUeSBWFlWJ7HrQo3CnWi58Vg6WP9aBaN4p9Kr9KYTFB8ORn3Sj2aTGIVcIgVgmDWCUMYpVgSexTTRIswy2g/5DLVbj1lJOEsYIwhyvFPiUGsUoYxCrBmtj3+imPAevBC+h7AHM3eNVe+u0NubcXm5fyLfd5eQi5tpCRfMFjDF5z5N5wLL1zQPf43hU9FLsdpa2pb4NYGSxIHq5ABvE10bvLGIqVRwCGYtUwiFXCIFYJg1hZ3JefBrFymIVcR2/u8IziBGEQux4txYCua1zBGeV9q942cWxBjtTFPrKWCcIZ7QnqUvD/SBOEanGgnGKpOjmpcRfh1p1+j/DixmIKC35drPrOKeTx3lApqLWKUe1cTwethnSvwFQjtERmquHSedwGL9fk+aBACN/lofZUxkw56dK2SesqnBZYlGHhPra1MmaLoVzEkKuoYV7uWRALvl5QvugWtAxk9I7mbh4v4eQaU7j5gvi3cPs8LEm1zwn16hpm4SR1BVpV2mrt8rJ4tNiO29CMKlYzcG+xsWaneI+qzir2aNCl5xJpPZK6QE+KtWhDC8Vwy60/OxjJxAwltuWHHvZCIiNW69+a6vMSRzJcnUIIFj/00LLGXosgzNbpN2KR3coF7JIKbv25kpKa197kUvV5jWN2TTwfWwt5NAaOpoy8gl1VUB/7inqNQQ1wZaUqzrtbocj52B5ixZSSewy1kuC5AmA5xTwaR1RG3g1KbA8qzaHnyUESVjOvvfDQxxl6yhU8FAaxSvBArMscRq9JmOROFE/gSRgLcluSJLnXeNyglITpAS6ns8B3ruAIct2S1oL/ybLhWEHavfoAAAAASUVORK5CYII=';
@@ -400,6 +419,76 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   let roomSettings = JSON.parse(JSON.stringify(defaultRoomSettings));
   const personalSettingsKey = 'risungPersonalSettings';
   const personalSettings = { sfx: 70, music: 45 };
+  const defaultShirtFit={x:16,y:19,w:29,h:25};
+  let shirtFit={...defaultShirtFit};
+  const fitPanel=document.getElementById('shirtFit');
+  const fitCanvas=document.getElementById('shirtFitCanvas'),fitCtx=fitCanvas.getContext('2d');
+  const fitValues=document.getElementById('shirtFitValues'),fitStatus=document.getElementById('shirtFitStatus');
+  const fitSx=spriteWidth/61,fitSy=spriteHeight/71;
+  let fitDrag=null;
+  function updateFitValues(){
+    fitValues.value='X='+shirtFit.x+' Y='+shirtFit.y+' W='+shirtFit.w+' H='+shirtFit.h;
+    fitStatus.textContent='';
+  }
+  function closeShirtFit(){
+    fitPanel.hidden=true;
+    fitDrag=null;
+  }
+  const openFit=document.getElementById('openShirtFit'),closeFit=document.getElementById('closeShirtFit');
+  openFit.addEventListener('click',()=>{
+    fitPanel.hidden=false;updateFitValues();closeFit.focus();
+  });
+  closeFit.addEventListener('click',()=>{closeShirtFit();openFit.focus();});
+  document.getElementById('copyShirtFit').addEventListener('click',async()=>{
+    fitValues.focus();fitValues.select();
+    try{
+      await navigator.clipboard.writeText(fitValues.value);
+      fitStatus.textContent='복사했습니다.';
+    }catch{
+      fitStatus.textContent='선택된 값을 복사해 주세요.';
+    }
+  });
+  function fitPoint(event){
+    const rect=fitCanvas.getBoundingClientRect();
+    return {
+      x:((event.clientX-rect.left)*fitCanvas.width/rect.width-30)/fitSx,
+      y:((event.clientY-rect.top)*fitCanvas.height/rect.height-24)/fitSy
+    };
+  }
+  fitCanvas.addEventListener('pointerdown',event=>{
+    if(fitDrag||event.button!==0)return;
+    const point=fitPoint(event),{x,y,w,h}=shirtFit;
+    const resize=Math.abs(point.x-x-w)<5&&Math.abs(point.y-y-h)<5;
+    if(!resize&&(point.x<x||point.y<y||point.x>x+w||point.y>y+h))return;
+    fitDrag={id:event.pointerId,point,fit:{...shirtFit},resize};
+    fitCanvas.setPointerCapture(event.pointerId);
+  });
+  fitCanvas.addEventListener('pointermove',event=>{
+    if(fitDrag?.id!==event.pointerId)return;
+    const point=fitPoint(event),{fit,resize}=fitDrag;
+    const dx=Math.round(point.x-fitDrag.point.x),dy=Math.round(point.y-fitDrag.point.y);
+    if(resize){
+      shirtFit.w=Math.max(4,Math.min(85-fit.x,fit.w+dx));
+      shirtFit.h=Math.max(4,Math.min(80-fit.y,fit.h+dy));
+    }else{
+      shirtFit.x=Math.max(-16,Math.min(85-fit.w,fit.x+dx));
+      shirtFit.y=Math.max(-12,Math.min(80-fit.h,fit.y+dy));
+    }
+    updateFitValues();
+  });
+  for(const type of ['pointerup','pointercancel']){
+    fitCanvas.addEventListener(type,event=>{
+      if(fitDrag?.id!==event.pointerId)return;
+      fitDrag=null;savePersonalSettings();
+    });
+  }
+  function drawShirtFit(){
+    fitCtx.clearRect(0,0,135,130);
+    drawAvatar(fitCtx,67.5,113,0,1,currentHat,myColor);
+    const x=30+shirtFit.x*fitSx,y=24+shirtFit.y*fitSy,w=shirtFit.w*fitSx,h=shirtFit.h*fitSy;
+    fitCtx.strokeStyle='#fff';fitCtx.strokeRect(x,y,w,h);
+    fitCtx.fillStyle='#fff';fitCtx.fillRect(x+w-3,y+h-3,6,6);
+  }
   let isRoomOwner = false;
   const baseCameraZoom = 2.15;
   const spriteWidth = 75;
@@ -1231,13 +1320,18 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     try {
       const saved = JSON.parse(localStorage.getItem(personalSettingsKey) || '{}');
       if (saved && typeof saved === 'object') {
+        const fit=saved.shirtFit;
+        if(fit&&Number.isInteger(fit.x)&&Number.isInteger(fit.y)&&Number.isInteger(fit.w)&&Number.isInteger(fit.h)&&
+          fit.x>=-16&&fit.y>=-12&&fit.w>=4&&fit.h>=4&&fit.x+fit.w<=85&&fit.y+fit.h<=80){
+          shirtFit={x:fit.x,y:fit.y,w:fit.w,h:fit.h};
+        }
         if (Number.isFinite(Number(saved.sfx))) personalSettings.sfx = Math.max(0, Math.min(100, Number(saved.sfx)));
         if (Number.isFinite(Number(saved.music))) personalSettings.music = Math.max(0, Math.min(100, Number(saved.music)));
       }
     } catch {}
   }
   function savePersonalSettings(){
-    try { localStorage.setItem(personalSettingsKey, JSON.stringify(personalSettings)); } catch {}
+    try { localStorage.setItem(personalSettingsKey, JSON.stringify({...personalSettings,shirtFit})); } catch {}
   }
   function applyPersonalSettings(settings = {}) {
     const nextSfx = Number(settings.sfx);
@@ -1264,7 +1358,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   }
   function syncSettingsPermissions(){if(tableOverlay.classList.contains('open'))syncTable();}
   function openSettings() { if (!paintOverlay.hidden || deathAt!==null || !emergencyPanel.hidden || !emergencyAlert.hidden || emergencyTimer!==null || !missionOverlay.hidden || matchStartFadeAt>=0 || !gameActive || wardrobeOverlay.classList.contains('open') || rewardOverlay.classList.contains('open') || tableOverlay.classList.contains('open')) return; stopJoy(); keys.clear(); applyPersonalSettings(); settingsOverlay.classList.add('open'); settingsOverlay.setAttribute('aria-hidden','false'); }
-  function closeSettings() { settingsOverlay.classList.remove('open'); settingsOverlay.setAttribute('aria-hidden','true'); }
+  function closeSettings() { closeShirtFit();settingsOverlay.classList.remove('open'); settingsOverlay.setAttribute('aria-hidden','true'); }
   function clearRound(){
     paintOverlay.hidden=true;
     keys.clear();stopJoy();
@@ -1446,7 +1540,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   document.getElementById('leaveRoomButton').addEventListener('click', leaveRoom);
   document.getElementById('closeWardrobe').addEventListener('click',closeWardrobe);
 
-  window.addEventListener('keydown',event=>{if(event.key==='Escape'){if(!paintOverlay.hidden){paintOverlay.hidden=true;return;}if(!emergencyAlert.hidden||emergencyTimer!==null)return;if(!emergencyPanel.hidden){if(!emergencyCall.disabled)closeEmergency();return;}if(!missionOverlay.hidden){closeMission();return;}if(tableOverlay.classList.contains('open')){closeTable();return;}if(settingsOverlay.classList.contains('open')){closeSettings(); return;} if(wardrobeOverlay.classList.contains('open'))closeWardrobe();}});
+  window.addEventListener('keydown',event=>{if(event.key==='Escape'){if(!fitPanel.hidden){closeShirtFit();openFit.focus();return;}if(!paintOverlay.hidden){paintOverlay.hidden=true;return;}if(!emergencyAlert.hidden||emergencyTimer!==null)return;if(!emergencyPanel.hidden){if(!emergencyCall.disabled)closeEmergency();return;}if(!missionOverlay.hidden){closeMission();return;}if(tableOverlay.classList.contains('open')){closeTable();return;}if(settingsOverlay.classList.contains('open')){closeSettings(); return;} if(wardrobeOverlay.classList.contains('open'))closeWardrobe();}});
   applyRoomSettings(defaultRoomSettings);
   loadPersonalSettings();
   applyPersonalSettings();
@@ -1588,7 +1682,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       const hat=hatParts[peer.hatIndex];
       if(marked){
         ink.clearRect(0,0,mask.width,mask.height);
-        drawAvatar(ink,64,140,peer.frame,peer.facing,hat||null);
+        drawAvatar(ink,64,140,peer.frame,peer.facing,hat||null,peer.color,defaultShirtFit);
         ink.globalCompositeOperation='source-in';
         ink.fillStyle='#ff2222';ink.fillRect(0,0,mask.width,mask.height);
         ink.globalCompositeOperation='source-over';
@@ -1596,10 +1690,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           if(dx||dy)ctx.drawImage(mask,px-64+dx,py-140+dy);
         }
       }
-      drawAvatar(ctx,px,py,peer.frame,peer.facing,hat||null,peer.color);
+      drawAvatar(ctx,px,py,peer.frame,peer.facing,hat||null,peer.color,defaultShirtFit);
       ctx.save();ctx.fillStyle=nameColor(peer.id,peer.ready);ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=3;ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='center';const peerName=(peer.nickname||peer.id||'').slice(0,12);ctx.strokeText(peerName,px,py-spriteHeight-10);ctx.fillText(peerName,px,py-spriteHeight-10);ctx.restore();
   }
-  function drawAvatar(target,x,y,frame,facing=player.facing,visibleHat=currentHat,color=myColor){
+  function drawAvatar(target,x,y,frame,facing=player.facing,visibleHat=currentHat,color=myColor,fit=shirtFit){
     const img=frames[frame];
     if(!img.complete||!img.naturalWidth)return;
     target.save();
@@ -1607,12 +1701,11 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     target.scale(facing, 1);
     target.imageSmoothingEnabled = false;
     target.drawImage(img,-spriteWidth/2,-spriteHeight,spriteWidth,spriteHeight);
+    const frameHatY = frame === 2 ? 1 : 0;
     const shirt=assets.shirt;
     if(shirt.complete&&shirt.naturalWidth){
-      const sx=spriteWidth/img.naturalWidth,sy=spriteHeight/img.naturalHeight;
-      target.drawImage(tinted(shirt,color),-spriteWidth/2+16*sx,-spriteHeight+19*sy,shirt.naturalWidth*sx,shirt.naturalHeight*sy);
+      target.drawImage(tinted(shirt,color),-spriteWidth/2+fit.x*fitSx,-spriteHeight+fit.y*fitSy+frameHatY,fit.w*fitSx,fit.h*fitSy);
     }
-    const frameHatY = frame === 2 ? 1 : 0;
     if (visibleHat) {
       const hats = assets['hats.png'];
       if (hats.complete && hats.naturalWidth) {
@@ -1707,6 +1800,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function loop(now) {    const dt = Math.min((now - previous) / 1000, 0.04);
     previous = now;
     updateDeath(now);
+    if(!fitPanel.hidden)drawShirtFit();
     if(matchStartFadeAt>=0){
       const elapsed=Math.max(0,now-matchStartFadeAt);
       if(elapsed>=300&&elapsed<2700){
