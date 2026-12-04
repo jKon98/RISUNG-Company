@@ -347,7 +347,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
       sendObject(p.socket,{type:'killed',id:victim.id,killer:client.id,x,y,color:victim.state.color,pet:victim.state.pet,step:client.step,cooldown});
     }
     broadcast(room);
-    checkWinner(room,4500);
+    checkWinner(room);
     return;
   }
   if(msg.type!=='state'||msg.phase!==room.phase||(client.step||0)!==(msg.step||0))return;
