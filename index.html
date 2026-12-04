@@ -841,32 +841,22 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   let sightPath=null,sightPoints=[],sightKey='';
   function updateSight(x,y,direction){
     const angle=(detectiveOn?58:(roomSettings.fieldOfView||110))*Math.PI/180,radius=780,ox=x,oy=y-spriteHeight*.52;
-    const start=direction-angle/2,span=angle;
-    const key=[Math.round(ox/8),Math.round(oy/8),facing,angle].join(':');
+    const start=(Number.isFinite(direction)?direction:0)-angle/2,span=angle;
+    const key=[Math.round(ox/8),Math.round(oy/8),angle,Math.round(start*100)].join(':');
     if(key===sightKey)return;
     sightKey=key;
-    const segments=[],rays=[{angle:start,offset:0},{angle:start+span,offset:span}],tau=Math.PI*2;
+    const segments=[],rays=[],step=Math.PI/360;
     for(const edge of matchEdges){
       if(!edge.line)continue;
       const [ax,ay,bx,by]=edge.line;
       if(Math.max(ax,bx)<ox-radius||Math.min(ax,bx)>ox+radius||Math.max(ay,by)<oy-radius||Math.min(ay,by)>oy+radius)continue;
       segments.push([ax,ay,bx,by]);
-      for(const [px,py] of [[ax,ay],[bx,by]]){
-        if(Math.hypot(px-ox,py-oy)>radius+2)continue;
-        const a=Math.atan2(py-oy,px-ox),offset=((a-start)%tau+tau)%tau;
-        for(const bump of [-.0002,0,.0002]){
-          const rel=offset+bump;
-          if(rel>=0&&rel<=span)rays.push({angle:start+rel,offset:rel});
-        }
-      }
     }
-    rays.sort((a,b)=>a.offset-b.offset);
+    const count=Math.ceil(span/step);
+    for(let i=0;i<=count;i++)rays.push(start+span*i/count);
     sightPoints=[];
-    let last=-1;
     for(const ray of rays){
-      if(ray.offset-last<.000001)continue;
-      last=ray.offset;
-      const dx=Math.cos(ray.angle),dy=Math.sin(ray.angle);
+      const dx=Math.cos(ray),dy=Math.sin(ray);
       let distance=radius;
       for(const [ax,ay,bx,by] of segments){
         const sx=bx-ax,sy=by-ay,den=dx*sy-dy*sx;
