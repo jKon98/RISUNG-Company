@@ -88,7 +88,7 @@ body.game-active #settingsButton{display:block}
 #wardrobePreview{left:50%;top:61%;transform:translate(-50%,-50%);width:160px;height:120px;image-rendering:pixelated}
 #joy{position:fixed;z-index:15;width:116px;height:116px;display:none;pointer-events:none;transform:translate(-50%,-50%);background:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEcAAABHCAYAAABVsFofAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAKWSURBVHhe7dZRUuNAFENRds7iWNjMvEFdMeYkMYlju02r6n7R1pNU+eBtT72/v/+5R56eWyr+KLHsWyq2NjnVj1RiC3L+mFLgrUmU40ghl/Dx8XEXfbeERNtPCnULlf8p8r1Fom4rBREquBa6JxJ5GynAHJV5Fbo/J9FfKx2eovBboTxzUmNd6dAUhd0L5ZuSSutJRxoKuDfKOSW1npfMGwp2FJS3kWrPScYNBToiyl6k4mOSYUMhjow6FKn6M8mooeNHRz0aqbxcMil0uBfUp0jlZZJBoYO9oV5Fqt+XPtahXlG/IvWvSx8VOtIr6ldkguvSRzrQO+pZZIbv0uNC5r2jnkWm+C49lvFZUN8ic1ykR4VMz4Q6Z5KL9EhmZ0O9M8lFeiSzs6HemeRTelDI7Gyod5Fpfu+vpqH+mWaMo/6ZZoyj/plmjFNogzFM0A5jnKAdxjhBO4xxgnYY4wTtMMYJ2mGME7TDGCdohzFO0A7jP+SgDcY4/1D//8OU9EeZnBX1zzRjHPXPNB6nkNEZUfdM8yk9kNHZUO9McpEeyexsqHcmuUiPChmeCXXOJF+lhzI8C+pbZI6v0sNCxr2jnkWm+C49LmTeO+pZZApLHxQ60CvqV2SC29KHOtIr6lek/m3pw0KHekO9ilRfJhkUOtgL6tNI7WWSQUOHj456NFL5Z5JRoeNHRz2KVH1MMiwU4Kgof5GKz0nGDYU5CsrbSLXnJfMpCrY3yjkl1daRDkxRwL1QvimptK50aI7CboXyzEmV10lH5yj8q9D9OYm+jRRgjoqsje7OSeRtpSC3ULlHkPc1EnU/KdQ9VPoa+n4Jibe/FG4vEul4UtitSITjS+FfRU72K5V6lFieVyp9jXyysd7e/gIIrkRymkelpAAAAABJRU5ErkJggg==') center/100% 100% no-repeat}
 #joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;transform:translate(-50%,-50%);background:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEcAAABHCAYAAABVsFofAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAETSURBVHhe7dBBDoMwAANBfs7T28ueKquiKMRO6pF8A7LhqKqqqqqqqqqq+sV5nq9v47H/oX7ClfH6ntSF74zP7UFdcMT4/LrUpUaOY9ajLvPEOG4d6hJPjmPzqfgZ4/hcKnrmyMikgmeOjDwq1jFysqhQx8jJoSKdIyuDCnSOrAwq0Dmy/FRcwsjzUmEJI89LhSWMPC8VljDyvFRYwsjzUmEJI89LhSWMPC8VljDy/FSce6T5qTjnyMqgAp0jK4eKdIycLCrUMXLyqNiZIyOTCp45MnKp6Bnj+Hwq/slx7DrUJZ4Yx61HXWbkOGZd6lIjxuf3oC54Z3xuT+rCV8br/0P9hM/xaFVVVVVVVVVVVd1zHG8XtO3/vBOk0gAAAABJRU5ErkJggg==') center/100% 100% no-repeat}
-#rotateNotice{position:fixed;inset:0;z-index:70;background:#130404;color:#fff;display:none;align-items:center;justify-content:center;font:700 23px system-ui,sans-serif}
+#rotateNotice{position:fixed;inset:0;z-index:120;background:#130404;color:#fff;display:none;align-items:center;justify-content:center;font:700 23px system-ui,sans-serif}
 @media (pointer:coarse){
   #mainMenu,#joinDialog,#settingsOverlay,#wardrobeOverlay{touch-action:manipulation}
   #nicknameCard{top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:min(340px,88vw)}
@@ -109,7 +109,17 @@ body.game-active #settingsButton{display:block}
   #joinPanel{width:min(420px,90vw)}
   #cancelJoin{top:106%}
 }
-@media (pointer:coarse) and (orientation:portrait){#rotateNotice{display:none}}
+@media (pointer:coarse) and (orientation:portrait){#rotateNotice{display:flex}}
+@media (pointer:coarse) and (orientation:landscape){
+  #nicknameCard{left:max(8px,env(safe-area-inset-left));width:min(280px,42vw,72vh)}
+  #menuLogo{top:6%;width:min(180px,38vw,38vh)}
+  #menuButtonStack{top:45%;gap:1vh}
+  .menuButton{width:min(25vh,24vw,120px)}
+  #roomHud{font-size:clamp(12px,2.2vh,16px)}
+  #settingsWindow,#wardrobeWindow{width:min(460px,88vw,78vh);max-height:86dvh}
+  #joinPanel{width:min(420px,86vw,72vh)}
+  #missionHud{top:54px}
+}
 .accessoryCard{background-image:none}
 .accessoryCard::before{content:'';position:absolute;inset:0;background-image:var(--cardImage);background-size:100% 100%;background-repeat:no-repeat;pointer-events:none}
 .accessoryCard.locked::before,.accessoryCard.locked .accessoryIcon{filter:brightness(.55)}
@@ -487,7 +497,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const voiceButton=document.getElementById('voiceToggle'),voiceIcon=document.getElementById('voiceIcon'),voiceLevel=document.getElementById('voiceLevel');
   let voiceStream=null,voiceContext=null,voiceAnalyser=null,voiceSamples=null,voiceEnabled=false;
   const keys = new Set();
-  const defaultRoomSettings = {"speed":175,"vision":85,"fieldOfView":110,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"missions":6,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
+  const defaultRoomSettings = {"speed":175,"vision":85,fov default"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"missions":6,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
   let roomSettings = JSON.parse(JSON.stringify(defaultRoomSettings));
   const personalSettingsKey = 'risungPersonalSettings';
   const personalSettings = { sfx: 70, music: 45 };
@@ -838,42 +848,6 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const order=edge.side==='south'?2:edge.side==='north'?1:1.5;
     wallsByRow.get(row).push({bounds,y,order,draw:()=>drawMatchWall(edge,bounds)});
   }
-  let sightPath=null,sightPoints=[],sightKey='';
-  function updateSight(x,y,direction){
-    const angle=Math.PI*2,radius=detectiveOn?430:780,ox=x,oy=y;
-    const key=[Math.round(ox/8),Math.round(oy/8),radius].join(':');
-    if(key===sightKey)return;
-    sightKey=key;
-    const segments=[],rays=[],step=Math.PI/360;
-    for(const edge of matchEdges){
-      if(!edge.line)continue;
-      const [ax,ay,bx,by]=edge.line;
-      if(Math.max(ax,bx)<ox-radius||Math.min(ax,bx)>ox+radius||Math.max(ay,by)<oy-radius||Math.min(ay,by)>oy+radius)continue;
-      segments.push([ax,ay,bx,by]);
-    }
-    const count=Math.ceil(angle/step);
-    for(let i=0;i<count;i++)rays.push(angle*i/count);
-    sightPoints=[];
-    for(const ray of rays){
-      const dx=Math.cos(ray),dy=Math.sin(ray);
-      let distance=radius;
-      for(const [ax,ay,bx,by] of segments){
-        const sx=bx-ax,sy=by-ay,den=dx*sy-dy*sx;
-        if(Math.abs(den)<.000001)continue;
-        const qx=ax-ox,qy=ay-oy,t=(qx*sy-qy*sx)/den,u=(qx*dy-qy*dx)/den;
-        if(t>=0&&t<distance&&u>=0&&u<=1)distance=t;
-      }
-      sightPoints.push({x:ox+dx*distance,y:oy+dy*distance});
-    }
-    sightPath=new Path2D();
-    sightPath.moveTo(ox,oy);
-    for(const point of sightPoints)sightPath.lineTo(point.x,point.y);
-    sightPath.closePath();
-    const bodyY=y-spriteHeight/2;
-    sightPath.moveTo(x+spriteHeight*.58,bodyY);
-    sightPath.arc(x,bodyY,spriteHeight*.58,0,Math.PI*2);
-    sightPath.closePath();
-  }
   function drawMatchWall(edge,bounds){
     const {x,y,side,name}=edge,t=matchTile,img=assets[matchWalls[name]],outdoor=matchWalls[name]==='WhiteFence';
     ctx.save();ctx.imageSmoothingEnabled=false;
@@ -963,7 +937,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   function useSkill(){
     const now=performance.now();
     if(meeting||bodies.has(multiplayer.id)||phase!=='match'||matchStartFadeAt>=0||now<skillReadyAt||!emergencyPanel.hidden||!emergencyAlert.hidden||emergencyTimer!==null||settingsOverlay.classList.contains('open'))return;
-    if(playerJob==='detective'){detectiveOn=!detectiveOn;sightKey='';if(!detectiveOn)skillReadyAt=now+skillCooldown;}
+    if(playerJob==='detective'){detectiveOn=!detectiveOn;;if(!detectiveOn)skillReadyAt=now+skillCooldown;}
     else if(playerJob==='sheriff')kill();
   }
   function reportTarget(){
@@ -1633,7 +1607,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const roleCount=document.getElementById('roleCount');
   function startMatch(message){
     petTracks.clear();
-    playerJob=message.job||'citizen';detectiveOn=false;skillReadyAt=0;sightKey='';
+    playerJob=message.job||'citizen';detectiveOn=false;skillReadyAt=0;;
     paintOverlay.hidden=true;
     mafia=message.role==='mafia';
     if(mafia)playSound(mafiaSound);
@@ -1690,7 +1664,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function renderTable(){
     generalTab.classList.toggle('selected',tableTab==='general');modesTab.classList.toggle('selected',tableTab==='mode');modeList.hidden=tableTab!=='mode';
     tableFields.replaceChildren();
-    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['fieldOfView','시야각',60,180,5,roomSettings.fieldOfView??110,'°'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['missions','미션 개수',1,15,1,roomSettings.mafia.missions,'개']]:[];
+    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['missions','미션 개수',1,15,1,roomSettings.mafia.missions,'개']]:[];
     for(const [key,name,min,max,step,value,unit] of fields){
       const label=document.createElement('label'),line=document.createElement('span'),title=document.createElement('span'),number=document.createElement('span'),input=document.createElement('input');
       line.className='valueLine';title.textContent=name;line.append(title,number);input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;input.dataset.key=key;input.dataset.unit=unit;input.disabled=!isRoomOwner;
@@ -2507,9 +2481,6 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     ctx.scale(zoom,zoom);
     const camera=meeting?.seats?voteCenter:{x:player.x,y:player.y-spriteHeight/2};
     ctx.translate(-camera.x,-camera.y);
-    if(phase==='match'&&!meeting?.seats)updateSight(player.x,player.y,player.angle);
-    else{sightPath=null;sightPoints=[];sightKey='';}
-
     // Repeat alternating normal and horizontally mirrored plank tiles.
     ctx.imageSmoothingEnabled = false;
     const view=meeting?.seats?{left:voteCenter.x-450,right:voteCenter.x+450,top:voteCenter.y-420,bottom:voteCenter.y+420}:phase==='match'?matchView():null;
@@ -2617,13 +2588,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       followPet(items,peer.id,peer.pet,peer.renderX,peer.renderY,peer.facing,dt,now);
     }
     items.sort((a,b)=>a.y-b.y||(a.order||0)-(b.order||0));
-    for(const item of items){
-      if(phase==='match'&&sightPath&&item.sight){ctx.save();ctx.clip(sightPath);item.draw();ctx.restore();}
-      else item.draw();
-    }
+    for(const item of items)item.draw();
     if(meeting?.stage==='reveal')drawVotes(now);
     if(dead&&deathAt===null&&!meeting?.seats){
-      ctx.save();if(sightPath)ctx.clip(sightPath);
+      ctx.save();
       drawGhost(player.x,player.y,player.facing,now);
       for(const peer of remotePlayers.values()){
         if(!(now>=bodies.get(peer.id)?.ghostAt))continue;
@@ -2634,10 +2602,6 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     if(phase==='lobby'){drawBottomWallForeground();drawPickups(now);}
     ctx.restore();
-    if(phase==='match'&&!meeting?.seats&&sightPath){
-      ctx.save();ctx.fillStyle='rgba(0,0,0,.76)';ctx.fillRect(0,0,width,height);ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1;ctx.fillStyle='#000';
-      ctx.translate(width/2,height/2);ctx.scale(zoom,zoom);ctx.translate(-camera.x,-camera.y);ctx.fill(sightPath);ctx.restore();
-    }
     if(phase==='match'&&!meeting&&missionArrow.complete&&missionArrow.naturalWidth){
       const zoom=baseCameraZoom*100/roomSettings.vision;
       for(const obj of missionBins){
