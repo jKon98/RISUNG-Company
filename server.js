@@ -287,7 +287,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
     if(room.phase!=='match'||client.role!=='citizen')return;
     if(msg.type==='missionClose'){client.mission=null;return;}
     const bin=bins[msg.id];
-    const inRange=bin&&Math.hypot(client.state.x-bin.x,client.state.y-bin.y)<=160*room.settings.interaction&&
+    const inRange=bin&&Math.hypot(client.state.x-bin.x,client.state.y-bin.y)<=116*room.settings.interaction&&
       (client.state.dead||!wallBetween(client.state.x,client.state.y,bin.x,bin.y));
     if(msg.type==='missionOpen'){
       const id=inRange&&client.tasks.includes(msg.id)&&!client.done.has(msg.id)?msg.id:null;
@@ -314,7 +314,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
   if(msg.type==='emergency'){
     const {x,y}=client.state,now=Date.now();
     if(room.phase!=='match'||client.state.dead||now<room.emergencyUntil||
-      Math.hypot(x-2268,y-1847)>160*room.settings.interaction||wallBetween(x,y,2268,1847)){
+      Math.hypot(x-2268,y-1847)>116*room.settings.interaction||wallBetween(x,y,2268,1847)){
       sendObject(client.socket,{type:'emergencyRejected'});
       return;
     }
@@ -329,7 +329,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
   if(msg.type==='report'){
     const body=room.bodies?.get(msg.id),now=Date.now();
     if(room.phase!=='match'||client.state.dead||!body||
-      Math.hypot(client.state.x-body.x,client.state.y-body.y)>160*room.settings.interaction||
+      Math.hypot(client.state.x-body.x,client.state.y-body.y)>116*room.settings.interaction||
       wallBetween(client.state.x,client.state.y,body.x,body.y))return;
     room.emergencyUntil=now+1500;
     room.bodies.clear();
@@ -344,7 +344,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
     if(room.phase!=='match'||(client.role!=='mafia'&&!sheriff)||client.state.dead||now<client.killAt||now<room.emergencyUntil)return;
     if(!victim||victim.state.dead||(!sheriff&&victim.role!=='citizen'))return;
     const {x,y}=victim.state,killerX=client.state.x,killerY=client.state.y;
-    if(Math.hypot(killerX-x,killerY-y)>160*room.settings.interaction||wallBetween(killerX,killerY,x,y))return;
+    if(Math.hypot(killerX-x,killerY-y)>116*room.settings.interaction||wallBetween(killerX,killerY,x,y))return;
     const cooldown=room.settings.mafia.cooldown*1000;
     client.killAt=now+cooldown;
     client.step=(client.step||0)+1;
