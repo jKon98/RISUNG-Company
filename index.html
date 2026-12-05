@@ -851,17 +851,18 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       const kind=matchWalls[edge.name],outdoor=kind==='WhiteFence';
       const box=horizontal?[a,ay-(outdoor?52:64),b-a,outdoor?52:64]:[!outdoor&&!['concreteWall','WallHouse1','BricksWall'].includes(kind)?bounds.x-5:bounds.x,a,!outdoor&&!['concreteWall','WallHouse1','BricksWall'].includes(kind)?12:bounds.w,b-a];
       const key=box.join(':');
-      if(b-a>1&&!visionKeys.has(key)){visionKeys.add(key);visionBoxes.push({box,line:edge.line});}
+      if(b-a>1&&!visionKeys.has(key)){visionKeys.add(key);visionBoxes.push({box,line:edge.line,horizontal});}
     }
   }
   function matchSight(camera,zoom){
     const left=camera.x-width/(2*zoom),right=camera.x+width/(2*zoom),top=camera.y-height/(2*zoom),bottom=camera.y+height/(2*zoom);
     const walls=[];
-    for(const {box,line} of visionBoxes){
+    for(const {box,line,horizontal} of visionBoxes){
       const [x,y,w,h]=box;
       if(x+w<left||x>right||y+h<top||y>bottom)continue;
       if(player.x>x&&player.x<x+w&&player.y>y&&player.y<y+h){walls.push(line);continue;}
-      walls.push([x,y,x+w,y],[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y]);
+      if(horizontal)walls.push([x,player.y<y?y:y+h,x+w,player.y<y?y:y+h]);
+      else walls.push([player.x<x?x:x+w,y,player.x<x?x:x+w,y+h]);
     }
     for(const obj of doors)if(!doorState.get(obj)?.open){
       const wall=obj.doorSide==='v'?[obj.x,obj.y-obj.h/2-obj.w/2,obj.x,obj.y-obj.h/2+obj.w/2]:[obj.x-obj.w/2,obj.y,obj.x+obj.w/2,obj.y];
