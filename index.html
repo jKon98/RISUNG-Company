@@ -626,7 +626,13 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const groundGroups=new Map();
   matchProps.forEach((obj,i)=>{if(obj.ground&&obj.group&&!groundGroups.has(obj.group))groundGroups.set(obj.group,i);});
   const groundProps=matchProps.map((obj,i)=>({obj,i,anchor:obj.group?groundGroups.get(obj.group):i})).filter(({obj})=>obj.ground).sort((a,b)=>a.anchor-b.anchor||(a.obj.group?a.obj.layer||0:0)-(b.obj.group?b.obj.layer||0:0)||a.i-b.i).map(({obj})=>obj);
-  for(const [name,src] of Object.entries(matchImages))if(!assets[name]){assets[name]=new Image();assets[name].src=src;}
+  const mountedProps=new Map();
+  for(const obj of matchProps)if(obj.mount){
+    const key=`${obj.mount.x}:${obj.mount.y}:${obj.mount.side}`;
+    if(!mountedProps.has(key))mountedProps.set(key,[]);
+    mountedProps.get(key).push(obj);
+  }
+  for(const [name,src] of Object.entries({...matchImages,...mapData.images}))if(!assets[name]){assets[name]=new Image();if(mapData.images?.[name])assets[name].addEventListener('load',()=>floorChunks.clear());assets[name].src=src;}
   assets.RichDecor=new Image();assets.RichDecor.src='/rich-decor.png';
   assets.MedicalDecor=new Image();assets.MedicalDecor.src='/medical-decor.png';
   const edgeCells=new Map();
@@ -701,9 +707,10 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   function matchVisible(x,y,w,h,view){return x+w>=view.left&&x<=view.right&&y+h>=view.top&&y<=view.bottom;}
   function drawMatchProp(obj){
-    const img=assets[filledBins.has(obj.bin)?'filledBin':obj.image];
-    if(!img.complete||!img.naturalWidth)return;
-    const draw=(x,y,w,h)=>obj.sw?ctx.drawImage(img,obj.sx,obj.sy,obj.sw,obj.sh,x,y,w,h):ctx.drawImage(img,x,y,w,h);
+    const frame=obj.frames?.length>1?obj.frames[Math.floor(performance.now()*(obj.fps||4)/1000)%obj.frames.length]:obj.image;
+    const img=assets[filledBins.has(obj.bin)?'filledBin':frame];
+    if(!img?.complete||!img.naturalWidth)return;
+    const draw=(x,y,w,h)=>obj.sw&&frame===obj.image?ctx.drawImage(img,obj.sx,obj.sy,obj.sw,obj.sh,x,y,w,h):ctx.drawImage(img,x,y,w,h);
     if(obj.flipX){
       ctx.save();ctx.translate(obj.x,obj.y);ctx.scale(-1,1);draw(-obj.w/2,-obj.h,obj.w,obj.h);ctx.restore();
     }else{
@@ -757,7 +764,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       }
       ctx.restore();
     }
-    for(const obj of groundProps)if(matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))drawMatchProp(obj);
+    for(const obj of groundProps)if(!obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))drawMatchProp(obj);
   }
   const horizontalEdges=new Map(), verticalEdges=new Set();
   const wallKey=(x,y)=>`${x}:${y}`;
@@ -803,7 +810,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     wallsByRow.get(row).push({bounds,y,order,draw:()=>drawMatchWall(edge,bounds)});
   }
   function drawMatchWall(edge,bounds){
-    const {x,y,side,name}=edge,t=matchTile,img=assets[matchWalls[name]],outdoor=matchWalls[name]==='WhiteFence';
+    const {x,y,side,name}=edge,t=matchTile,kind=matchWalls[name],img=assets[kind],outdoor=kind==='WhiteFence',glass=kind==='LobbyWindow'||edge.glass;
     ctx.save();ctx.imageSmoothingEnabled=false;
     const h=outdoor?52:64;
     const capColor='#342d29';
@@ -811,7 +818,9 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       const base=y+(side==='south'?t:0),wy=base-h;
       const left=horizontalEdges.get(wallKey(x-t,base))||[];
       const right=horizontalEdges.get(wallKey(x+t,base))||[];
-      if(outdoor){
+      if(glass){
+        if(img?.naturalWidth){ctx.globalAlpha=kind==='LobbyWindow'?1:.55;ctx.drawImage(img,x,wy,t,h);}
+      }else if(outdoor){
         const l=left.some(e=>matchWalls[e.name]==='WhiteFence')?0:2;
         const r=right.some(e=>matchWalls[e.name]==='WhiteFence')?0:1;
         if(img.complete&&img.naturalWidth){
@@ -829,7 +838,9 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       }
     }else{
       const line=bounds;
-      if(outdoor){
+      if(glass){
+        if(img?.naturalWidth){ctx.globalAlpha=kind==='LobbyWindow'?1:.55;ctx.drawImage(img,line.x-6,line.y,15,line.h);}
+      }else if(outdoor){
         const fence=assets.WhiteFenceSide;
         if(fence.complete&&fence.naturalWidth){
           const end=line.y+line.h;
@@ -840,12 +851,16 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
             pos+=size;
           }
         }
+      }else if(!['concreteWall','WallHouse1','BricksWall'].includes(kind)&&img?.naturalWidth){
+        ctx.drawImage(img,line.x-5,line.y,12,line.h);
       }else{
         ctx.fillStyle=capColor;
         ctx.fillRect(line.x,line.y,line.w,line.h);
       }
     }
+    ctx.globalAlpha=1;
     for(const obj of edge.decor||[])drawMatchProp(obj);
+    for(const obj of mountedProps.get(`${x}:${y}:${side}`)||[])drawMatchProp(obj);
     ctx.restore();
   }
   function drawMatchBack(view){drawMatchFloor(view);}
@@ -2781,7 +2796,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           }});
         }
       }
-      for(const obj of matchProps)if(!obj.ground&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,draw:()=>drawMatchProp(obj)});
+      for(const obj of matchProps)if(!obj.ground&&!obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,draw:()=>drawMatchProp(obj)});
       const first=Math.max(0,Math.floor(view.top/matchTile)-1);
       const last=Math.min(matchGrid.length,Math.floor(view.bottom/matchTile)+1);
       for(let row=first;row<=last;row++){

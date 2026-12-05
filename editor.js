@@ -4,12 +4,26 @@
   const start=JSON.parse(JSON.stringify(mapData));
   const saved=localStorage.getItem('risungMapDraft');
   let data=saved?{...start,...JSON.parse(saved)}:JSON.parse(JSON.stringify(start));
+  data.images||={};
+  let edited=false;
+  const draft=indexedDB.open('risungMapEditor',1);
+  draft.onupgradeneeded=()=>draft.result.createObjectStore('maps');
+  draft.onsuccess=()=>{
+    const read=draft.result.transaction('maps').objectStore('maps').get('map');
+    read.onsuccess=()=>{
+      if(read.result&&!edited){
+        data={...start,...read.result};selected=-1;selectedWall=-1;
+        syncAssets();placed();fieldsUpdate();fit();
+      }else if(edited||saved)draft.result.transaction('maps','readwrite').objectStore('maps').put(data,'map');
+    };
+  };
+  draft.onerror=()=>status.textContent='임시 저장을 사용할 수 없습니다 · 맵 저장으로 파일을 내려받아 주세요';
   let tool='select',tile='hall',sprite=null,selected=-1,selectedWall=-1,drag=null,space=false,pinch=null;
   let zoom=1,camX=data.grid[0].length*data.tile/2,camY=data.grid.length*data.tile/2;
   const pointers=new Map(),undoStack=[],redoStack=[],assets={};
-  const paths={...mapImages,RichDecor:'/rich-decor.png',MedicalDecor:'/medical-decor.png'};
+  const paths={...mapImages,RichDecor:'/rich-decor.png',MedicalDecor:'/medical-decor.png',...data.images};
   const wallTypes=Object.keys(data.walls).filter((key,i,all)=>all.findIndex(other=>data.walls[other]===data.walls[key])===i);
-  const wallLabels={concreteWall:'콘크리트',WallHouse1:'실내 벽',BricksWall:'벽돌',WhiteFence:'울타리'};
+  const wallLabels={concreteWall:'콘크리트',WallHouse1:'실내 벽',BricksWall:'벽돌',WhiteFence:'울타리',LobbyWindow:'유리창'};
   const names=[...new Set([...Object.keys(paths),...data.props.map(p=>p.image)])];
   const examples=new Map();
   for(const p of start.props){
@@ -18,17 +32,64 @@
   }
   for(const name of names)if(!examples.has(name+'::::'))examples.set(name+'::::',{image:name});
   const templates=[...examples.values()];
-  let scheduled=false;
+  let scheduled=false,animTimer=null;
   function redraw(){
     if(scheduled)return;
     scheduled=true;
     requestAnimationFrame(()=>{scheduled=false;draw();});
   }
-  for(const [name,src] of Object.entries(paths)){
+  function loadAsset(name,src){
     const img=new Image();
     img.addEventListener('load',redraw);
     img.src=src;
     assets[name]=img;
+  }
+  for(const [name,src] of Object.entries(paths))loadAsset(name,src);
+  function targets(){
+    const p=data.props[selected],model=p.model||p.image;
+    return document.getElementById('allModel').checked?data.props.filter(obj=>(obj.model||obj.image)===model):[p];
+  }
+  function setFrames(frames){
+    for(const obj of targets()){
+      if(frames.length>1)obj.frames=[obj.image,...frames.slice(1)];
+      else delete obj.frames;
+    }
+  }
+  function snapshot(){
+    return {body:JSON.stringify({grid:data.grid,props:data.props,edges:data.edges,tiles:data.tiles,walls:data.walls}),images:data.images};
+  }
+  async function addFiles(files){
+    const added=[];
+    for(const file of files){
+      const src=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);
+      });
+      const base=file.name.replace(/\.[^.]+$/,'').replace(/[^\w가-힣-]+/g,'_').slice(0,35)||'image';
+      let name=`custom_${base}`,n=2;
+      while(paths[name])name=`custom_${base}_${n++}`;
+      data.images={...data.images,[name]:src};paths[name]=src;loadAsset(name,src);
+      if(!templates.some(obj=>obj.image===name))templates.push({image:name});
+      added.push(name);
+    }
+    return added;
+  }
+  function syncAssets(){
+    data.images||={};
+    data.tiles={...start.tiles,...data.tiles};
+    data.walls={...start.walls,...data.walls};
+    for(const name of Object.keys(paths))if(!(name in mapImages)&&!['RichDecor','MedicalDecor'].includes(name)&&!data.images[name]){delete paths[name];delete assets[name];}
+    for(const [name,src] of Object.entries(data.images)){
+      if(paths[name]!==src){paths[name]=src;loadAsset(name,src);}
+      if(!templates.some(obj=>obj.image===name))templates.push({image:name});
+    }
+    wallTypes.splice(0,wallTypes.length,...Object.keys(data.walls).filter((key,i,all)=>all.findIndex(other=>data.walls[other]===data.walls[key])===i));
+    for(const id of ['wallBrush','wallKind']){
+      const input=document.getElementById(id),value=input.value;
+      input.replaceChildren(...wallTypes.map(key=>new Option(wallLabels[data.walls[key]]||data.walls[key],key)));
+      if(wallTypes.includes(value))input.value=value;
+    }
+    if(!data.tiles[tile])tile=Object.keys(data.tiles)[0];
+    tiles();sprites();
   }
   function size(){return {w:view.clientWidth,h:view.clientHeight};}
   function point(event){
@@ -57,12 +118,13 @@
     redraw();
   }
   function image(obj){
-    const img=assets[obj.image];
+    const frame=obj.frames?.length>1?obj.frames[Math.floor(performance.now()*(obj.fps||4)/1000)%obj.frames.length]:obj.image;
+    const img=assets[frame];
     if(!img?.naturalWidth)return;
     ctx.save();
     if(obj.flipX){ctx.translate(obj.x,obj.y);ctx.scale(-1,1);}
     const x=obj.flipX?-obj.w/2:obj.x-obj.w/2,y=obj.flipX?-obj.h:obj.y-obj.h;
-    if(obj.sw)ctx.drawImage(img,obj.sx,obj.sy,obj.sw,obj.sh,x,y,obj.w,obj.h);
+    if(obj.sw&&frame===obj.image)ctx.drawImage(img,obj.sx,obj.sy,obj.sw,obj.sh,x,y,obj.w,obj.h);
     else ctx.drawImage(img,x,y,obj.w,obj.h);
     ctx.restore();
   }
@@ -71,14 +133,16 @@
     data.props.forEach((p,i)=>{if(p.group&&!groups.has(p.group))groups.set(p.group,{y:p.y,i});});
     return data.props.map((p,i)=>({p,i,y:p.group?groups.get(p.group).y:p.y,anchor:p.group?groups.get(p.group).i:i})).sort((a,b)=>(a.p.ground?0:1)-(b.p.ground?0:1)||(a.p.ground?a.anchor-b.anchor:a.y-b.y)||(a.p.group?a.p.layer||0:0)-(b.p.group?b.p.layer||0:0)||a.i-b.i);
   }
-  function drawWall(edge,bounds,neighbors){
-    const {x,y,side,name}=edge,t=data.tile,img=assets[data.walls[name]],fence=data.walls[name]==='WhiteFence';
+  function drawWall(edge,bounds,neighbors,mounts){
+    const {x,y,side,name}=edge,t=data.tile,kind=data.walls[name],img=assets[kind],fence=kind==='WhiteFence',glass=kind==='LobbyWindow'||edge.glass;
     ctx.save();ctx.imageSmoothingEnabled=false;
     const h=fence?52:64;
     if(side==='north'||side==='south'){
       const base=y+(side==='south'?t:0),wy=base-h;
       const left=neighbors.get(`${x-t}:${base}`)||[],right=neighbors.get(`${x+t}:${base}`)||[];
-      if(fence){
+      if(glass){
+        if(img?.naturalWidth){ctx.globalAlpha=kind==='LobbyWindow'?1:.55;ctx.drawImage(img,x,wy,t,h);}
+      }else if(fence){
         const l=left.some(e=>data.walls[e.name]==='WhiteFence')?0:2,r=right.some(e=>data.walls[e.name]==='WhiteFence')?0:1;
         if(img?.naturalWidth){const w=img.naturalWidth;ctx.drawImage(img,l,0,w-l-r,img.naturalHeight,x+l*t/w,wy,(w-l-r)*t/w,h);}
       }else{
@@ -88,6 +152,8 @@
         if(!left.some(e=>data.walls[e.name]!=='WhiteFence'))ctx.fillRect(x,wy,3,h);
         if(!right.some(e=>data.walls[e.name]!=='WhiteFence'))ctx.fillRect(x+t-3,wy,3,h);
       }
+    }else if(glass){
+      if(img?.naturalWidth){ctx.globalAlpha=kind==='LobbyWindow'?1:.55;ctx.drawImage(img,bounds.x-6,bounds.y,15,bounds.h);}
     }else if(fence){
       const sideImg=assets.WhiteFenceSide;
       if(sideImg?.naturalWidth){
@@ -97,8 +163,11 @@
           ctx.drawImage(sideImg,29,1+offset,14,size,bounds.x,pos,bounds.w,size);pos+=size;
         }
       }
-    }else{ctx.fillStyle='#342d29';ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);}
+    }else if(!['concreteWall','WallHouse1','BricksWall'].includes(kind)&&img?.naturalWidth)ctx.drawImage(img,bounds.x-5,bounds.y,12,bounds.h);
+    else{ctx.fillStyle='#342d29';ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);}
+    ctx.globalAlpha=1;
     for(const obj of edge.decor||[])image(obj);
+    for(const obj of mounts.get(`${x}:${y}:${side}`)||[])image(obj);
     ctx.restore();
   }
   function draw(){
@@ -123,8 +192,13 @@
       for(let y=y0;y<=y1;y++){ctx.moveTo(x0*tileSize,y*tileSize);ctx.lineTo(x1*tileSize,y*tileSize);}
       ctx.stroke();
     }
-    const props=ordered(),neighbors=new Map(),vertical=new Set();
-    for(const {p} of props)if(p.ground)image(p);
+    const props=ordered(),neighbors=new Map(),vertical=new Set(),mounts=new Map();
+    for(const {p} of props)if(p.ground&&!p.mount)image(p);
+    for(const {p} of props)if(p.mount){
+      const key=`${p.mount.x}:${p.mount.y}:${p.mount.side}`;
+      if(!mounts.has(key))mounts.set(key,[]);
+      mounts.get(key).push(p);
+    }
     for(const edge of data.edges){
       const {x,y,side}=edge;
       if(side==='north'||side==='south'){
@@ -154,11 +228,11 @@
       return {edge,i,y:base,order:side==='south'?2:side==='north'?1:1.5,bounds};
     });
     if(document.getElementById('wallPreview').checked){
-      const items=[...props.filter(item=>!item.p.ground).map(item=>({...item,order:item.p.group?item.p.layer||0:0})),...wallItems];
+      const items=[...props.filter(item=>!item.p.ground&&!item.p.mount).map(item=>({...item,order:item.p.group?item.p.layer||0:0})),...wallItems];
       items.sort((a,b)=>a.y-b.y||(a.order||0)-(b.order||0));
       for(const item of items){
         if(item.p)image(item.p);
-        else drawWall(item.edge,item.bounds,neighbors);
+        else drawWall(item.edge,item.bounds,neighbors,mounts);
       }
     }else for(const {p} of props)if(!p.ground)image(p);
     if(tool==='wall'||!document.getElementById('wallPreview').checked){
@@ -197,10 +271,12 @@
       for(const [x,y] of handles){ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();}
     }
     ctx.restore();
+    if(data.props.some(p=>p.frames?.length>1)&&!animTimer)animTimer=setTimeout(()=>{animTimer=null;redraw();},33);
   }
   function history(){
+    edited=true;
     document.getElementById('groupTarget').dataset.index='';
-    undoStack.push(JSON.stringify({grid:data.grid,props:data.props,edges:data.edges}));
+    undoStack.push(snapshot());
     if(undoStack.length>50)undoStack.shift();
     redoStack.length=0;
     buttons();
@@ -210,14 +286,22 @@
     document.getElementById('redo').disabled=!redoStack.length;
   }
   function save(){
-    localStorage.setItem('risungMapDraft',JSON.stringify({grid:data.grid,props:data.props,edges:data.edges}));
-    status.textContent='임시 저장됨 · 맵 저장으로 파일 내보내기';
+    edited=true;
+    for(const p of data.props)if(p.mount&&!data.edges.some(e=>e.x===p.mount.x&&e.y===p.mount.y&&e.side===p.mount.side))delete p.mount;
+    if(draft.readyState==='done'&&!draft.error){
+      const write=draft.result.transaction('maps','readwrite');
+      write.objectStore('maps').put(data,'map');
+      write.onabort=()=>status.textContent='임시 저장 실패 · 맵 저장으로 파일을 내려받아 주세요';
+    }
+    status.textContent=draft.error?'임시 저장 실패 · 맵 저장으로 파일을 내려받아 주세요':'임시 저장됨 · 맵 저장으로 파일 내보내기';
     placed();fieldsUpdate();redraw();
   }
   function restore(stack,other){
     if(!stack.length)return;
-    other.push(JSON.stringify({grid:data.grid,props:data.props,edges:data.edges}));
-    Object.assign(data,JSON.parse(stack.pop()));
+    other.push(snapshot());
+    const item=stack.pop();
+    Object.assign(data,JSON.parse(item.body),{images:item.images});
+    syncAssets();
     selected=Math.min(selected,data.props.length-1);
     selectedWall=Math.min(selectedWall,data.edges.length-1);
     document.getElementById('groupTarget').dataset.index='';
@@ -232,6 +316,9 @@
     if(edge){
       document.getElementById('wallName').textContent=`벽 · ${edge.x}, ${edge.y} · ${edge.side}`;
       document.getElementById('wallKind').value=wallTypes.find(key=>data.walls[key]===data.walls[edge.name]);
+      const glass=data.walls[edge.name]==='LobbyWindow';
+      document.getElementById('wallGlass').checked=glass||!!edge.glass;
+      document.getElementById('wallGlass').disabled=glass;
     }
     if(!p)return;
     document.getElementById('propName').textContent=p.image+' · '+(selected+1);
@@ -239,6 +326,25 @@
     document.getElementById('ground').checked=!!p.ground;
     document.getElementById('flipX').checked=!!p.flipX;
     document.getElementById('shape').value=p.shape||'rect';
+    const model=p.model||p.image;
+    document.getElementById('modelName').value=model;
+    document.getElementById('modelCount').textContent=`(${data.props.filter(obj=>(obj.model||obj.image)===model).length}개)`;
+    document.getElementById('mount').checked=!!p.mount;
+    document.getElementById('fps').value=p.fps||4;
+    const appearance=document.getElementById('appearance');
+    const imageNames=Object.keys(paths).join('|');
+    if(appearance.dataset.names!==imageNames){appearance.replaceChildren(...Object.keys(paths).map(name=>new Option(name,name)));appearance.dataset.names=imageNames;}
+    appearance.value=p.image;
+    const frames=p.frames?.length>1?p.frames:[p.image],frameList=document.getElementById('frameList'),part=document.createDocumentFragment();
+    frames.forEach((name,i)=>{
+      const row=document.createElement('div'),img=document.createElement('img'),label=document.createElement('span');
+      row.className='line';img.src=paths[name]||'';label.textContent=`${i+1}. ${name}`;row.append(img,label);
+      if(i>1){const up=document.createElement('button');up.textContent='↑';up.addEventListener('click',()=>{const next=[...frames];[next[i-1],next[i]]=[next[i],next[i-1]];history();setFrames(next);save();});row.append(up);}
+      if(i>0&&i<frames.length-1){const down=document.createElement('button');down.textContent='↓';down.addEventListener('click',()=>{const next=[...frames];[next[i+1],next[i]]=[next[i],next[i+1]];history();setFrames(next);save();});row.append(down);}
+      if(i>0){const remove=document.createElement('button');remove.textContent='×';remove.addEventListener('click',()=>{const next=frames.filter((_,n)=>n!==i);history();setFrames(next);save();});row.append(remove);}
+      part.append(row);
+    });
+    frameList.replaceChildren(part);
     const target=document.getElementById('groupTarget');
     if(target.dataset.index!==String(selected)){
       const options=[new Option('그룹 없음','')],groups=new Set();
@@ -292,6 +398,7 @@
   function sprites(){
     const list=document.getElementById('spriteList'),q=document.getElementById('spriteSearch').value.trim().toLowerCase(),part=document.createDocumentFragment();
     for(const p of templates){
+      if(!paths[p.image])continue;
       if(q&&!p.image.toLowerCase().includes(q))continue;
       const button=document.createElement('button'),preview=document.createElement('canvas'),label=document.createElement('span');
       button.type='button';preview.width=80;preview.height=54;label.textContent=p.image;
@@ -359,6 +466,17 @@
     }
     fieldsUpdate();placed();redraw();
   }
+  function wallAt(x,y,limit){
+    let found=null,dist=limit;
+    for(const edge of data.edges){
+      const horizontal=edge.side==='north'||edge.side==='south',wx=edge.x+(edge.side==='east'?data.tile:0),wy=edge.y+(edge.side==='south'?data.tile:0);
+      const dx=horizontal?Math.max(wx,Math.min(wx+data.tile,x)):wx;
+      const dy=horizontal?wy:Math.max(wy,Math.min(wy+data.tile,y));
+      const next=Math.hypot(x-dx,y-dy);
+      if(next<dist){dist=next;found={edge,x:dx,y:dy};}
+    }
+    return found;
+  }
   function remove(){
     if(selectedWall>=0){history();data.edges.splice(selectedWall,1);selectedWall=-1;save();return;}
     if(selected<0)return;
@@ -385,9 +503,12 @@
     if(tool==='wall'){chooseWall(p.x,p.y);return;}
     if(tool==='sprite'){
       if(!sprite)return;
+      const wall=document.getElementById('wallAttach').checked?wallAt(p.x,p.y,Math.max(30,15/zoom)):null;
+      if(document.getElementById('wallAttach').checked&&!wall){status.textContent='벽 근처를 눌러 배치해 주세요';return;}
       const img=assets[sprite.image],base=sprite.w||Math.min(120,img?.naturalWidth||72),height=sprite.h||Math.min(120,img?.naturalHeight||72);
-      const prop={image:sprite.image,x:Math.round(p.x),y:Math.round(p.y),w:base,h:height,solid:sprite.solid||0,depth:sprite.depth||0};
+      const prop={image:sprite.image,x:Math.round(wall?.x??p.x),y:Math.round(wall?.y??p.y),w:base,h:height,solid:sprite.solid||0,depth:sprite.depth||0};
       for(const key of ['sx','sy','sw','sh','shape','ground','flipX'])if(sprite[key]!==undefined)prop[key]=sprite[key];
+      if(wall){prop.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};prop.ground=false;}
       history();data.props.push(prop);selected=data.props.length-1;selectedWall=-1;setTool('select');save();fieldsUpdate();return;
     }
     if(selected>=0){
@@ -444,13 +565,32 @@
   document.getElementById('zoomOut').addEventListener('click',()=>zoomAt(view.getBoundingClientRect().left+view.clientWidth/2,view.getBoundingClientRect().top+view.clientHeight/2,zoom/1.3));
   document.getElementById('fit').addEventListener('click',fit);
   document.getElementById('wallPreview').addEventListener('change',redraw);
-  for(const id of ['wallBrush','wallKind']){
-    const input=document.getElementById(id);
-    for(const key of wallTypes)input.add(new Option(wallLabels[data.walls[key]]||data.walls[key],key));
-  }
+  for(const [id,kind] of [['spriteFile','sprite'],['tileFile','tile'],['wallFile','wall']])document.getElementById(id).addEventListener('change',async event=>{
+    const files=[...event.target.files];
+    if(!files.length)return;
+    history();
+    const added=await addFiles(kind==='sprite'?files:files.slice(0,1));
+    if(kind==='sprite'){sprite=templates.find(p=>p.image===added[0]);setTool('sprite');}
+    if(kind==='tile'){
+      let key=`tile_${added[0]}`,n=2;
+      while(data.tiles[key])key=`tile_${added[0]}_${n++}`;
+      data.tiles[key]=added[0];tile=key;setTool('tile');
+    }
+    if(kind==='wall'){
+      let key=`wall_${added[0]}`,n=2;
+      while(data.walls[key])key=`wall_${added[0]}_${n++}`;
+      data.walls[key]=added[0];setTool('wall');
+      syncAssets();document.getElementById('wallBrush').value=key;
+    }else syncAssets();
+    save();event.target.value='';
+  });
   document.getElementById('wallKind').addEventListener('change',event=>{
     if(selectedWall<0)return;
     history();data.edges[selectedWall].name=event.target.value;save();
+  });
+  document.getElementById('wallGlass').addEventListener('change',event=>{
+    if(selectedWall<0)return;
+    history();data.edges[selectedWall].glass=event.target.checked;save();
   });
   document.getElementById('removeWall').addEventListener('click',()=>{
     if(selectedWall<0)return;
@@ -460,17 +600,56 @@
   document.getElementById('placedSearch').addEventListener('input',placed);
   document.getElementById('undo').addEventListener('click',()=>restore(undoStack,redoStack));
   document.getElementById('redo').addEventListener('click',()=>restore(redoStack,undoStack));
+  document.getElementById('allModel').addEventListener('change',fieldsUpdate);
+  document.getElementById('modelName').addEventListener('change',event=>{
+    if(selected<0||!event.target.value.trim())return;
+    history();for(const p of targets())p.model=event.target.value.trim();save();
+  });
+  document.getElementById('appearance').addEventListener('change',event=>{
+    if(selected<0)return;
+    const model=data.props[selected].model||data.props[selected].image;
+    history();
+    for(const p of targets()){
+      p.model=model;p.image=event.target.value;
+      for(const key of ['sx','sy','sw','sh','frames'])delete p[key];
+    }
+    save();
+  });
+  document.getElementById('mount').addEventListener('change',event=>{
+    if(selected<0)return;
+    const p=data.props[selected],wall=event.target.checked?wallAt(p.x,p.y,data.tile*2):null;
+    if(event.target.checked&&!wall){event.target.checked=false;status.textContent='스프라이트를 벽 근처로 옮긴 뒤 부착해 주세요';return;}
+    history();
+    if(wall){p.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};p.ground=false;delete p.group;delete p.layer;}
+    else delete p.mount;
+    save();
+  });
+  document.getElementById('fps').addEventListener('change',event=>{
+    if(selected<0)return;
+    const value=Number(event.target.value);
+    if(!Number.isFinite(value)||value<1)return;
+    history();for(const p of targets())p.fps=value;save();
+  });
+  document.getElementById('frameFiles').addEventListener('change',async event=>{
+    if(selected<0||!event.target.files.length)return;
+    history();const frames=[...(data.props[selected].frames||[data.props[selected].image]),...await addFiles([...event.target.files])];
+    setFrames(frames);syncAssets();save();event.target.value='';
+  });
   for(const input of fields)input.addEventListener('change',()=>{
     if(selected<0)return;
     const value=Number(input.value),key=input.dataset.field;
     if(!Number.isFinite(value))return;
-    history();data.props[selected][key]=['w','h'].includes(key)?Math.max(1,value):['solid','depth'].includes(key)?Math.max(0,value):value;
+    history();
+    for(const p of ['x','y'].includes(key)?[data.props[selected]]:targets())p[key]=['w','h'].includes(key)?Math.max(1,value):['solid','depth'].includes(key)?Math.max(0,value):value;
     save();
   });
   for(const id of ['ground','flipX','shape'])document.getElementById(id).addEventListener('change',event=>{
     if(selected<0)return;
-    history();data.props[selected][id]=id==='shape'?event.target.value:event.target.checked;
-    if(id==='ground'){delete data.props[selected].group;delete data.props[selected].layer;}
+    history();
+    for(const p of targets()){
+      p[id]=id==='shape'?event.target.value:event.target.checked;
+      if(id==='ground'){delete p.group;delete p.layer;}
+    }
     document.getElementById('groupTarget').dataset.index='';save();
   });
   document.getElementById('groupTarget').addEventListener('change',event=>{
@@ -511,7 +690,7 @@
     if(selected<0)return;
     const factor=Number(event.target.value)/100;
     if(!Number.isFinite(factor)||factor<=0)return;
-    history();scaleProp(data.props[selected],factor);event.target.value=100;save();
+    history();for(const p of targets())scaleProp(p,factor);event.target.value=100;save();
   });
   document.getElementById('duplicate').addEventListener('click',()=>{
     if(selected<0)return;
@@ -532,10 +711,10 @@
     if(!file)return;
     const text=await file.text(),value=text.trim().startsWith('{')?JSON.parse(text):JSON.parse(text.slice(text.indexOf('=')+1,text.indexOf(';\nif(')));
     if(!Array.isArray(value.grid)||!Array.isArray(value.props)||!Array.isArray(value.edges))return;
-    history();data={...start,...value};selected=-1;selectedWall=-1;save();fit();event.target.value='';
+    history();data={...start,...value};selected=-1;selectedWall=-1;syncAssets();save();fit();event.target.value='';
   });
   document.getElementById('reset').addEventListener('click',()=>{
-    history();data=JSON.parse(JSON.stringify(start));selected=-1;selectedWall=-1;save();fit();
+    history();data=JSON.parse(JSON.stringify(start));selected=-1;selectedWall=-1;syncAssets();save();fit();
   });
   document.getElementById('paletteToggle').addEventListener('click',()=>{document.body.classList.toggle('left-open');document.body.classList.remove('right-open');});
   document.getElementById('inspectorToggle').addEventListener('click',()=>{document.body.classList.toggle('right-open');document.body.classList.remove('left-open');});
@@ -550,5 +729,5 @@
   window.addEventListener('keyup',event=>{if(event.code==='Space')space=false;});
   window.addEventListener('blur',()=>space=false);
   new ResizeObserver(resize).observe(view);
-  tiles();sprites();placed();fieldsUpdate();buttons();setTool('select');fit();
+  syncAssets();placed();fieldsUpdate();buttons();setTool('select');fit();
 })();
