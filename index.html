@@ -200,6 +200,7 @@ body.game-active #settingsButton{display:block}
 .modeChoice{position:relative;width:75%;flex:none}.modeChoice .modeCheck{position:absolute;width:29%!important;right:-23%;top:-18%;display:none!important}.modeChoice.selected .modeCheck{display:block!important}
 #tableFields{position:absolute;left:52%;right:6%;top:10%;bottom:9%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 3% 2% 0;display:flex;flex-direction:column;gap:clamp(7px,1.7cqw,14px);font-size:clamp(12px,2.4cqw,19px);font-weight:700}
 #tableFields label{display:flex;flex-direction:column;gap:4px;flex:none}#tableFields .roleRow{flex-direction:row;justify-content:space-between;align-items:center}#tableFields input[type=range]{width:100%;accent-color:#493c2a;touch-action:pan-x}#tableFields input[type=checkbox]{width:1.1em;height:1.1em;accent-color:#493c2a}#tableFields .valueLine{display:flex;justify-content:space-between;gap:4px}#tableFields input:disabled{opacity:.65}
+@media(pointer:coarse) and (orientation:landscape){#tableFields{left:49%;right:5%;top:7%;bottom:5%;gap:5px;font-size:clamp(12px,3vh,16px)}#tableFields label{gap:1px}#tableFields input[type=range]{height:24px}}
 
 #readyButton{position:fixed;z-index:14;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:0;padding:6px 12px;background:none;color:#fff;font:600 clamp(18px,2.4vw,26px) system-ui,sans-serif;text-shadow:0 2px 3px #000;cursor:pointer;display:none}
 body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{opacity:.5;cursor:default}#readyButton.prepared{color:#63ed72}#readyButton.host{color:#ffe44b}
@@ -511,7 +512,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const voiceButton=document.getElementById('voiceToggle'),voiceIcon=document.getElementById('voiceIcon'),voiceLevel=document.getElementById('voiceLevel');
   let voiceStream=null,voiceContext=null,voiceAnalyser=null,voiceSamples=null,voiceEnabled=false;
   const keys = new Set();
-  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"missions":6,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
+  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"voteTime":60,"missions":6,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
   let roomSettings = JSON.parse(JSON.stringify(defaultRoomSettings));
   const personalSettingsKey = 'risungPersonalSettings';
   const personalSettings = { sfx: 70, music: 45 };
@@ -960,7 +961,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     if(inputLocked()||bodies.has(multiplayer.id)||phase!=='match')return;
     if(playerJob==='detective'){
       const clue=nearestClue();
-      if(clue){activeClue=clue;inspectFound.clear();for(let i=itemOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[itemOrder[i],itemOrder[j]]=[itemOrder[j],itemOrder[i]];}for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;bloodStage=0;bloodDrop=null;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
+      if(clue){activeClue=clue;inspectFound.clear();for(let i=itemOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[itemOrder[i],itemOrder[j]]=[itemOrder[j],itemOrder[i]];}for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;bloodStage=0;bloodAt=performance.now();bloodDrop=null;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
     }else if(playerJob==='sheriff')kill();
   }
   const caseTab=document.getElementById('caseTab'),caseOverlay=document.getElementById('caseOverlay'),caseCanvas=document.getElementById('caseCanvas'),caseCtx=caseCanvas.getContext('2d');
@@ -1044,6 +1045,15 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   function drawBlood(now){
     if(inspectOverlay.hidden)return;
     const c=inspectCtx,art=clueArt[8],dt=now-bloodAt;
+    if(isMobile&&bloodStage===0){
+      const t=Math.min(1,dt/850);
+      glassX=750-415*t;glassY=480-145*t;
+      if(t===1){bloodStage=1;bloodAt=now;}
+    }else if(isMobile&&bloodStage===2){
+      const t=Math.min(1,dt/650);
+      glassX=335+347*t+70*Math.sin(dt/420)*t;
+      glassY=335+10*t;
+    }
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,inspectCanvas.width,inspectCanvas.height);
     c.setTransform(inspectScale,0,0,inspectScale,inspectX,inspectY);c.imageSmoothingEnabled=false;
     if(art.complete&&art.naturalWidth){
@@ -1056,12 +1066,12 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         const y=bloodDrop.y+(bloodDrop.to-bloodDrop.y)*t,dx=bloodDrop.x-682;
         c.drawImage(art,404,147,24,40,bloodDrop.x-9,y,18,30);
         if(Math.abs(dx)<19){const reach=Math.sqrt(19*19-dx*dx);if(Math.min(bloodDrop.last,y+15)<=380+reach&&Math.max(bloodDrop.last,y+15)>=380-reach){bloodStage=4;bloodAt=now;bloodDrop=null;}}
-        if(bloodDrop){bloodDrop.last=y+15;if(t===1)bloodDrop=null;}
+        if(bloodDrop){bloodDrop.last=y+15;if(t===1){bloodDrop=null;if(isMobile)bloodStage=2;}}
       }
       if(bloodStage<4)c.drawImage(art,[136,183,235,280][bloodStage],20,35,165,glassX-21,glassY-150,42,155);
     }
     c.fillStyle='#fff';c.font='bold 23px sans-serif';c.textAlign='center';
-    c.fillText('혈흔을 조사하세요. ('+(bloodStage===5?2:bloodStage>=2?1:0)+'/2)',450,88);
+    c.fillText(isMobile?(bloodStage===0?'스포이드가 이동 중입니다':bloodStage===1?'화면을 눌러 피를 흡입하세요':bloodStage===2||bloodStage===3?'키트 중앙에서 눌러 피를 떨어뜨리세요':'혈흔을 조사하세요. (2/2)'):'혈흔을 조사하세요. ('+(bloodStage===5?2:bloodStage>=2?1:0)+'/2)',450,88);
     if(bloodStage===4&&dt>=5000){bloodStage=5;bloodAt=now;playSound(dingSound);}
     if(bloodStage===5&&now-bloodAt>=900){finishInspect();return;}
     requestAnimationFrame(drawInspect);
@@ -1099,8 +1109,8 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     }
     requestAnimationFrame(drawInspect);
   }
-  inspectCanvas.addEventListener('pointerdown',event=>{const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;glassId=event.pointerId;inspectCanvas.setPointerCapture(event.pointerId);if(activeClue?.kind==='blood'){glassX=x;glassY=y;if(bloodStage===0)bloodStage=1;else if(bloodStage===2&&!bloodDrop){bloodStage=3;bloodDrop={x,y,last:y+15,at:performance.now(),to:Math.min(540,y+135)};playSound(dripSound);}return;}glassDx=glassX-x;glassDy=glassY-y;});
-  inspectCanvas.addEventListener('pointermove',event=>{if(activeClue?.kind==='blood'){const r=inspectCanvas.getBoundingClientRect();glassX=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale;glassY=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;return;}if(event.pointerId!==glassId)return;const r=inspectCanvas.getBoundingClientRect();glassTargetX=Math.max(50,Math.min(850,((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale+glassDx));glassTargetY=Math.max(70,Math.min(515,((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale+glassDy));});
+  inspectCanvas.addEventListener('pointerdown',event=>{if(activeClue?.kind==='blood'&&isMobile){if(bloodStage===1){bloodStage=2;bloodAt=performance.now();}else if(bloodStage===2&&!bloodDrop){bloodStage=3;bloodDrop={x:glassX,y:glassY-10,last:glassY+5,at:performance.now(),to:Math.min(540,glassY+125)};playSound(dripSound);}return;}const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;glassId=event.pointerId;inspectCanvas.setPointerCapture(event.pointerId);if(activeClue?.kind==='blood'){glassX=x;glassY=y;if(bloodStage===0)bloodStage=1;else if(bloodStage===2&&!bloodDrop){bloodStage=3;bloodDrop={x,y,last:y+15,at:performance.now(),to:Math.min(540,y+135)};playSound(dripSound);}return;}glassDx=glassX-x;glassDy=glassY-y;});
+  inspectCanvas.addEventListener('pointermove',event=>{if(activeClue?.kind==='blood'){if(isMobile)return;const r=inspectCanvas.getBoundingClientRect();glassX=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale;glassY=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;return;}if(event.pointerId!==glassId)return;const r=inspectCanvas.getBoundingClientRect();glassTargetX=Math.max(50,Math.min(850,((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale+glassDx));glassTargetY=Math.max(70,Math.min(515,((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale+glassDy));});
   inspectCanvas.addEventListener('pointerup',event=>{if(event.pointerId!==glassId)return;if(activeClue?.kind==='blood'){if(bloodStage===1){const x=Math.floor((glassX-80)*420/470),y=Math.floor((glassY-245)*175/205);bloodStage=x>=0&&x<420&&y>=0&&y<175&&bloodMask.getContext('2d').getImageData(x,y,1,1).data[3]>20?2:0;}else if(bloodStage===3)bloodStage=2;}glassId=null;});
   inspectCanvas.addEventListener('pointercancel',event=>{if(event.pointerId===glassId)glassId=null;});
   function reportTarget(){
@@ -1852,7 +1862,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function renderTable(){
     generalTab.classList.toggle('selected',tableTab==='general');modesTab.classList.toggle('selected',tableTab==='mode');modeList.hidden=tableTab!=='mode';
     tableFields.replaceChildren();
-    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['missions','미션 개수',1,15,1,roomSettings.mafia.missions,'개']]:[];
+    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['voteTime','투표 시간',15,120,5,roomSettings.mafia.voteTime,'초'],['missions','미션 개수',1,15,1,roomSettings.mafia.missions,'개']]:[];
     for(const [key,name,min,max,step,value,unit] of fields){
       const label=document.createElement('label'),line=document.createElement('span'),title=document.createElement('span'),number=document.createElement('span'),input=document.createElement('input');
       line.className='valueLine';title.textContent=name;line.append(title,number);input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;input.dataset.key=key;input.dataset.unit=unit;input.disabled=!isRoomOwner;
