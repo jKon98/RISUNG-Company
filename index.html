@@ -838,6 +838,45 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const order=edge.side==='south'?2:edge.side==='north'?1:1.5;
     wallsByRow.get(row).push({bounds,y,order,draw:()=>drawMatchWall(edge,bounds)});
   }
+  const visionWalls=[],visionKeys=new Set();
+  for(const edge of matchEdges){
+    const [ax,ay,bx,by]=edge.line,horizontal=ay===by;
+    let spans=[[horizontal?ax:ay,horizontal?bx:by]];
+    const line=`${horizontal?'h':'v'}:${horizontal?ay:ax}`;
+    for(const p of windowLines.get(line)||[]){
+      const center=horizontal?p.x:p.mount.y+matchTile/2,from=center-p.w/2,to=center+p.w/2;
+      spans=spans.flatMap(([a,b])=>to<=a||from>=b?[[a,b]]:[[a,Math.min(b,from)],[Math.max(a,to),b]].filter(([x,y])=>y-x>1));
+    }
+    for(const [a,b] of spans){
+      const wall=horizontal?[a,ay,b,ay]:[ax,a,ax,b],key=wall.join(':');
+      if(b-a>1&&!visionKeys.has(key)){visionKeys.add(key);visionWalls.push(wall);}
+    }
+  }
+  function matchSight(camera,zoom){
+    const left=camera.x-width/(2*zoom),right=camera.x+width/(2*zoom),top=camera.y-height/(2*zoom),bottom=camera.y+height/(2*zoom);
+    const walls=visionWalls.filter(([ax,ay,bx,by])=>Math.max(ax,bx)>=left&&Math.min(ax,bx)<=right&&Math.max(ay,by)>=top&&Math.min(ay,by)<=bottom);
+    walls.push([left,top,right,top],[right,top,right,bottom],[right,bottom,left,bottom],[left,bottom,left,top]);
+    const angles=[];
+    for(const [ax,ay,bx,by] of walls)for(const [x,y] of [[ax,ay],[bx,by]]){
+      const angle=Math.atan2(y-player.y,x-player.x);
+      angles.push(angle-.0001,angle,angle+.0001);
+    }
+    const points=[];
+    for(const angle of angles){
+      const dx=Math.cos(angle),dy=Math.sin(angle);let dist=Infinity;
+      for(const [ax,ay,bx,by] of walls){
+        const sx=bx-ax,sy=by-ay,den=dx*sy-dy*sx;
+        if(Math.abs(den)<1e-9)continue;
+        const rx=ax-player.x,ry=ay-player.y,t=(rx*sy-ry*sx)/den,u=(rx*dy-ry*dx)/den;
+        if(t>=0&&u>=0&&u<=1&&t<dist)dist=t;
+      }
+      if(Number.isFinite(dist))points.push({angle,x:player.x+dx*dist,y:player.y+dy*dist});
+    }
+    points.sort((a,b)=>a.angle-b.angle);
+    const path=new Path2D();
+    if(points.length){path.moveTo(points[0].x,points[0].y);for(const p of points.slice(1))path.lineTo(p.x,p.y);path.closePath();}
+    return {path,points,left,right,top,bottom};
+  }
   function drawMatchWall(edge,bounds){
     const {x,y,side,name}=edge,t=matchTile,kind=matchWalls[name],img=assets[kind],outdoor=kind==='WhiteFence';
     const horizontal=side==='north'||side==='south',base=y+(side==='south'?t:0);
@@ -2717,6 +2756,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     // Repeat alternating normal and horizontally mirrored plank tiles.
     ctx.imageSmoothingEnabled = false;
     const view=meeting?.seats?{left:voteCenter.x-450,right:voteCenter.x+450,top:voteCenter.y-420,bottom:voteCenter.y+420}:phase==='match'?matchView():null;
+    const sight=phase==='match'&&!meeting?.seats&&!dead?matchSight(camera,zoom):null;
     if(phase==='match')drawMatchBack(view);
     else{
     ctx.fillStyle = floorPattern || '#b98550';
@@ -2852,7 +2892,16 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       followPet(items,peer.id,peer.pet,peer.renderX,peer.renderY,peer.facing,dt,now);
     }
     items.sort((a,b)=>a.y-b.y||(a.order||0)-(b.order||0));
-    for(const item of items)item.draw();
+    for(const item of items){
+      if(sight&&item.sight){ctx.save();ctx.clip(sight.path);item.draw();ctx.restore();}
+      else item.draw();
+    }
+    if(sight){
+      ctx.save();ctx.fillStyle='rgba(5,12,17,.88)';ctx.beginPath();
+      ctx.rect(sight.left,sight.top,sight.right-sight.left,sight.bottom-sight.top);
+      if(sight.points.length){ctx.moveTo(sight.points[0].x,sight.points[0].y);for(const p of sight.points.slice(1))ctx.lineTo(p.x,p.y);ctx.closePath();}
+      ctx.fill('evenodd');ctx.restore();
+    }
     if(meeting?.stage==='reveal')drawVotes(now);
     if(dead&&deathAt===null&&!meeting?.seats){
       ctx.save();
