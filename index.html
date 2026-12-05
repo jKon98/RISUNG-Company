@@ -854,15 +854,24 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       if(b-a>1&&!visionKeys.has(key)){visionKeys.add(key);visionBoxes.push({box,line:edge.line,horizontal});}
     }
   }
+  visionBoxes.sort((a,b)=>a.horizontal===b.horizontal?a.horizontal?a.box[1]-b.box[1]||a.box[0]-b.box[0]:a.box[0]-b.box[0]||a.box[1]-b.box[1]:a.horizontal?-1:1);
+  const joined=[];
+  for(const item of visionBoxes){
+    const last=joined[joined.length-1],a=last?.box,b=item.box;
+    if(last&&last.horizontal===item.horizontal&&(item.horizontal?a[1]===b[1]&&a[3]===b[3]&&b[0]<=a[0]+a[2]:a[0]===b[0]&&a[2]===b[2]&&b[1]<=a[1]+a[3])){
+      if(item.horizontal)a[2]=Math.max(a[2],b[0]+b[2]-a[0]);
+      else a[3]=Math.max(a[3],b[1]+b[3]-a[1]);
+    }else joined.push(item);
+  }
+  visionBoxes.splice(0,visionBoxes.length,...joined);
   function matchSight(camera,zoom){
     const left=camera.x-width/(2*zoom),right=camera.x+width/(2*zoom),top=camera.y-height/(2*zoom),bottom=camera.y+height/(2*zoom);
     const walls=[];
     for(const {box,line,horizontal} of visionBoxes){
       const [x,y,w,h]=box;
       if(x+w<left||x>right||y+h<top||y>bottom)continue;
-      if(player.x>x&&player.x<x+w&&player.y>y&&player.y<y+h){walls.push(line);continue;}
-      if(horizontal)walls.push([x,player.y<y?y:y+h,x+w,player.y<y?y:y+h]);
-      else walls.push([player.x<x?x:x+w,y,player.x<x?x:x+w,y+h]);
+      if(player.x>x&&player.x<x+w&&player.y>y&&player.y<y+h){walls.push(horizontal?[x,y+h,x+w,y+h]:[line[0],y,line[0],y+h]);continue;}
+      walls.push([x,y,x+w,y],[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y]);
     }
     for(const obj of doors)if(!doorState.get(obj)?.open){
       const wall=obj.doorSide==='v'?[obj.x,obj.y-obj.h/2-obj.w/2,obj.x,obj.y-obj.h/2+obj.w/2]:[obj.x-obj.w/2,obj.y,obj.x+obj.w/2,obj.y];
@@ -2946,7 +2955,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     items.sort((a,b)=>a.y-b.y||(a.order||0)-(b.order||0));
     for(const item of items)if(!sight||!item.sight)item.draw();
     if(sight){
-      ctx.save();ctx.fillStyle='rgba(5,12,17,.58)';ctx.beginPath();
+      ctx.save();ctx.fillStyle='rgba(0,0,0,.58)';ctx.beginPath();
       ctx.rect(sight.left,sight.top,sight.right-sight.left,sight.bottom-sight.top);
       if(sight.points.length){ctx.moveTo(sight.points[0].x,sight.points[0].y);for(const p of sight.points.slice(1))ctx.lineTo(p.x,p.y);ctx.closePath();}
       ctx.fill('evenodd');ctx.restore();
@@ -2960,7 +2969,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           if(wallVisible(line))item.draw();
         }
       }
-      ctx.save();
+      ctx.save();ctx.clip(sight.path);
       const radius=Math.hypot(width,height)/(2*zoom),shade=ctx.createRadialGradient(player.x,player.y,0,player.x,player.y,radius);
       shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.10)');
       ctx.fillStyle=shade;ctx.fillRect(sight.left,sight.top,sight.right-sight.left,sight.bottom-sight.top);ctx.restore();
