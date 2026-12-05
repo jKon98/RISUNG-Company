@@ -18,15 +18,15 @@ function freeColor(room,preferred){
   if(Number.isInteger(preferred)&&preferred>=0&&preferred<16&&!used.has(preferred))return preferred;
   for(let color=0;color<16;color++)if(!used.has(color))return color;
 }
-function playerList(room){return [...room.players.values()].map(client=>({...client.state}));}
+function playerList(room,reveal=false){return [...room.players.values()].map(client=>({...client.state,...(reveal?{role:client.role,job:client.job}:{})}));}
 function roomPacket(room){return {type:'players',phase:room.phase,players:playerList(room),settings:{...room.settings},ownerId:room.ownerId};}
 function sendFrame(socket,payload,opcode=1){if(!socket||socket.destroyed)return;const data=Buffer.isBuffer(payload)?payload:Buffer.from(payload);let header;if(data.length<126)header=Buffer.from([0x80|opcode,data.length]);else if(data.length<65536){header=Buffer.alloc(4);header[0]=0x80|opcode;header[1]=126;header.writeUInt16BE(data.length,2);}else{header=Buffer.alloc(10);header[0]=0x80|opcode;header[1]=127;header.writeBigUInt64BE(BigInt(data.length),2);}socket.write(Buffer.concat([header,data]));}
 function sendObject(socket,value){sendFrame(socket,JSON.stringify(value));}
 function broadcast(room){
   if(!room||!room.players.size)return;
   const packet=roomPacket(room);
-  const all=JSON.stringify(packet);
-  const alive=packet.players.some(p=>p.dead)?JSON.stringify({...packet,players:packet.players.filter(p=>!p.dead)}):all;
+  const all=JSON.stringify({...packet,players:playerList(room,true)});
+  const alive=packet.players.some(p=>p.dead)?JSON.stringify({...packet,players:packet.players.filter(p=>!p.dead)}):JSON.stringify(packet);
   for(const client of room.players.values())sendFrame(client.socket,client.state.dead?all:alive);
 }
 function removeClient(client){
@@ -173,7 +173,7 @@ function revealVotes(room,m){
       room.meeting=null;
       const players=playerList(room),alive=players.filter(p=>!p.dead);
       for(const p of room.players.values()){
-        if(!p.bot)sendObject(p.socket,{type:'meetingResume',spawn:{x:p.state.x,y:p.state.y},players:p.state.dead?players:alive});
+        if(!p.bot)sendObject(p.socket,{type:'meetingResume',spawn:{x:p.state.x,y:p.state.y},players:p.state.dead?playerList(room,true):alive});
       }
       checkWinner(room,520);
     },out?7500:5350);

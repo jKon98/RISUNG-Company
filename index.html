@@ -1119,7 +1119,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       if(peer.dead&&!bodies.has(peer.id))bodies.set(peer.id,{ghostAt:0,removed:true});
       const existing=remotePlayers.get(peer.id);
       if(existing){
-        if(phase==='match'&&playerJob==='detective'&&!peer.dead&&caseProgress.get(peer.id)?.count!==4){
+        if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!peer.dead&&caseProgress.get(peer.id)?.count!==4){
           const now=performance.now(),last=clueLast.get(peer.id),dist=Math.hypot(peer.x-existing.targetX,peer.y-existing.targetY);
           if(dist>1&&dist<120){
             if(last&&now-last.at>3000&&Math.hypot(peer.x-last.x,peer.y-last.y)>220){
@@ -1134,7 +1134,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         existing.ready=!!peer.ready;
         existing.facing=peer.facing===-1?-1:1;
         existing.frame=Number.isInteger(peer.frame)?peer.frame:0;
-        existing.color=peer.color;
+        existing.color=peer.color;existing.role=peer.role;existing.job=peer.job;
         existing.pet=peer.pet;
         existing.hatIndex=Number.isInteger(peer.hatIndex)?peer.hatIndex:-1;
         existing.nickname=peer.nickname||existing.nickname||peer.id;
@@ -2012,6 +2012,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         bodies.clear();petTracks.clear();keys.clear();stopJoy();
         Object.assign(player,message.spawn,{distance:0});
         for(const p of message.players)if(p.dead)bodies.set(p.id,{ghostAt:0,removed:true});
+        if(bodies.has(multiplayer.id)){caseTab.hidden=true;caseOverlay.hidden=true;closeInspect();tracks.clear();clues.length=0;clueLast.clear();}
         remotePlayers.clear();syncRemotePlayers(message.players);
       } else if(message.type==='winner'){
         caseTab.hidden=true;caseTab.classList.remove('open');caseOverlay.hidden=true;closeInspect();
@@ -2034,7 +2035,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         const now=performance.now();
         if(message.job==='sheriff'&&message.sound!==false){const sound=message.shotFailed?gunshotFailedSound:gunshotSound;sound.currentTime=0;sound.play();}
         if(id===multiplayer.id){
-          caseTab.hidden=true;caseTab.classList.remove('open');caseOverlay.hidden=true;closeInspect();
+          caseTab.hidden=true;caseTab.classList.remove('open');caseOverlay.hidden=true;closeInspect();tracks.clear();clues.length=0;clueLast.clear();
           deathAt=now;
           updateDeath(now);
           deathOverlay.hidden=false;
@@ -2307,7 +2308,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     target.restore();
   }
   function drawName(name,x,y,color,id,prepared){
-    const text=name.slice(0,12);
+    let text=name.slice(0,12);
+    const peer=remotePlayers.get(id);
+    if(phase==='match'&&bodies.has(multiplayer.id)&&peer&&!bodies.has(id)&&peer.role){
+      const job=peer.role==='mafia'?'마피아':({doctor:'의사',detective:'탐정',sheriff:'보안관',elder:'노약자',child:'어린이'}[peer.job]||'시민');
+      text+=' ('+job+')';if(peer.role==='mafia')color='#ff3333';
+    }
     ctx.save();
     ctx.fillStyle=color;ctx.strokeStyle='rgba(0,0,0,.85)';ctx.lineWidth=3;
     ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='center';
@@ -2679,7 +2685,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       multiplayer.socket.send(JSON.stringify({type:'state',step:stepId,phase,x:player.x,y:player.y,facing:player.facing,frame,hatIndex,pet}));
     }
     const target=killTarget(), report=reportTarget();
-    if(phase==='match'&&playerJob==='detective'&&!meeting?.seats){
+    if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){
       const time=performance.now();
       for(const peer of remotePlayers.values())if(!bodies.has(peer.id)){
         let list=tracks.get(peer.id);if(!list){list=[];tracks.set(peer.id,list);}
@@ -2689,8 +2695,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
     }
     const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,draw:()=>drawLocal(frame)}];
-    if(phase==='match'&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
-    if(phase==='match'&&playerJob==='detective'&&!meeting?.seats&&clueArt[0].complete&&clueArt[0].naturalWidth){const closest=nearestClue();for(const clue of clues)items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;if(clue===closest)ctx.drawImage(clueRing,clue.x-38,clue.y-27,76,55);ctx.drawImage(clueArt[0],26,5,54,38,clue.x-36,clue.y-25,72,51);ctx.restore();}});}
+    if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
+    if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats&&clueArt[0].complete&&clueArt[0].naturalWidth){const closest=nearestClue();for(const clue of clues)items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;if(clue===closest)ctx.drawImage(clueRing,clue.x-38,clue.y-27,76,55);ctx.drawImage(clueArt[0],26,5,54,38,clue.x-36,clue.y-25,72,51);ctx.restore();}});}
     if(!dead&&!meeting?.seats)followPet(items,multiplayer.id,pet,player.x,player.y,player.facing,dt,now);
     if(phase==='match'){
       if(deathSprite.complete&&deathSprite.naturalWidth){
@@ -2801,7 +2807,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
       ctx.restore();
     }
-    if(phase==='match'&&(mafia||playerJob==='sheriff')){
+    if(phase==='match'&&!dead&&(mafia||playerJob==='sheriff')){
       const x=width-button.x-button.w, img=assets['kill.png'], space=assets['space.png'];
       ctx.save();ctx.imageSmoothingEnabled=false;
       const onCooldown=playerJob==='sheriff'&&performance.now()<killAt;
@@ -2822,7 +2828,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         ctx.restore();
       }
     }
-    if(phase==='match'&&(playerJob==='doctor'||playerJob==='detective')){
+    if(phase==='match'&&!dead&&(playerJob==='doctor'||playerJob==='detective')){
       const q=skillBox(button),regions={doctor:[13,18,62,56],detective:[93,20,62,56]},r=regions[playerJob],near=!!nearestClue();
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.filter=playerJob==='doctor'||!near?'brightness(.38)':'none';
