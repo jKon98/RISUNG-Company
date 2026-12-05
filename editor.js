@@ -89,8 +89,8 @@
     }
     delete data.walls.glass;
     for(const p of data.props)if(p.image==='LobbyWindow'&&!p.mount){
-      const wall=wallAt(p.x,p.y,data.tile*2);
-      if(wall){p.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};p.x=Math.round(wall.x);p.y=Math.round(wall.y);p.ground=false;}
+      const wall=wallAt(p.x,p.y-p.h/2,data.tile*2);
+      if(wall){p.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};p.ground=false;}
     }
     for(const name of Object.keys(paths))if(!(name in mapImages)&&!['RichDecor','MedicalDecor'].includes(name)&&!data.images[name]){delete paths[name];delete assets[name];}
     for(const [name,src] of Object.entries(data.images)){
@@ -510,10 +510,11 @@
     let found=null,dist=limit;
     for(const edge of data.edges){
       const horizontal=edge.side==='north'||edge.side==='south',wx=edge.x+(edge.side==='east'?data.tile:0),wy=edge.y+(edge.side==='south'?data.tile:0);
-      const dx=horizontal?Math.max(wx,Math.min(wx+data.tile,x)):wx;
-      const dy=horizontal?wy:Math.max(wy,Math.min(wy+data.tile,y));
-      const next=Math.hypot(x-dx,y-dy);
-      if(next<dist){dist=next;found={edge,x:dx,y:dy};}
+      const left=horizontal?edge.x:wx-7,right=horizontal?edge.x+data.tile:wx+7;
+      const top=horizontal?wy-64:edge.y,bottom=horizontal?wy:edge.y+data.tile;
+      const dx=Math.max(left,Math.min(right,x)),dy=Math.max(top,Math.min(bottom,y));
+      const next=Math.hypot(x-dx,y-dy)+Math.hypot(x-(left+right)/2,y-(top+bottom)/2)*.0001;
+      if(next<dist){dist=next;found={edge};}
     }
     return found;
   }
@@ -547,7 +548,7 @@
       const wall=attach?wallAt(p.x,p.y,Math.max(30,15/zoom)):null;
       if(attach&&!wall){status.textContent='벽 근처를 눌러 배치해 주세요';return;}
       const img=assets[sprite.image],base=sprite.w||(sprite.image==='LobbyWindow'?66:Math.min(120,img?.naturalWidth||72)),height=sprite.h||(sprite.image==='LobbyWindow'?52.8:Math.min(120,img?.naturalHeight||72));
-      const prop={image:sprite.image,x:Math.round(wall?.x??p.x),y:Math.round(wall?.y??p.y),w:base,h:height,solid:sprite.solid||0,depth:sprite.depth||0};
+      const prop={image:sprite.image,x:Math.round(p.x),y:Math.round(p.y+(wall?height/2:0)),w:base,h:height,solid:sprite.solid||0,depth:sprite.depth||0};
       for(const key of ['sx','sy','sw','sh','shape','ground','flipX'])if(sprite[key]!==undefined)prop[key]=sprite[key];
       if(wall){prop.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};prop.ground=false;}
       history();data.props.push(prop);selected=data.props.length-1;selectedWall=-1;setTool('select');save();fieldsUpdate();return;
@@ -583,8 +584,8 @@
     if(!obj)return;
     if(!drag.changed){history();drag.changed=true;}
     if(drag.kind==='move'){
-      const x=p.x-drag.dx,y=p.y-drag.dy,wall=obj.image==='LobbyWindow'&&obj.mount?wallAt(x,y,Math.max(30,15/zoom)):null;
-      if(wall){obj.x=Math.round(wall.x);obj.y=Math.round(wall.y);obj.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};}
+      const x=p.x-drag.dx,y=p.y-drag.dy,wall=obj.image==='LobbyWindow'&&obj.mount?wallAt(x,y-obj.h/2,Math.max(30,15/zoom)):null;
+      if(wall){obj.x=Math.round(x);obj.y=Math.round(y);obj.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};}
       else if(obj.image!=='LobbyWindow'||!obj.mount){obj.x=Math.round(x);obj.y=Math.round(y);}
     }
     if(drag.kind==='w')obj.w=Math.max(1,Math.round(2*Math.abs(p.x-obj.x)));
@@ -653,20 +654,20 @@
   });
   document.getElementById('appearance').addEventListener('change',event=>{
     if(selected<0)return;
-    const changes=targets(),walls=event.target.value==='LobbyWindow'?changes.map(p=>wallAt(p.x,p.y,data.tile*2)):[];
+    const changes=targets(),walls=event.target.value==='LobbyWindow'?changes.map(p=>wallAt(p.x,p.y-p.h/2,data.tile*2)):[];
     if(walls.some(wall=>!wall)){status.textContent='창문을 붙일 스프라이트를 벽 근처로 옮겨 주세요';event.target.value=data.props[selected].image;return;}
     const model=data.props[selected].model||data.props[selected].image;
     history();
     for(const [i,p] of changes.entries()){
       p.model=model;p.image=event.target.value;
       for(const key of ['sx','sy','sw','sh','frames'])delete p[key];
-      if(walls[i]){p.mount={x:walls[i].edge.x,y:walls[i].edge.y,side:walls[i].edge.side};p.x=Math.round(walls[i].x);p.y=Math.round(walls[i].y);p.ground=false;delete p.group;delete p.layer;}
+      if(walls[i]){p.mount={x:walls[i].edge.x,y:walls[i].edge.y,side:walls[i].edge.side};p.ground=false;delete p.group;delete p.layer;}
     }
     save();
   });
   document.getElementById('mount').addEventListener('change',event=>{
     if(selected<0)return;
-    const p=data.props[selected],wall=event.target.checked?wallAt(p.x,p.y,data.tile*2):null;
+    const p=data.props[selected],wall=event.target.checked?wallAt(p.x,p.y-p.h/2,data.tile*2):null;
     if(p.image==='LobbyWindow'&&!event.target.checked){event.target.checked=true;return;}
     if(event.target.checked&&!wall){event.target.checked=false;status.textContent='스프라이트를 벽 근처로 옮긴 뒤 부착해 주세요';return;}
     history();
@@ -693,8 +694,8 @@
     for(const p of ['x','y'].includes(key)?[data.props[selected]]:targets()){
       p[key]=['w','h'].includes(key)?Math.max(1,value):['solid','depth'].includes(key)?Math.max(0,value):value;
       if(['x','y'].includes(key)&&p.image==='LobbyWindow'&&p.mount){
-        const wall=wallAt(p.x,p.y,data.tile*2);
-        if(wall){p.x=Math.round(wall.x);p.y=Math.round(wall.y);p.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};}
+        const wall=wallAt(p.x,p.y-p.h/2,data.tile*2);
+        if(wall)p.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};
       }
     }
     save();
