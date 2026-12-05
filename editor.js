@@ -47,6 +47,23 @@
     assets[name]=img;
   }
   for(const [name,src] of Object.entries(paths))loadAsset(name,src);
+  function downloadPng(p){
+    const img=assets[p.image];
+    if(!img?.naturalWidth){status.textContent='그림을 불러온 뒤 다시 눌러 주세요';return;}
+    const canvas=document.createElement('canvas'),w=Math.max(1,Math.round(p.sw||img.naturalWidth)),h=Math.max(1,Math.round(p.sh||img.naturalHeight));
+    canvas.width=w;canvas.height=h;
+    const paint=canvas.getContext('2d');paint.imageSmoothingEnabled=false;
+    if(p.sw)paint.drawImage(img,p.sx||0,p.sy||0,p.sw,p.sh,0,0,w,h);
+    else paint.drawImage(img,0,0);
+    canvas.toBlob(blob=>{
+      if(!blob)return;
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      const name=p.image.replace(/\.[^.]+$/,'').replace(/[^\w가-힣-]/g,'_');
+      link.href=url;link.download=name+(p.sw?`_${p.sx}_${p.sy}_${p.sw}_${p.sh}`:'')+'.png';
+      document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },'image/png');
+  }
   function targets(){
     const p=data.props[selected],model=p.model||p.image;
     return document.getElementById('allModel').checked?data.props.filter(obj=>(obj.model||obj.image)===model):[p];
@@ -430,12 +447,13 @@
     list.replaceChildren(part);
   }
   function sprites(){
-    const list=document.getElementById('spriteList'),q=document.getElementById('spriteSearch').value.trim().toLowerCase(),part=document.createDocumentFragment();
+    const list=document.getElementById('spriteList'),q=document.getElementById('spriteSearch').value.trim().toLowerCase(),part=document.createDocumentFragment(),scroll=list.scrollTop;
     for(const p of templates){
       if(!paths[p.image])continue;
       if(q&&!p.image.toLowerCase().includes(q))continue;
-      const button=document.createElement('button'),preview=document.createElement('canvas'),label=document.createElement('span');
-      button.type='button';preview.width=80;preview.height=54;label.textContent=p.image;
+      const item=document.createElement('div'),button=document.createElement('button'),download=document.createElement('button'),preview=document.createElement('canvas'),label=document.createElement('span');
+      item.className='spriteItem';button.className='pick';download.className='download';
+      button.type='button';download.type='button';download.textContent='PNG';download.setAttribute('aria-label',`${p.image} PNG 추출`);preview.width=80;preview.height=54;label.textContent=p.image;
       button.classList.toggle('active',sprite===p);
       const paint=()=>{
         const img=assets[p.image];
@@ -453,9 +471,10 @@
         if(attach.disabled)attach.checked=true;
         sprites();setTool('sprite');document.body.classList.remove('left-open');
       });
-      part.append(button);
+      download.addEventListener('click',()=>downloadPng(p));
+      item.append(button,download);part.append(item);
     }
-    list.replaceChildren(part);
+    list.replaceChildren(part);list.scrollTop=scroll;
   }
   function selectAt(x,y){
     const items=ordered();
@@ -644,6 +663,7 @@
     history();data.edges.splice(selectedWall,1);selectedWall=-1;save();
   });
   document.getElementById('spriteSearch').addEventListener('input',sprites);
+  document.getElementById('downloadSprite').addEventListener('click',()=>{if(selected>=0)downloadPng(data.props[selected]);});
   document.getElementById('placedSearch').addEventListener('input',placed);
   document.getElementById('undo').addEventListener('click',()=>restore(undoStack,redoStack));
   document.getElementById('redo').addEventListener('click',()=>restore(redoStack,undoStack));
