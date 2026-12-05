@@ -31,8 +31,9 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
 #spriteList canvas{max-width:100%;height:53px;pointer-events:none}
 #spriteList span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
 #placedList{display:flex;flex-direction:column;gap:4px;max-height:24dvh;overflow:auto}
-#placedList button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#palette input,#inspector input,#inspector select{width:100%;min-width:0;color:#eef5f8;background:#101a24;border:1px solid #4a6273;border-radius:6px;padding:6px}
+#placedList button{flex:0 0 auto;min-height:35px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#placedList button:focus-visible{outline:2px solid #6bd3d2}
+#palette input,#palette select,#inspector input,#inspector select{width:100%;min-width:0;color:#eef5f8;background:#101a24;border:1px solid #4a6273;border-radius:6px;padding:6px}
 #view{position:relative;min-width:0;min-height:0;overflow:hidden;background:#0c131b;touch-action:none}
 #mapCanvas{width:100%;height:100%;display:block;touch-action:none}
 #hint{position:absolute;left:12px;bottom:12px;max-width:min(440px,85%);padding:7px 10px;border-radius:7px;background:#101a24dd;color:#c9d7de;pointer-events:none}
@@ -45,6 +46,8 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
 .checks input{width:auto!important}
 .actions{display:flex;gap:6px;margin-top:12px}
 .actions button{flex:1}
+.line{display:flex;align-items:center;gap:8px}
+.line input{width:auto!important}
 .note{color:#a5bbc7;font-size:12px}
 #paletteToggle,#inspectorToggle{display:none}
 [hidden]{display:none!important}
@@ -74,6 +77,7 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
   <button id="import" type="button">가져오기</button>
   <input id="importFile" type="file" accept=".js,.json" hidden>
   <button id="reset" type="button">원본</button>
+  <label class="line"><input id="wallPreview" type="checkbox" checked>벽 그림</label>
   <button id="export" type="button">맵 저장</button>
 </header>
 <main>
@@ -96,7 +100,7 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
       <input id="spriteSearch" type="search" placeholder="스프라이트 검색" aria-label="스프라이트 검색">
       <div id="spriteList"></div>
     </section>
-    <section id="wallPane" hidden><h3>벽 편집</h3><p class="note">타일 가장자리의 벽을 눌러 추가하거나 제거합니다. 타일을 새로 배치하면 바깥 경계의 벽도 함께 맞춰집니다.</p></section>
+    <section id="wallPane" hidden><h3>새 벽 종류</h3><select id="wallBrush" aria-label="새 벽 종류"></select><p class="note">빈 타일 가장자리를 누르면 벽이 생깁니다. 기존 벽을 누르면 선택되며, 종류와 삭제는 오른쪽에서 조절합니다.</p></section>
     <h3>배치된 스프라이트</h3>
     <input id="placedSearch" type="search" placeholder="배치된 항목 검색" aria-label="배치된 항목 검색">
     <div id="placedList"></div>
@@ -108,7 +112,13 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
   </div>
   <aside id="inspector">
     <h2>선택 항목</h2>
-    <p id="empty" class="note">스프라이트를 선택하면 크기와 충돌 영역을 조절할 수 있습니다.</p>
+    <p id="empty" class="note">스프라이트나 벽을 선택하면 속성을 조절할 수 있습니다.</p>
+    <div id="wallPanel" hidden>
+      <strong id="wallName"></strong>
+      <h3>벽 종류</h3>
+      <select id="wallKind" aria-label="선택한 벽 종류"></select>
+      <div class="actions"><button id="removeWall" type="button">벽 삭제</button></div>
+    </div>
     <div id="propPanel" hidden>
       <strong id="propName"></strong>
       <h3>위치와 그림 크기</h3>
@@ -128,6 +138,10 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
         <label><input id="flipX" type="checkbox"> 좌우 반전</label>
       </div>
       <label>충돌 모양<select id="shape"><option value="rect">사각형</option><option value="ellipse">타원</option><option value="pond">연못</option></select></label>
+      <h3>그룹과 레이어</h3>
+      <label>함께 묶을 스프라이트<select id="groupTarget"></select></label>
+      <label>그룹 안 레이어<input id="groupLayer" type="number" step="1"></label>
+      <div class="actions"><button id="layerDown" type="button">뒤로</button><button id="layerUp" type="button">앞으로</button></div>
       <h3>전체 크기 변경</h3>
       <label>배율 (%)<input id="scale" type="number" min="10" max="500" value="100" step="10"></label>
       <p class="note">가로·세로를 따로 조절하거나 배율로 그림과 충돌 영역을 함께 조절합니다. 선택 도구에서는 그림 테두리, 충돌 도구에서는 주황색 테두리를 드래그할 수 있습니다.</p>
