@@ -515,7 +515,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const voiceButton=document.getElementById('voiceToggle'),voiceIcon=document.getElementById('voiceIcon'),voiceLevel=document.getElementById('voiceLevel');
   let voiceStream=null,voiceContext=null,voiceAnalyser=null,voiceSamples=null,voiceEnabled=false;
   const keys = new Set();
-  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"discussionTime":7.4,"voteTime":150,"missions":6,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
+  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"discussionTime":14.8,"voteTime":60,"missions":6,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
   let roomSettings = JSON.parse(JSON.stringify(defaultRoomSettings));
   const personalSettingsKey = 'risungPersonalSettings';
   const personalSettings = { sfx: 70, music: 45 };
@@ -622,7 +622,12 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const interactionRange = 116;
   const matchTile=mapData.tile, matchGrid=mapData.grid, matchWidth=matchGrid[0].length*matchTile, matchHeight=matchGrid.length*matchTile;
   const matchProps=mapData.props,matchImages=mapImages,matchEdges=mapData.edges,pondOutline=mapData.pond,matchTiles=mapData.tiles,matchWalls=mapData.walls;
-  const doorSound=document.getElementById('doorSound'),doors=matchProps.filter(obj=>obj.door),doorState=new Map();
+  const doorSound=document.getElementById('doorSound'),doors=matchProps.filter(obj=>obj.door),doorState=new Map(),doorGroups=[];
+  for(const obj of doors){
+    if(doorGroups.some(group=>group.includes(obj)))continue;
+    const pair=doors.find(other=>other!==obj&&!doorGroups.some(group=>group.includes(other))&&other.doorSide===obj.doorSide&&(obj.doorSide==='v'?other.x===obj.x&&Math.abs(other.y-obj.y)===(obj.w+other.w)/2:other.y===obj.y&&Math.abs(other.x-obj.x)===(obj.w+other.w)/2));
+    doorGroups.push(pair?[obj,pair]:[obj]);
+  }
   const groupY=new Map();
   for(const obj of matchProps)if(obj.group&&!groupY.has(obj.group))groupY.set(obj.group,obj.y);
   const groundGroups=new Map();
@@ -1821,6 +1826,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     casePlayers.push(...message.players.filter(p=>p.id!==multiplayer.id));caseIndex=0;caseTab.hidden=playerJob!=='detective';caseTab.classList.remove('open');
     paintOverlay.hidden=true;
     mafia=message.role==='mafia';
+    killAt=performance.now()+(mafia?message.cooldown:0);
     playSound(mafiaSound);
     allies=message.allies||[];
     tasks=message.tasks||[];
@@ -1875,7 +1881,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function renderTable(){
     generalTab.classList.toggle('selected',tableTab==='general');modesTab.classList.toggle('selected',tableTab==='mode');modeList.hidden=tableTab!=='mode';
     tableFields.replaceChildren();
-    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['discussionTime','토론 시간',5,120,.1,roomSettings.mafia.discussionTime,'초'],['voteTime','투표 시간',15,300,5,roomSettings.mafia.voteTime,'초'],['missions','미션 개수',1,15,1,roomSettings.mafia.missions,'개']]:[];
+    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['discussionTime','토론 시간',5,120,.1,roomSettings.mafia.discussionTime,'초'],['voteTime','투표 시간',15,120,5,roomSettings.mafia.voteTime,'초'],['missions','미션 개수',1,15,1,roomSettings.mafia.missions,'개']]:[];
     for(const [key,name,min,max,step,value,unit] of fields){
       const label=document.createElement('label'),line=document.createElement('span'),title=document.createElement('span'),number=document.createElement('span'),input=document.createElement('input');
       line.className='valueLine';title.textContent=name;line.append(title,number);input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;input.dataset.key=key;input.dataset.unit=unit;input.disabled=!isRoomOwner;
@@ -2084,6 +2090,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         beginResult(message.out);
       } else if(message.type==='meetingResume'){
         meeting=null;voteHud.hidden=true;
+        if(mafia)killAt=performance.now()+message.cooldown;
         caseTab.hidden=playerJob!=='detective'||bodies.has(multiplayer.id);caseTab.classList.remove('open');tracks.clear();
         voteScene.animate([{opacity:1},{opacity:0}],{duration:520,easing:'ease-out'}).onfinish=()=>{
           voteScene.hidden=true;
@@ -2753,18 +2760,18 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(rugImg.complete&&rugImg.naturalWidth)ctx.drawImage(rugImg,rug.x-rug.w/2,rug.y-rug.h/2,rug.w,rug.h);
     }
     const walking=moving&&Math.hypot(player.x-oldX,player.y-oldY)>.001;
-    for(const obj of doors){
-      const state=doorState.get(obj)||{open:0,near:false,side:1},y=obj.doorSide==='v'?obj.y-obj.h/2:obj.y;
-      const near=phase==='match'&&!meeting?.seats&&!dead&&Math.hypot(player.x-obj.x,player.y-y)<120;
-      const peer=phase==='match'?[...remotePlayers.values()].find(peer=>!bodies.has(peer.id)&&Math.hypot(peer.targetX-obj.x,peer.targetY-y)<120):null;
+    for(const group of doorGroups){
+      const state=doorState.get(group[0])||{open:0,near:false,side:1},obj=group[0],y=obj.doorSide==='v'?obj.y-obj.h/2:obj.y;
+      const near=phase==='match'&&!meeting?.seats&&!dead&&group.some(item=>Math.hypot(player.x-item.x,player.y-(item.doorSide==='v'?item.y-item.h/2:item.y))<120);
+      const peer=phase==='match'&&!meeting?.seats?[...remotePlayers.values()].find(p=>!bodies.has(p.id)&&group.some(item=>Math.hypot(p.targetX-item.x,p.targetY-(item.doorSide==='v'?item.y-item.h/2:item.y))<120)):null;
       if(near&&!state.near){doorSound.currentTime=0;doorSound.play().catch(()=>{});}
-      if((near||peer)&&state.open===0){
+      if((near||peer)&&!state.open){
         const x=near?player.x:peer.targetX,pY=near?player.y:peer.targetY;
         state.side=(obj.doorSide==='v'?x<obj.x:pY<y)?1:-1;
       }
       state.near=near;
-      state.open=Math.max(0,Math.min(1,state.open+(near||peer?1:-1)*dt*3));
-      doorState.set(obj,state);
+      state.open=near||peer?1:0;
+      for(const item of group)doorState.set(item,state);
     }
     const ground=phase==='match'?tileAt(player.x,player.y):'';
     const nextSound=walking&&!dead?(['yard','garden','court'].includes(ground)?grassSound:walkSound):null;
