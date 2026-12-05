@@ -623,6 +623,9 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const matchProps=mapData.props,matchImages=mapImages,matchEdges=mapData.edges,pondOutline=mapData.pond,matchTiles=mapData.tiles,matchWalls=mapData.walls;
   const groupY=new Map();
   for(const obj of matchProps)if(obj.group&&!groupY.has(obj.group))groupY.set(obj.group,obj.y);
+  const groundGroups=new Map();
+  matchProps.forEach((obj,i)=>{if(obj.ground&&obj.group&&!groundGroups.has(obj.group))groundGroups.set(obj.group,i);});
+  const groundProps=matchProps.map((obj,i)=>({obj,i,anchor:obj.group?groundGroups.get(obj.group):i})).filter(({obj})=>obj.ground).sort((a,b)=>a.anchor-b.anchor||(a.obj.group?a.obj.layer||0:0)-(b.obj.group?b.obj.layer||0:0)||a.i-b.i).map(({obj})=>obj);
   for(const [name,src] of Object.entries(matchImages))if(!assets[name]){assets[name]=new Image();assets[name].src=src;}
   assets.RichDecor=new Image();assets.RichDecor.src='/rich-decor.png';
   assets.MedicalDecor=new Image();assets.MedicalDecor.src='/medical-decor.png';
@@ -754,7 +757,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       }
       ctx.restore();
     }
-    for(const obj of matchProps)if(obj.ground&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))drawMatchProp(obj);
+    for(const obj of groundProps)if(matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))drawMatchProp(obj);
   }
   const horizontalEdges=new Map(), verticalEdges=new Set();
   const wallKey=(x,y)=>`${x}:${y}`;

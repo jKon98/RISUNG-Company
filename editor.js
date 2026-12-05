@@ -68,8 +68,8 @@
   }
   function ordered(){
     const groups=new Map();
-    data.props.forEach(p=>{if(p.group&&!groups.has(p.group))groups.set(p.group,p.y);});
-    return data.props.map((p,i)=>({p,i,y:p.group?groups.get(p.group):p.y})).sort((a,b)=>(a.p.ground?0:1)-(b.p.ground?0:1)||a.y-b.y||(a.p.group?a.p.layer||0:0)-(b.p.group?b.p.layer||0:0)||a.i-b.i);
+    data.props.forEach((p,i)=>{if(p.group&&!groups.has(p.group))groups.set(p.group,{y:p.y,i});});
+    return data.props.map((p,i)=>({p,i,y:p.group?groups.get(p.group).y:p.y,anchor:p.group?groups.get(p.group).i:i})).sort((a,b)=>(a.p.ground?0:1)-(b.p.ground?0:1)||(a.p.ground?a.anchor-b.anchor:a.y-b.y)||(a.p.group?a.p.layer||0:0)-(b.p.group?b.p.layer||0:0)||a.i-b.i);
   }
   function drawWall(edge,bounds,neighbors){
     const {x,y,side,name}=edge,t=data.tile,img=assets[data.walls[name]],fence=data.walls[name]==='WhiteFence';
@@ -243,18 +243,15 @@
     if(target.dataset.index!==String(selected)){
       const options=[new Option('그룹 없음','')],groups=new Set();
       if(p.group){options.push(new Option(p.group,`g:${p.group}`));groups.add(p.group);}
-      if(!p.ground){
-        data.props.forEach((obj,i)=>{
-          if(i===selected||obj.ground)return;
-          if(obj.group){
-            if(!groups.has(obj.group)){options.push(new Option(obj.group,`g:${obj.group}`));groups.add(obj.group);}
-          }else options.push(new Option(`${i+1}. ${obj.image}와 새 그룹`,`p:${i}`));
-        });
-      }
+      data.props.forEach((obj,i)=>{
+        if(i===selected||obj.ground!==p.ground)return;
+        if(obj.group){
+          if(!groups.has(obj.group)){options.push(new Option(obj.group,`g:${obj.group}`));groups.add(obj.group);}
+        }else options.push(new Option(`${i+1}. ${obj.image}와 새 그룹`,`p:${i}`));
+      });
       target.replaceChildren(...options);target.dataset.index=String(selected);
     }
     target.value=p.group?`g:${p.group}`:'';
-    target.disabled=!!p.ground;
     document.getElementById('groupLayer').value=p.layer??0;
     document.getElementById('groupLayer').disabled=!p.group;
     document.getElementById('layerDown').disabled=!p.group;
@@ -473,7 +470,7 @@
   for(const id of ['ground','flipX','shape'])document.getElementById(id).addEventListener('change',event=>{
     if(selected<0)return;
     history();data.props[selected][id]=id==='shape'?event.target.value:event.target.checked;
-    if(id==='ground'&&event.target.checked){delete data.props[selected].group;delete data.props[selected].layer;}
+    if(id==='ground'){delete data.props[selected].group;delete data.props[selected].layer;}
     document.getElementById('groupTarget').dataset.index='';save();
   });
   document.getElementById('groupTarget').addEventListener('change',event=>{
