@@ -13,7 +13,9 @@
     read.onsuccess=()=>{
       if(read.result&&!edited){
         data={...start,...read.result};selected=-1;selectedWall=-1;
+        const legacy=data.edges.some(edge=>edge.name==='glass'||edge.glass)||!!data.walls.glass;
         syncAssets();placed();fieldsUpdate();fit();
+        if(legacy)save();
       }else if(edited||saved)draft.result.transaction('maps','readwrite').objectStore('maps').put(data,'map');
     };
   };
@@ -23,8 +25,8 @@
   const pointers=new Map(),undoStack=[],redoStack=[],assets={};
   const paths={...mapImages,RichDecor:'/rich-decor.png',MedicalDecor:'/medical-decor.png',...data.images};
   const wallTypes=Object.keys(data.walls).filter((key,i,all)=>all.findIndex(other=>data.walls[other]===data.walls[key])===i);
-  const wallLabels={concreteWall:'콘크리트',WallHouse1:'실내 벽',BricksWall:'벽돌',WhiteFence:'울타리',LobbyWindow:'유리창'};
-  const names=[...new Set([...Object.keys(paths),...data.props.map(p=>p.image)])];
+  const wallLabels={concreteWall:'콘크리트',WallHouse1:'실내 벽',BricksWall:'벽돌',WhiteFence:'울타리'};
+  const names=[...new Set([...Object.keys(paths).filter(name=>name!=='LobbyWindowMask'),...data.props.map(p=>p.image)])];
   const examples=new Map();
   for(const p of start.props){
     const key=[p.image,p.sx??'',p.sy??'',p.sw??'',p.sh??''].join(':');
@@ -77,6 +79,19 @@
     data.images||={};
     data.tiles={...start.tiles,...data.tiles};
     data.walls={...start.walls,...data.walls};
+    for(const edge of data.edges)if(edge.name==='glass'||edge.glass){
+      if(edge.name==='glass')edge.name=data.grid[edge.y/data.tile]?.[edge.x/data.tile]||'hall';
+      if(!data.props.some(p=>p.image==='LobbyWindow'&&p.mount?.x===edge.x&&p.mount.y===edge.y&&p.mount.side===edge.side)){
+        const horizontal=edge.side==='north'||edge.side==='south';
+        data.props.push({image:'LobbyWindow',x:edge.x+(horizontal?data.tile/2:edge.side==='east'?data.tile:0),y:edge.y+(edge.side==='south'?data.tile:horizontal?0:data.tile/2),w:66,h:52.8,mount:{x:edge.x,y:edge.y,side:edge.side}});
+      }
+      delete edge.glass;
+    }
+    delete data.walls.glass;
+    for(const p of data.props)if(p.image==='LobbyWindow'&&!p.mount){
+      const wall=wallAt(p.x,p.y,data.tile*2);
+      if(wall){p.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};p.x=Math.round(wall.x);p.y=Math.round(wall.y);p.ground=false;}
+    }
     for(const name of Object.keys(paths))if(!(name in mapImages)&&!['RichDecor','MedicalDecor'].includes(name)&&!data.images[name]){delete paths[name];delete assets[name];}
     for(const [name,src] of Object.entries(data.images)){
       if(paths[name]!==src){paths[name]=src;loadAsset(name,src);}
@@ -133,42 +148,49 @@
     data.props.forEach((p,i)=>{if(p.group&&!groups.has(p.group))groups.set(p.group,{y:p.y,i});});
     return data.props.map((p,i)=>({p,i,y:p.group?groups.get(p.group).y:p.y,anchor:p.group?groups.get(p.group).i:i})).sort((a,b)=>(a.p.ground?0:1)-(b.p.ground?0:1)||(a.p.ground?a.anchor-b.anchor:a.y-b.y)||(a.p.group?a.p.layer||0:0)-(b.p.group?b.p.layer||0:0)||a.i-b.i);
   }
-  function drawWall(edge,bounds,neighbors,mounts){
-    const {x,y,side,name}=edge,t=data.tile,kind=data.walls[name],img=assets[kind],fence=kind==='WhiteFence',glass=kind==='LobbyWindow'||edge.glass;
-    ctx.save();ctx.imageSmoothingEnabled=false;
+  function drawWall(edge,bounds,neighbors,mounts,windowLines){
+    const {x,y,side,name}=edge,t=data.tile,kind=data.walls[name],img=assets[kind],fence=kind==='WhiteFence';
+    const horizontal=side==='north'||side==='south',base=y+(side==='south'?t:0);
+    const box=horizontal?{x,y:base-(fence?52:64),w:t,h:fence?52:64}:!fence&&!['concreteWall','WallHouse1','BricksWall'].includes(kind)?{x:bounds.x-5,y:bounds.y,w:12,h:bounds.h}:bounds;
+    const line=horizontal?`h:${base}`:`v:${x+(side==='east'?t:0)}`;
+    const windows=(windowLines.get(line)||[]).filter(p=>p.x+p.w/2>box.x&&p.x-p.w/2<box.x+box.w&&p.y>box.y&&p.y-p.h<box.y+box.h);
+    const layer=windows.length?document.createElement('canvas'):null;
+    if(layer){layer.width=Math.ceil(box.w);layer.height=Math.ceil(box.h);}
+    const paint=layer?layer.getContext('2d'):ctx;
+    if(layer)paint.translate(-box.x,-box.y);
+    paint.save();paint.imageSmoothingEnabled=false;
     const h=fence?52:64;
-    if(side==='north'||side==='south'){
-      const base=y+(side==='south'?t:0),wy=base-h;
-      const left=neighbors.get(`${x-t}:${base}`)||[],right=neighbors.get(`${x+t}:${base}`)||[];
-      if(glass){
-        if(img?.naturalWidth){ctx.globalAlpha=kind==='LobbyWindow'?1:.55;ctx.drawImage(img,x,wy,t,h);}
-      }else if(fence){
+    if(horizontal){
+      const wy=base-h,left=neighbors.get(`${x-t}:${base}`)||[],right=neighbors.get(`${x+t}:${base}`)||[];
+      if(fence){
         const l=left.some(e=>data.walls[e.name]==='WhiteFence')?0:2,r=right.some(e=>data.walls[e.name]==='WhiteFence')?0:1;
-        if(img?.naturalWidth){const w=img.naturalWidth;ctx.drawImage(img,l,0,w-l-r,img.naturalHeight,x+l*t/w,wy,(w-l-r)*t/w,h);}
+        if(img?.naturalWidth){const w=img.naturalWidth;paint.drawImage(img,l,0,w-l-r,img.naturalHeight,x+l*t/w,wy,(w-l-r)*t/w,h);}
       }else{
-        if(img?.naturalWidth)ctx.drawImage(img,x,wy,t,h);
-        else{ctx.fillStyle='#655347';ctx.fillRect(x,wy,t,h);}
-        ctx.fillStyle='#342d29';ctx.fillRect(x,wy,t,3);ctx.fillRect(x,wy+h-3,t,3);
-        if(!left.some(e=>data.walls[e.name]!=='WhiteFence'))ctx.fillRect(x,wy,3,h);
-        if(!right.some(e=>data.walls[e.name]!=='WhiteFence'))ctx.fillRect(x+t-3,wy,3,h);
+        if(img?.naturalWidth)paint.drawImage(img,x,wy,t,h);
+        else{paint.fillStyle='#655347';paint.fillRect(x,wy,t,h);}
+        paint.fillStyle='#342d29';paint.fillRect(x,wy,t,3);paint.fillRect(x,wy+h-3,t,3);
+        if(!left.some(e=>data.walls[e.name]!=='WhiteFence'))paint.fillRect(x,wy,3,h);
+        if(!right.some(e=>data.walls[e.name]!=='WhiteFence'))paint.fillRect(x+t-3,wy,3,h);
       }
-    }else if(glass){
-      if(img?.naturalWidth){ctx.globalAlpha=kind==='LobbyWindow'?1:.55;ctx.drawImage(img,bounds.x-6,bounds.y,15,bounds.h);}
     }else if(fence){
       const sideImg=assets.WhiteFenceSide;
       if(sideImg?.naturalWidth){
         const end=bounds.y+bounds.h;
         for(let pos=bounds.y;pos<end;){
           const offset=(pos%18+18)%18,size=Math.min(18-offset,end-pos);
-          ctx.drawImage(sideImg,29,1+offset,14,size,bounds.x,pos,bounds.w,size);pos+=size;
+          paint.drawImage(sideImg,29,1+offset,14,size,bounds.x,pos,bounds.w,size);pos+=size;
         }
       }
-    }else if(!['concreteWall','WallHouse1','BricksWall'].includes(kind)&&img?.naturalWidth)ctx.drawImage(img,bounds.x-5,bounds.y,12,bounds.h);
-    else{ctx.fillStyle='#342d29';ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);}
-    ctx.globalAlpha=1;
+    }else if(!['concreteWall','WallHouse1','BricksWall'].includes(kind)&&img?.naturalWidth)paint.drawImage(img,bounds.x-5,bounds.y,12,bounds.h);
+    else{paint.fillStyle='#342d29';paint.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);}
+    if(layer&&assets.LobbyWindowMask?.naturalWidth){
+      paint.globalCompositeOperation='destination-out';
+      for(const p of windows)paint.drawImage(assets.LobbyWindowMask,p.x-p.w/2,p.y-p.h,p.w,p.h);
+    }
+    paint.restore();
+    if(layer)ctx.drawImage(layer,box.x,box.y);
     for(const obj of edge.decor||[])image(obj);
-    for(const obj of mounts.get(`${x}:${y}:${side}`)||[])image(obj);
-    ctx.restore();
+    for(const obj of mounts.get(`${x}:${y}:${side}`)||[])if(obj.image!=='LobbyWindow')image(obj);
   }
   function draw(){
     const {w,h}=size(),tileSize=data.tile,cols=data.grid[0].length,rows=data.grid.length;
@@ -192,12 +214,18 @@
       for(let y=y0;y<=y1;y++){ctx.moveTo(x0*tileSize,y*tileSize);ctx.lineTo(x1*tileSize,y*tileSize);}
       ctx.stroke();
     }
-    const props=ordered(),neighbors=new Map(),vertical=new Set(),mounts=new Map();
+    const props=ordered(),neighbors=new Map(),vertical=new Set(),mounts=new Map(),windowLines=new Map();
     for(const {p} of props)if(p.ground&&!p.mount)image(p);
     for(const {p} of props)if(p.mount){
       const key=`${p.mount.x}:${p.mount.y}:${p.mount.side}`;
       if(!mounts.has(key))mounts.set(key,[]);
       mounts.get(key).push(p);
+      if(p.image==='LobbyWindow'){
+        const side=p.mount.side;
+        const line=side==='north'||side==='south'?`h:${p.mount.y+(side==='south'?tileSize:0)}`:`v:${p.mount.x+(side==='east'?tileSize:0)}`;
+        if(!windowLines.has(line))windowLines.set(line,[]);
+        windowLines.get(line).push(p);
+      }
     }
     for(const edge of data.edges){
       const {x,y,side}=edge;
@@ -228,11 +256,11 @@
       return {edge,i,y:base,order:side==='south'?2:side==='north'?1:1.5,bounds};
     });
     if(document.getElementById('wallPreview').checked){
-      const items=[...props.filter(item=>!item.p.ground&&!item.p.mount).map(item=>({...item,order:item.p.group?item.p.layer||0:0})),...wallItems];
+      const items=[...props.filter(item=>!item.p.ground&&!item.p.mount).map(item=>({...item,order:item.p.group?item.p.layer||0:0})),...wallItems,...props.filter(item=>item.p.image==='LobbyWindow'&&item.p.mount).map(item=>({...item,y:item.p.mount.y+(item.p.mount.side==='north'?0:tileSize),order:2.5}))];
       items.sort((a,b)=>a.y-b.y||(a.order||0)-(b.order||0));
       for(const item of items){
         if(item.p)image(item.p);
-        else drawWall(item.edge,item.bounds,neighbors,mounts);
+        else drawWall(item.edge,item.bounds,neighbors,mounts,windowLines);
       }
     }else for(const {p} of props)if(!p.ground)image(p);
     if(tool==='wall'||!document.getElementById('wallPreview').checked){
@@ -287,7 +315,15 @@
   }
   function save(){
     edited=true;
-    for(const p of data.props)if(p.mount&&!data.edges.some(e=>e.x===p.mount.x&&e.y===p.mount.y&&e.side===p.mount.side))delete p.mount;
+    for(let i=data.props.length-1;i>=0;i--){
+      const p=data.props[i];
+      if(!p.mount||data.edges.some(e=>e.x===p.mount.x&&e.y===p.mount.y&&e.side===p.mount.side))continue;
+      if(p.image==='LobbyWindow'){
+        data.props.splice(i,1);
+        if(selected===i)selected=-1;
+        else if(selected>i)selected--;
+      }else delete p.mount;
+    }
     if(draft.readyState==='done'&&!draft.error){
       const write=draft.result.transaction('maps','readwrite');
       write.objectStore('maps').put(data,'map');
@@ -316,9 +352,6 @@
     if(edge){
       document.getElementById('wallName').textContent=`벽 · ${edge.x}, ${edge.y} · ${edge.side}`;
       document.getElementById('wallKind').value=wallTypes.find(key=>data.walls[key]===data.walls[edge.name]);
-      const glass=data.walls[edge.name]==='LobbyWindow';
-      document.getElementById('wallGlass').checked=glass||!!edge.glass;
-      document.getElementById('wallGlass').disabled=glass;
     }
     if(!p)return;
     document.getElementById('propName').textContent=p.image+' · '+(selected+1);
@@ -330,10 +363,11 @@
     document.getElementById('modelName').value=model;
     document.getElementById('modelCount').textContent=`(${data.props.filter(obj=>(obj.model||obj.image)===model).length}개)`;
     document.getElementById('mount').checked=!!p.mount;
+    document.getElementById('mount').disabled=p.image==='LobbyWindow'&&!!p.mount;
     document.getElementById('fps').value=p.fps||4;
     const appearance=document.getElementById('appearance');
-    const imageNames=Object.keys(paths).join('|');
-    if(appearance.dataset.names!==imageNames){appearance.replaceChildren(...Object.keys(paths).map(name=>new Option(name,name)));appearance.dataset.names=imageNames;}
+    const imageNames=Object.keys(paths).filter(name=>name!=='LobbyWindowMask').join('|');
+    if(appearance.dataset.names!==imageNames){appearance.replaceChildren(...imageNames.split('|').map(name=>new Option(name,name)));appearance.dataset.names=imageNames;}
     appearance.value=p.image;
     const frames=p.frames?.length>1?p.frames:[p.image],frameList=document.getElementById('frameList'),part=document.createDocumentFragment();
     frames.forEach((name,i)=>{
@@ -412,7 +446,13 @@
       };
       paint();assets[p.image]?.addEventListener('load',paint,{once:true});
       button.append(preview,label);
-      button.addEventListener('click',()=>{sprite=p;sprites();setTool('sprite');document.body.classList.remove('left-open');});
+      button.addEventListener('click',()=>{
+        sprite=p;
+        const attach=document.getElementById('wallAttach');
+        attach.disabled=p.image==='LobbyWindow';
+        if(attach.disabled)attach.checked=true;
+        sprites();setTool('sprite');document.body.classList.remove('left-open');
+      });
       part.append(button);
     }
     list.replaceChildren(part);
@@ -503,9 +543,10 @@
     if(tool==='wall'){chooseWall(p.x,p.y);return;}
     if(tool==='sprite'){
       if(!sprite)return;
-      const wall=document.getElementById('wallAttach').checked?wallAt(p.x,p.y,Math.max(30,15/zoom)):null;
-      if(document.getElementById('wallAttach').checked&&!wall){status.textContent='벽 근처를 눌러 배치해 주세요';return;}
-      const img=assets[sprite.image],base=sprite.w||Math.min(120,img?.naturalWidth||72),height=sprite.h||Math.min(120,img?.naturalHeight||72);
+      const attach=document.getElementById('wallAttach').checked||sprite.image==='LobbyWindow';
+      const wall=attach?wallAt(p.x,p.y,Math.max(30,15/zoom)):null;
+      if(attach&&!wall){status.textContent='벽 근처를 눌러 배치해 주세요';return;}
+      const img=assets[sprite.image],base=sprite.w||(sprite.image==='LobbyWindow'?66:Math.min(120,img?.naturalWidth||72)),height=sprite.h||(sprite.image==='LobbyWindow'?52.8:Math.min(120,img?.naturalHeight||72));
       const prop={image:sprite.image,x:Math.round(wall?.x??p.x),y:Math.round(wall?.y??p.y),w:base,h:height,solid:sprite.solid||0,depth:sprite.depth||0};
       for(const key of ['sx','sy','sw','sh','shape','ground','flipX'])if(sprite[key]!==undefined)prop[key]=sprite[key];
       if(wall){prop.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};prop.ground=false;}
@@ -541,7 +582,11 @@
     const obj=data.props[drag.index];
     if(!obj)return;
     if(!drag.changed){history();drag.changed=true;}
-    if(drag.kind==='move'){obj.x=Math.round(p.x-drag.dx);obj.y=Math.round(p.y-drag.dy);}
+    if(drag.kind==='move'){
+      const x=p.x-drag.dx,y=p.y-drag.dy,wall=obj.image==='LobbyWindow'&&obj.mount?wallAt(x,y,Math.max(30,15/zoom)):null;
+      if(wall){obj.x=Math.round(wall.x);obj.y=Math.round(wall.y);obj.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};}
+      else if(obj.image!=='LobbyWindow'||!obj.mount){obj.x=Math.round(x);obj.y=Math.round(y);}
+    }
     if(drag.kind==='w')obj.w=Math.max(1,Math.round(2*Math.abs(p.x-obj.x)));
     if(drag.kind==='h')obj.h=Math.max(1,Math.round(obj.y-p.y));
     if(drag.kind==='solid')obj.solid=Math.max(0,Math.round(2*Math.abs(p.x-obj.x)));
@@ -570,7 +615,12 @@
     if(!files.length)return;
     history();
     const added=await addFiles(kind==='sprite'?files:files.slice(0,1));
-    if(kind==='sprite'){sprite=templates.find(p=>p.image===added[0]);setTool('sprite');}
+    if(kind==='sprite'){
+      sprite=templates.find(p=>p.image===added[0]);
+      document.getElementById('wallAttach').disabled=false;
+      document.getElementById('wallAttach').checked=false;
+      setTool('sprite');
+    }
     if(kind==='tile'){
       let key=`tile_${added[0]}`,n=2;
       while(data.tiles[key])key=`tile_${added[0]}_${n++}`;
@@ -588,10 +638,6 @@
     if(selectedWall<0)return;
     history();data.edges[selectedWall].name=event.target.value;save();
   });
-  document.getElementById('wallGlass').addEventListener('change',event=>{
-    if(selectedWall<0)return;
-    history();data.edges[selectedWall].glass=event.target.checked;save();
-  });
   document.getElementById('removeWall').addEventListener('click',()=>{
     if(selectedWall<0)return;
     history();data.edges.splice(selectedWall,1);selectedWall=-1;save();
@@ -607,17 +653,21 @@
   });
   document.getElementById('appearance').addEventListener('change',event=>{
     if(selected<0)return;
+    const changes=targets(),walls=event.target.value==='LobbyWindow'?changes.map(p=>wallAt(p.x,p.y,data.tile*2)):[];
+    if(walls.some(wall=>!wall)){status.textContent='창문을 붙일 스프라이트를 벽 근처로 옮겨 주세요';event.target.value=data.props[selected].image;return;}
     const model=data.props[selected].model||data.props[selected].image;
     history();
-    for(const p of targets()){
+    for(const [i,p] of changes.entries()){
       p.model=model;p.image=event.target.value;
       for(const key of ['sx','sy','sw','sh','frames'])delete p[key];
+      if(walls[i]){p.mount={x:walls[i].edge.x,y:walls[i].edge.y,side:walls[i].edge.side};p.x=Math.round(walls[i].x);p.y=Math.round(walls[i].y);p.ground=false;delete p.group;delete p.layer;}
     }
     save();
   });
   document.getElementById('mount').addEventListener('change',event=>{
     if(selected<0)return;
     const p=data.props[selected],wall=event.target.checked?wallAt(p.x,p.y,data.tile*2):null;
+    if(p.image==='LobbyWindow'&&!event.target.checked){event.target.checked=true;return;}
     if(event.target.checked&&!wall){event.target.checked=false;status.textContent='스프라이트를 벽 근처로 옮긴 뒤 부착해 주세요';return;}
     history();
     if(wall){p.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};p.ground=false;delete p.group;delete p.layer;}
@@ -640,7 +690,13 @@
     const value=Number(input.value),key=input.dataset.field;
     if(!Number.isFinite(value))return;
     history();
-    for(const p of ['x','y'].includes(key)?[data.props[selected]]:targets())p[key]=['w','h'].includes(key)?Math.max(1,value):['solid','depth'].includes(key)?Math.max(0,value):value;
+    for(const p of ['x','y'].includes(key)?[data.props[selected]]:targets()){
+      p[key]=['w','h'].includes(key)?Math.max(1,value):['solid','depth'].includes(key)?Math.max(0,value):value;
+      if(['x','y'].includes(key)&&p.image==='LobbyWindow'&&p.mount){
+        const wall=wallAt(p.x,p.y,data.tile*2);
+        if(wall){p.x=Math.round(wall.x);p.y=Math.round(wall.y);p.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};}
+      }
+    }
     save();
   });
   for(const id of ['ground','flipX','shape'])document.getElementById(id).addEventListener('change',event=>{

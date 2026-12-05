@@ -627,10 +627,17 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   matchProps.forEach((obj,i)=>{if(obj.ground&&obj.group&&!groundGroups.has(obj.group))groundGroups.set(obj.group,i);});
   const groundProps=matchProps.map((obj,i)=>({obj,i,anchor:obj.group?groundGroups.get(obj.group):i})).filter(({obj})=>obj.ground).sort((a,b)=>a.anchor-b.anchor||(a.obj.group?a.obj.layer||0:0)-(b.obj.group?b.obj.layer||0:0)||a.i-b.i).map(({obj})=>obj);
   const mountedProps=new Map();
+  const windowLines=new Map();
   for(const obj of matchProps)if(obj.mount){
     const key=`${obj.mount.x}:${obj.mount.y}:${obj.mount.side}`;
     if(!mountedProps.has(key))mountedProps.set(key,[]);
     mountedProps.get(key).push(obj);
+    if(obj.image==='LobbyWindow'){
+      const side=obj.mount.side;
+      const line=side==='north'||side==='south'?`h:${obj.mount.y+(side==='south'?matchTile:0)}`:`v:${obj.mount.x+(side==='east'?matchTile:0)}`;
+      if(!windowLines.has(line))windowLines.set(line,[]);
+      windowLines.get(line).push(obj);
+    }
   }
   for(const [name,src] of Object.entries({...matchImages,...mapData.images}))if(!assets[name]){assets[name]=new Image();if(mapData.images?.[name])assets[name].addEventListener('load',()=>floorChunks.clear());assets[name].src=src;}
   assets.RichDecor=new Image();assets.RichDecor.src='/rich-decor.png';
@@ -810,58 +817,51 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     wallsByRow.get(row).push({bounds,y,order,draw:()=>drawMatchWall(edge,bounds)});
   }
   function drawMatchWall(edge,bounds){
-    const {x,y,side,name}=edge,t=matchTile,kind=matchWalls[name],img=assets[kind],outdoor=kind==='WhiteFence',glass=kind==='LobbyWindow'||edge.glass;
-    ctx.save();ctx.imageSmoothingEnabled=false;
-    const h=outdoor?52:64;
-    const capColor='#342d29';
-    if(side==='north'||side==='south'){
-      const base=y+(side==='south'?t:0),wy=base-h;
-      const left=horizontalEdges.get(wallKey(x-t,base))||[];
-      const right=horizontalEdges.get(wallKey(x+t,base))||[];
-      if(glass){
-        if(img?.naturalWidth){ctx.globalAlpha=kind==='LobbyWindow'?1:.55;ctx.drawImage(img,x,wy,t,h);}
-      }else if(outdoor){
+    const {x,y,side,name}=edge,t=matchTile,kind=matchWalls[name],img=assets[kind],outdoor=kind==='WhiteFence';
+    const horizontal=side==='north'||side==='south',base=y+(side==='south'?t:0);
+    const box=horizontal?{x,y:base-(outdoor?52:64),w:t,h:outdoor?52:64}:!outdoor&&!['concreteWall','WallHouse1','BricksWall'].includes(kind)?{x:bounds.x-5,y:bounds.y,w:12,h:bounds.h}:bounds;
+    const line=horizontal?`h:${base}`:`v:${x+(side==='east'?t:0)}`;
+    const windows=(windowLines.get(line)||[]).filter(p=>p.x+p.w/2>box.x&&p.x-p.w/2<box.x+box.w&&p.y>box.y&&p.y-p.h<box.y+box.h);
+    const layer=windows.length?document.createElement('canvas'):null;
+    if(layer){layer.width=Math.ceil(box.w);layer.height=Math.ceil(box.h);}
+    const paint=layer?layer.getContext('2d'):ctx;
+    if(layer)paint.translate(-box.x,-box.y);
+    paint.save();paint.imageSmoothingEnabled=false;
+    const h=outdoor?52:64,capColor='#342d29';
+    if(horizontal){
+      const wy=base-h,left=horizontalEdges.get(wallKey(x-t,base))||[],right=horizontalEdges.get(wallKey(x+t,base))||[];
+      if(outdoor){
         const l=left.some(e=>matchWalls[e.name]==='WhiteFence')?0:2;
         const r=right.some(e=>matchWalls[e.name]==='WhiteFence')?0:1;
-        if(img.complete&&img.naturalWidth){
-          const w=img.naturalWidth;
-          ctx.drawImage(img,l,0,w-l-r,img.naturalHeight,x+l*t/w,wy,(w-l-r)*t/w,h);
-        }
+        if(img?.naturalWidth){const w=img.naturalWidth;paint.drawImage(img,l,0,w-l-r,img.naturalHeight,x+l*t/w,wy,(w-l-r)*t/w,h);}
       }else{
-        if(img.complete&&img.naturalWidth)ctx.drawImage(img,x,wy,t,h);
-        else{ctx.fillStyle='#655347';ctx.fillRect(x,wy,t,h);}
-        ctx.fillStyle=capColor;
-        ctx.fillRect(x,wy,t,3);
-        ctx.fillRect(x,wy+h-3,t,3);
-        if(!left.some(e=>matchWalls[e.name]!=='WhiteFence'))ctx.fillRect(x,wy,3,h);
-        if(!right.some(e=>matchWalls[e.name]!=='WhiteFence'))ctx.fillRect(x+t-3,wy,3,h);
+        if(img?.naturalWidth)paint.drawImage(img,x,wy,t,h);
+        else{paint.fillStyle='#655347';paint.fillRect(x,wy,t,h);}
+        paint.fillStyle=capColor;
+        paint.fillRect(x,wy,t,3);
+        paint.fillRect(x,wy+h-3,t,3);
+        if(!left.some(e=>matchWalls[e.name]!=='WhiteFence'))paint.fillRect(x,wy,3,h);
+        if(!right.some(e=>matchWalls[e.name]!=='WhiteFence'))paint.fillRect(x+t-3,wy,3,h);
       }
-    }else{
-      const line=bounds;
-      if(glass){
-        if(img?.naturalWidth){ctx.globalAlpha=kind==='LobbyWindow'?1:.55;ctx.drawImage(img,line.x-6,line.y,15,line.h);}
-      }else if(outdoor){
-        const fence=assets.WhiteFenceSide;
-        if(fence.complete&&fence.naturalWidth){
-          const end=line.y+line.h;
-          for(let pos=line.y;pos<end;){
-            const offset=(pos%18+18)%18;
-            const size=Math.min(18-offset,end-pos);
-            ctx.drawImage(fence,29,1+offset,14,size,line.x,pos,line.w,size);
-            pos+=size;
-          }
+    }else if(outdoor){
+      const fence=assets.WhiteFenceSide;
+      if(fence?.naturalWidth){
+        const end=bounds.y+bounds.h;
+        for(let pos=bounds.y;pos<end;){
+          const offset=(pos%18+18)%18,size=Math.min(18-offset,end-pos);
+          paint.drawImage(fence,29,1+offset,14,size,bounds.x,pos,bounds.w,size);pos+=size;
         }
-      }else if(!['concreteWall','WallHouse1','BricksWall'].includes(kind)&&img?.naturalWidth){
-        ctx.drawImage(img,line.x-5,line.y,12,line.h);
-      }else{
-        ctx.fillStyle=capColor;
-        ctx.fillRect(line.x,line.y,line.w,line.h);
       }
+    }else if(!['concreteWall','WallHouse1','BricksWall'].includes(kind)&&img?.naturalWidth)paint.drawImage(img,bounds.x-5,bounds.y,12,bounds.h);
+    else{paint.fillStyle=capColor;paint.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);}
+    if(layer&&assets.LobbyWindowMask?.naturalWidth){
+      paint.globalCompositeOperation='destination-out';
+      for(const p of windows)paint.drawImage(assets.LobbyWindowMask,p.x-p.w/2,p.y-p.h,p.w,p.h);
     }
-    ctx.globalAlpha=1;
+    paint.restore();
+    if(layer)ctx.drawImage(layer,box.x,box.y);
     for(const obj of edge.decor||[])drawMatchProp(obj);
-    for(const obj of mountedProps.get(`${x}:${y}:${side}`)||[])drawMatchProp(obj);
-    ctx.restore();
+    for(const obj of mountedProps.get(`${x}:${y}:${side}`)||[])if(obj.image!=='LobbyWindow')drawMatchProp(obj);
   }
   function drawMatchBack(view){drawMatchFloor(view);}
   function nameColor(id,prepared){
@@ -2797,6 +2797,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         }
       }
       for(const obj of matchProps)if(!obj.ground&&!obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,draw:()=>drawMatchProp(obj)});
+      for(const obj of matchProps)if(obj.image==='LobbyWindow'&&obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.mount.y+(obj.mount.side==='north'?0:matchTile),order:2.5,draw:()=>drawMatchProp(obj)});
       const first=Math.max(0,Math.floor(view.top/matchTile)-1);
       const last=Math.min(matchGrid.length,Math.floor(view.bottom/matchTile)+1);
       for(let row=first;row<=last;row++){

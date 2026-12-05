@@ -107,7 +107,7 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
       <div id="spriteList"></div>
       <label class="file">스프라이트 파일 추가<input id="spriteFile" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label>
       <label class="line"><input id="wallAttach" type="checkbox">벽에 붙여 배치</label>
-      <p class="note">추가한 이미지는 맵 저장 파일에 포함됩니다.</p>
+      <p class="note">창문은 기존 벽에 붙여 배치하면 유리 부분 뒤가 보입니다. 추가한 이미지는 맵 저장 파일에 포함됩니다.</p>
     </section>
     <section id="wallPane" hidden><h3>새 벽 종류</h3><select id="wallBrush" aria-label="새 벽 종류"></select><label class="file">벽 이미지 추가<input id="wallFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><p class="note">빈 타일 가장자리를 누르면 벽이 생깁니다. 기존 벽을 누르면 선택되며, 종류와 삭제는 오른쪽에서 조절합니다.</p></section>
     <h3>배치된 스프라이트</h3>
@@ -126,7 +126,6 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
       <strong id="wallName"></strong>
       <h3>벽 종류</h3>
       <select id="wallKind" aria-label="선택한 벽 종류"></select>
-      <label class="line"><input id="wallGlass" type="checkbox">유리처럼 벽 너머가 보이게</label>
       <div class="actions"><button id="removeWall" type="button">벽 삭제</button></div>
     </div>
     <div id="propPanel" hidden>
