@@ -838,23 +838,31 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const order=edge.side==='south'?2:edge.side==='north'?1:1.5;
     wallsByRow.get(row).push({edge,bounds,y,order,draw:()=>drawMatchWall(edge,bounds)});
   }
-  const visionWalls=[],visionKeys=new Set();
-  for(const edge of matchEdges){
+  const visionBoxes=[],visionKeys=new Set();
+  for(const row of wallsByRow.values())for(const {edge,bounds} of row){
     const [ax,ay,bx,by]=edge.line,horizontal=ay===by;
-    let spans=[[horizontal?ax:ay,horizontal?bx:by]];
+    let spans=[[horizontal?ax:bounds.y,horizontal?bx:bounds.y+bounds.h]];
     const line=`${horizontal?'h':'v'}:${horizontal?ay:ax}`;
     for(const p of windowLines.get(line)||[]){
       const center=horizontal?p.x:p.mount.y+matchTile/2,from=center-p.w/2,to=center+p.w/2;
       spans=spans.flatMap(([a,b])=>to<=a||from>=b?[[a,b]]:[[a,Math.min(b,from)],[Math.max(a,to),b]].filter(([x,y])=>y-x>1));
     }
     for(const [a,b] of spans){
-      const wall=horizontal?[a,ay,b,ay]:[ax,a,ax,b],key=wall.join(':');
-      if(b-a>1&&!visionKeys.has(key)){visionKeys.add(key);visionWalls.push(wall);}
+      const kind=matchWalls[edge.name],outdoor=kind==='WhiteFence';
+      const box=horizontal?[a,ay-(outdoor?52:64),b-a,outdoor?52:64]:[!outdoor&&!['concreteWall','WallHouse1','BricksWall'].includes(kind)?bounds.x-5:bounds.x,a,!outdoor&&!['concreteWall','WallHouse1','BricksWall'].includes(kind)?12:bounds.w,b-a];
+      const key=box.join(':');
+      if(b-a>1&&!visionKeys.has(key)){visionKeys.add(key);visionBoxes.push({box,line:edge.line});}
     }
   }
   function matchSight(camera,zoom){
     const left=camera.x-width/(2*zoom),right=camera.x+width/(2*zoom),top=camera.y-height/(2*zoom),bottom=camera.y+height/(2*zoom);
-    const walls=visionWalls.filter(([ax,ay,bx,by])=>Math.max(ax,bx)>=left&&Math.min(ax,bx)<=right&&Math.max(ay,by)>=top&&Math.min(ay,by)<=bottom);
+    const walls=[];
+    for(const {box,line} of visionBoxes){
+      const [x,y,w,h]=box;
+      if(x+w<left||x>right||y+h<top||y>bottom)continue;
+      if(player.x>x&&player.x<x+w&&player.y>y&&player.y<y+h){walls.push(line);continue;}
+      walls.push([x,y,x+w,y],[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y]);
+    }
     for(const obj of doors)if(!doorState.get(obj)?.open){
       const wall=obj.doorSide==='v'?[obj.x,obj.y-obj.h/2-obj.w/2,obj.x,obj.y-obj.h/2+obj.w/2]:[obj.x-obj.w/2,obj.y,obj.x+obj.w/2,obj.y];
       if(Math.max(wall[0],wall[2])>=left&&Math.min(wall[0],wall[2])<=right&&Math.max(wall[1],wall[3])>=top&&Math.min(wall[1],wall[3])<=bottom)walls.push(wall);
