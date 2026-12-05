@@ -386,7 +386,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 <button id="caseTab" hidden aria-label="탐정 클립보드"><img src="/clue-board.png" alt=""></button>
 <div id="caseOverlay" hidden><canvas id="caseCanvas" width="480" height="500"></canvas></div>
 <div id="inspectOverlay" hidden><canvas id="inspectCanvas" width="900" height="600"></canvas><button id="closeInspect" aria-label="흔적 조사 닫기">×</button></div>
-<audio id="shocked1Sound" src="/Shocked1.mp3" preload="auto"></audio><audio id="conanSound" src="/Conan.mp3" preload="auto"></audio><audio id="pageFlipSound" src="/PageFlip.mp3" preload="auto"></audio>
+<audio id="shocked1Sound" src="/Shocked1.mp3" preload="auto"></audio><audio id="conanSound" src="/Conan.mp3" preload="auto"></audio><audio id="pageFlipSound" src="/PageFlip.mp3" preload="auto"></audio><audio id="foundSound" src="/Found.mp3" preload="auto"></audio>
 <div id="matchFade"><div id="roleCard"><strong id="roleName"></strong><span id="roleCount" hidden></span><canvas id="rolePortrait" width="900" height="230"></canvas></div></div>
 <script>
 (() => {
@@ -949,14 +949,14 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const skillCooldown=12000;
   function nearestClue(){
     let hit=null,range=interactionRange*roomSettings.interaction;
-    for(const clue of clues){const dist=Math.hypot(player.x-clue.x,player.y-clue.y);if(dist<range&&!wallBetween(player.x,player.y,clue.x,clue.y)){hit=clue;range=dist;}}
+    for(const clue of clues){const dist=Math.hypot(player.x-clue.x,player.y-clue.y);if(dist<=range&&!wallBetween(player.x,player.y,clue.x,clue.y)){hit=clue;range=dist;}}
     return hit;
   }
   function useSkill(){
     if(meeting||bodies.has(multiplayer.id)||phase!=='match'||matchStartFadeAt>=0||!inspectOverlay.hidden||!caseOverlay.hidden||!emergencyPanel.hidden||!emergencyAlert.hidden||emergencyTimer!==null||settingsOverlay.classList.contains('open'))return;
     if(playerJob==='detective'){
       const clue=nearestClue();
-      if(clue){activeClue=clue;inspectFound.clear();for(let i=0;i<4;i++){const col=i%2,row=Math.floor(i/2);itemSpots[i]=[320+col*190+Math.random()*65,245+row*130+Math.random()*50];}inspectWork=0;inspectFocus=-1;inspectAt=0;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
+      if(clue){activeClue=clue;inspectFound.clear();for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
     }else if(playerJob==='sheriff')kill();
   }
   const caseTab=document.getElementById('caseTab'),caseOverlay=document.getElementById('caseOverlay'),caseCanvas=document.getElementById('caseCanvas'),caseCtx=caseCanvas.getContext('2d');
@@ -971,7 +971,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const ring=clueRing.getContext('2d');
     for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)ring.drawImage(mask,x,y);
   });
-  const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound');
+  const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound'),foundSound=document.getElementById('foundSound');
   const casePlayers=[],inspectFound=new Set(),itemParts=[[12,89,70,70],[103,87,100,96],[230,27,76,55],[225,104,98,80]],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
   let caseIndex=0,caseAnim=null,caseOpenAt=0,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
   function fitInspect(){
@@ -991,12 +991,12 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     c.clearRect(0,0,480,500);c.imageSmoothingEnabled=false;
     c.save();
     if(board.complete&&board.naturalWidth)c.drawImage(board,45,8,390,484);
-    if(page.complete&&page.naturalWidth){c.drawImage(page,5,68,91,90,165,112,150,140);for(const [x,flip] of [[76,-1],[404,1]]){c.save();c.translate(x,268);c.scale(flip,1);c.drawImage(page,23,13,24,38,0,-26,34,52);c.restore();}}
+    if(page.complete&&page.naturalWidth){c.drawImage(page,5,68,91,90,159,106,150,140);for(const [x,flip] of [[76,-1],[404,1]]){c.save();c.translate(x,268);c.scale(flip,1);c.drawImage(page,23,13,24,38,0,-26,34,52);c.restore();}}
     if(p){
       c.save();c.beginPath();c.rect(174,112,132,105);c.clip();
       const hat=hatParts[p.hatIndex];
       c.save();c.translate(240,222);c.scale(.92,.92);drawAvatar(c,0,0,0,1,hat||null,p.color);c.restore();c.restore();
-      c.fillStyle='#1b1710';c.font='bold 18px sans-serif';c.textAlign='center';c.fillText(p.nickname,240,252,132);
+      c.fillStyle='#1b1710';c.font='bold 18px sans-serif';c.textAlign='center';c.fillText(p.nickname,234,241,132);
       const count=caseAnim?.id===p.id?Math.min(caseAnim.to,caseAnim.from+(performance.now()-caseAnim.at)/650*(caseAnim.to-caseAnim.from)):info?.count||0;
       c.fillStyle=info?.role==='mafia'?'#d42929':info?.role?'#268543':'#27201b';c.font='bold 42px sans-serif';
       c.fillText(info?.role&&count>=4?(info.role==='mafia'?'마피아':'시민'):Math.floor(count*25)+'%',240,340);
@@ -1031,18 +1031,18 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     c.setTransform(inspectScale,0,0,inspectScale,inspectX,inspectY);c.imageSmoothingEnabled=false;
     if(shirt.complete&&shirt.naturalWidth)c.drawImage(shirt,150,75,600,465);
     c.fillStyle='#fff';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText('돋보기로 증거품 4개를 찾으세요  '+inspectFound.size+'/4',450,66);
-    c.save();c.beginPath();c.arc(glassX,glassY,44,0,Math.PI*2);c.clip();
+    c.save();c.beginPath();c.arc(glassX,glassY,57,0,Math.PI*2);c.clip();
     if(items.complete&&items.naturalWidth)for(let i=0;i<4;i++)if(!inspectFound.has(i)){
       const [sx,sy,sw,sh]=itemParts[i],spot=itemSpots[i];
       c.globalAlpha=.07+(inspectFocus===i?Math.min(1,inspectWork/2500)*.93:0);
       c.drawImage(items,sx,sy,sw,sh,spot[0]-48,spot[1]-40,96,80);
     }
     c.restore();c.globalAlpha=1;
-    if(glass.complete&&glass.naturalWidth){c.save();c.globalAlpha=.58;c.drawImage(glass,glassX-52,glassY-52,146,152);c.restore();}
-    const next=itemSpots.findIndex((spot,i)=>!inspectFound.has(i)&&Math.hypot(spot[0]-glassX,spot[1]-glassY)<34);
+    if(glass.complete&&glass.naturalWidth){c.save();c.globalAlpha=.58;c.drawImage(glass,glassX-68,glassY-68,190,198);c.restore();}
+    const next=itemSpots.findIndex((spot,i)=>!inspectFound.has(i)&&Math.hypot(spot[0]-glassX,spot[1]-glassY)<45);
     if(next===inspectFocus&&next>=0&&!inspectFlash)inspectWork+=dt;
     else if(!inspectFlash){inspectFocus=next;inspectWork=0;}
-    if(inspectFocus>=0&&inspectWork>=2500&&!inspectFlash){inspectFound.add(inspectFocus);inspectFlash={id:inspectFocus,at:now};inspectFocus=-1;inspectWork=0;}
+    if(inspectFocus>=0&&inspectWork>=2500&&!inspectFlash){inspectFound.add(inspectFocus);playSound(foundSound);inspectFlash={id:inspectFocus,at:now};inspectFocus=-1;inspectWork=0;}
     if(inspectFlash){
       const age=now-inspectFlash.at,[sx,sy,sw,sh]=itemParts[inspectFlash.id];
       if(age<1700&&items.complete&&items.naturalWidth){
@@ -1855,7 +1855,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     buttonClickSound.volume = sfxVolume;
     emergencySound.volume = sfxVolume;
     reportSound.volume = sfxVolume;
-    shocked1Sound.volume=sfxVolume;conanSound.volume=sfxVolume;pageFlipSound.volume=sfxVolume;
+    shocked1Sound.volume=sfxVolume;conanSound.volume=sfxVolume;pageFlipSound.volume=sfxVolume;foundSound.volume=sfxVolume;
     deathSound.volume = sfxVolume;
     mafiaSound.volume=sfxVolume;mafiaWinSound.volume=sfxVolume;innocentWinSound.volume=sfxVolume;
     grassSound.volume = sfxVolume;
