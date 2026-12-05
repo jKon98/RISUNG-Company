@@ -515,7 +515,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const voiceButton=document.getElementById('voiceToggle'),voiceIcon=document.getElementById('voiceIcon'),voiceLevel=document.getElementById('voiceLevel');
   let voiceStream=null,voiceContext=null,voiceAnalyser=null,voiceSamples=null,voiceEnabled=false;
   const keys = new Set();
-  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"voteTime":60,"missions":6,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
+  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"discussionTime":7.4,"voteTime":150,"missions":6,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
   let roomSettings = JSON.parse(JSON.stringify(defaultRoomSettings));
   const personalSettingsKey = 'risungPersonalSettings';
   const personalSettings = { sfx: 70, music: 45 };
@@ -1875,7 +1875,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function renderTable(){
     generalTab.classList.toggle('selected',tableTab==='general');modesTab.classList.toggle('selected',tableTab==='mode');modeList.hidden=tableTab!=='mode';
     tableFields.replaceChildren();
-    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['voteTime','투표 시간',15,120,5,roomSettings.mafia.voteTime,'초'],['missions','미션 개수',1,15,1,roomSettings.mafia.missions,'개']]:[];
+    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['discussionTime','토론 시간',5,120,.1,roomSettings.mafia.discussionTime,'초'],['voteTime','투표 시간',15,300,5,roomSettings.mafia.voteTime,'초'],['missions','미션 개수',1,15,1,roomSettings.mafia.missions,'개']]:[];
     for(const [key,name,min,max,step,value,unit] of fields){
       const label=document.createElement('label'),line=document.createElement('span'),title=document.createElement('span'),number=document.createElement('span'),input=document.createElement('input');
       line.className='valueLine';title.textContent=name;line.append(title,number);input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;input.dataset.key=key;input.dataset.unit=unit;input.disabled=!isRoomOwner;
