@@ -217,14 +217,15 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 #missionMouth{position:absolute;left:5%;right:5%;top:0;height:48%;pointer-events:none}
 #missionTrash{position:absolute;left:50%;top:84%;translate:-50% -50%;width:min(14vw,13vh,90px);height:min(14vw,13vh,90px);object-fit:contain;image-rendering:pixelated;cursor:grab;touch-action:none}
 #missionTrash:active{cursor:grabbing}
-#caseTab{--tabH:min(240px,60vh);--tabW:min(100px,25vh);position:fixed;z-index:76;left:-16px;top:40%;width:var(--tabW);height:var(--tabH);overflow:hidden;border:0;background:transparent;cursor:pointer;padding:0}
+#caseTab{--tabH:min(240px,60vh);--tabW:min(100px,25vh);position:fixed;z-index:76;left:-70px;top:40%;width:var(--tabW);height:var(--tabH);overflow:hidden;border:0;background:transparent;cursor:pointer;padding:0;transition:left .28s ease,top .28s ease,transform .28s ease}
+#caseTab.open{left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg) scale(4);z-index:77}
 #caseTab img{position:absolute;left:var(--tabW);top:0;width:var(--tabH);height:auto;transform:rotate(90deg);transform-origin:top left;image-rendering:pixelated}
 #caseTab[hidden],#caseOverlay[hidden],#inspectOverlay[hidden]{display:none}
 #caseOverlay,#inspectOverlay{position:fixed;z-index:75;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.78);touch-action:none}
 #caseOverlay canvas,#inspectOverlay canvas{display:block;width:min(96vw,150vh,900px);height:auto;max-height:94vh;object-fit:contain;image-rendering:pixelated;touch-action:none}
-#caseOverlay canvas{width:min(94vw,90vh,700px);max-height:none}
+#caseOverlay canvas{width:min(94vw,90vh,700px);max-height:none;transform-origin:left center;animation:caseMove .32s ease-out}
 #inspectOverlay canvas{width:100vw;height:100dvh;max-height:none;object-fit:fill}
-@keyframes caseOpen{from{transform:translateX(-36vw) rotate(90deg) scale(.55)}to{transform:none}}
+@keyframes caseMove{from{transform:translateX(-48vw) rotate(90deg) scale(.45)}to{transform:none}}
 #matchFade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:100;display:grid;place-items:center}
 #roleCard{display:grid;justify-items:center;opacity:0;color:#56ed86}
 #roleCard.mafia{color:#ff4545}
@@ -977,7 +978,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const enter=Math.min(1,(performance.now()-caseOpenAt)/280),ease=1-(1-enter)**3;
     c.save();c.translate(-140*(1-ease),0);c.globalAlpha=.72+.28*ease;
     if(board.complete&&board.naturalWidth)c.drawImage(board,45,8,390,484);
-    if(page.complete&&page.naturalWidth){c.drawImage(page,5,68,91,90,165,112,150,178);for(const [x,flip] of [[76,-1],[404,1]]){c.save();c.translate(x,268);c.scale(flip,1);c.drawImage(page,23,13,24,38,0,-26,34,52);c.restore();}}
+    if(page.complete&&page.naturalWidth){c.drawImage(page,5,68,91,90,165,112,150,140);for(const [x,flip] of [[76,-1],[404,1]]){c.save();c.translate(x,268);c.scale(flip,1);c.drawImage(page,23,13,24,38,0,-26,34,52);c.restore();}}
     if(p){
       c.save();c.beginPath();c.rect(174,112,132,105);c.clip();
       const hat=hatParts[p.hatIndex];
@@ -995,12 +996,12 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   function openCase(id){
     if(playerJob!=='detective'||!gameActive||meeting||bodies.has(multiplayer.id))return;
     if(id){const n=casePlayers.findIndex(p=>p.id===id);if(n>=0)caseIndex=n;}
-    caseOverlay.hidden=false;caseOpenAt=performance.now();keys.clear();stopJoy();drawCase();
+    caseTab.classList.add('open');caseOverlay.hidden=false;caseOpenAt=performance.now();keys.clear();stopJoy();drawCase();
   }
   caseTab.addEventListener('click',()=>openCase());
   caseCanvas.addEventListener('pointerdown',event=>{
     const r=caseCanvas.getBoundingClientRect(),x=(event.clientX-r.left)*480/r.width,y=(event.clientY-r.top)*500/r.height;
-    if(x>407&&y<78){caseOverlay.hidden=true;caseTab.hidden=false;return;}
+    if(x>407&&y<78){caseOverlay.hidden=true;caseTab.classList.remove('open');return;}
     if(y>230&&y<315&&((x>4&&x<93)||(x>410&&x<480))&&casePlayers.length){caseIndex=(caseIndex+(x<120?-1:1)+casePlayers.length)%casePlayers.length;caseAnim=null;playSound(pageFlipSound);drawCase();}
   });
   function drawInspect(now){
@@ -1595,7 +1596,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function showEmergency(message){
     const reported=message.type==='reported';
     meeting={stage:'alert'};
-    caseTab.hidden=true;tracks.clear();
+    caseTab.hidden=true;caseTab.classList.remove('open');tracks.clear();
     for(const body of bodies.values())body.removed=true;
     if(!missionOverlay.hidden)closeMission(false);
     closeInspect();caseOverlay.hidden=true;
@@ -1721,7 +1722,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function startMatch(message){
     petTracks.clear();tracks.clear();
     playerJob=message.job||'citizen';clues.length=0;clueLast.clear();caseProgress.clear();casePlayers.length=0;clueSeq=0;activeClue=null;conanReady=0;conanUsed=0;caseOverlay.hidden=true;closeInspect();
-    casePlayers.push(...message.players.filter(p=>p.id!==multiplayer.id));caseIndex=0;caseTab.hidden=playerJob!=='detective';
+    casePlayers.push(...message.players.filter(p=>p.id!==multiplayer.id));caseIndex=0;caseTab.hidden=playerJob!=='detective';caseTab.classList.remove('open');
     paintOverlay.hidden=true;
     mafia=message.role==='mafia';
     playSound(mafiaSound);
@@ -1857,7 +1858,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     clearTimeout(emergencyTimer);emergencyTimer=null;
     emergencyAlert.hidden=true;closeEmergency();
     emergencySound.pause();reportSound.pause();
-    closeMission(false);missionHud.hidden=true;caseTab.hidden=true;caseOverlay.hidden=true;closeInspect();clues.length=0;clueLast.clear();caseProgress.clear();casePlayers.length=0;tracks.clear();conanReady=0;conanUsed=0;
+    closeMission(false);missionHud.hidden=true;caseTab.hidden=true;caseTab.classList.remove('open');caseOverlay.hidden=true;closeInspect();clues.length=0;clueLast.clear();caseProgress.clear();casePlayers.length=0;tracks.clear();conanReady=0;conanUsed=0;
     tasks=[];done.clear();filledBins.clear();
     bodies.clear();mafia=false;allies=[];killAt=0;stepId=0;killId=null;
     pendingMatch=null;resultScreen=null;matchStartFadeAt=-1;fade.style.opacity='0';fade.style.pointerEvents='none';
@@ -1985,7 +1986,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         beginResult(message.out);
       } else if(message.type==='meetingResume'){
         meeting=null;voteHud.hidden=true;
-        caseTab.hidden=playerJob!=='detective'||bodies.has(multiplayer.id);tracks.clear();
+        caseTab.hidden=playerJob!=='detective'||bodies.has(multiplayer.id);caseTab.classList.remove('open');tracks.clear();
         voteScene.animate([{opacity:1},{opacity:0}],{duration:520,easing:'ease-out'}).onfinish=()=>{
           voteScene.hidden=true;
         };
@@ -1994,7 +1995,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         for(const p of message.players)if(p.dead)bodies.set(p.id,{ghostAt:0,removed:true});
         remotePlayers.clear();syncRemotePlayers(message.players);
       } else if(message.type==='winner'){
-        caseTab.hidden=true;caseOverlay.hidden=true;closeInspect();
+        caseTab.hidden=true;caseTab.classList.remove('open');caseOverlay.hidden=true;closeInspect();
         meeting={stage:'finished'};keys.clear();stopJoy();voteCountdown.pause();
         const title=message.winner==='mafia'?'마피아 승리':'시민 승리';
         roleCard.classList.toggle('mafia',message.winner==='mafia');
@@ -2014,7 +2015,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         const now=performance.now();
         if(message.job==='sheriff'&&message.sound!==false){const sound=message.shotFailed?gunshotFailedSound:gunshotSound;sound.currentTime=0;sound.play();}
         if(id===multiplayer.id){
-          caseTab.hidden=true;caseOverlay.hidden=true;closeInspect();
+          caseTab.hidden=true;caseTab.classList.remove('open');caseOverlay.hidden=true;closeInspect();
           deathAt=now;
           updateDeath(now);
           deathOverlay.hidden=false;
@@ -2670,7 +2671,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,draw:()=>drawLocal(frame)}];
     if(phase==='match'&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
-    if(phase==='match'&&playerJob==='detective'&&!meeting?.seats&&clueArt[0].complete&&clueArt[0].naturalWidth)for(const clue of clues)items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor='#ffe44d';ctx.shadowBlur=10;ctx.strokeStyle='#ffe44d';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(clue.x,clue.y-2,35,24,0,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;ctx.drawImage(clueArt[0],26,5,54,38,clue.x-36,clue.y-25,72,51);ctx.restore();}});
+    if(phase==='match'&&playerJob==='detective'&&!meeting?.seats&&clueArt[0].complete&&clueArt[0].naturalWidth)for(const clue of clues)items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;const x=clue.x-36,y=clue.y-25,w=72,h=51;ctx.drawImage(clueArt[0],26,5,54,38,x,y,w,h);ctx.globalCompositeOperation='source-atop';ctx.filter='brightness(0) saturate(100%) invert(88%) sepia(91%) saturate(748%) hue-rotate(358deg) brightness(103%) contrast(105%)';ctx.drawImage(clueArt[0],26,5,54,38,x,y,w,h);ctx.filter='none';ctx.globalCompositeOperation='source-over';ctx.restore();}});
     if(!dead&&!meeting?.seats)followPet(items,multiplayer.id,pet,player.x,player.y,player.facing,dt,now);
     if(phase==='match'){
       if(deathSprite.complete&&deathSprite.naturalWidth){
