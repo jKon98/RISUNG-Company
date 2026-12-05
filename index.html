@@ -2659,7 +2659,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
     }
     if(phase==='match'&&(playerJob==='doctor'||playerJob==='detective')){
-      const q=skillBox(button),regions={doctor:[13,18,62,56],detective:[93,20,62,56]},r=regions[playerJob],cooldown=!detectiveOn&&performance.now()<skillReadyAt?Math.ceil((skillReadyAt-performance.now())/1000):0;
+      const q=skillBox(button),regions={doctor:[13,18,62,56],detective:[93,20,62,56]},r=regions[playerJob],cooldown=performance.now()<skillReadyAt?Math.ceil((skillReadyAt-performance.now())/1000):0;
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.filter=playerJob==='doctor'||cooldown?'brightness(.38)':'none';
       if(roleSheet.complete&&roleSheet.naturalWidth)ctx.drawImage(roleSheet,r[0],r[1],r[2],r[3],q.x,q.y+q.h*3/62,q.w,q.h*56/62);
