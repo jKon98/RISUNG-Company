@@ -1899,7 +1899,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         bodies.set(id,{id,x,y,color:message.color,pet:message.pet,start:null,ghostAt:now+deathEnd});
         petTracks.delete(id);
         if(killer===multiplayer.id||id===multiplayer.id){
-          player.x=killer===multiplayer.id&&message.shotFailed?message.killerX:x;player.y=killer===multiplayer.id&&message.shotFailed?message.killerY:y;player.distance=0;
+          player.x=killer===multiplayer.id&&message.shotFailed?(message.killerX??x):x;player.y=killer===multiplayer.id&&message.shotFailed?(message.killerY??y):y;player.distance=0;
           if(pendingMatch)pendingMatch.spawn={x:player.x,y:player.y};
           if(killer===multiplayer.id){stepId=message.step;killAt=performance.now()+message.cooldown;}
           else{closeSettings();closeEmergency();closeMission(false);keys.clear();stopJoy();}

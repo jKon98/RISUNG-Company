@@ -360,7 +360,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
       client.state.dead=true;
       client.mission=null;
       room.bodies.set(client.id,{x:killerX,y:killerY,color:client.state.color});
-      for(const p of room.players.values())sendObject(p.socket,{type:'killed',id:client.id,killer:client.id,x:killerX,y:killerY,color:client.state.color,pet:client.state.pet,step:client.step,cooldown,job:'sheriff',shotFailed:true,sound:false});
+      for(const p of room.players.values())sendObject(p.socket,{type:'killed',id:client.id,killer:client.id,x:killerX,y:killerY,killerX,killerY,color:client.state.color,pet:client.state.pet,step:client.step,cooldown,job:'sheriff',shotFailed:true,sound:false});
     }
     broadcast(room);
     checkWinner(room);
