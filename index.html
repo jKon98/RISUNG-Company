@@ -725,7 +725,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       if(obj.doorSide==='v'){
         const turn=obj.flipX?-1:1;
         ctx.translate(obj.x,obj.y-obj.h/2-turn*obj.w/2);
-        ctx.transform(side*obj.w*open/img.naturalWidth,turn*obj.w*(1-open)/img.naturalWidth,side*3*(1-open)/img.naturalHeight,obj.h*open/img.naturalHeight,0,0);
+        ctx.transform(side*obj.w*open/img.naturalWidth,turn*obj.w*(1-open)/img.naturalWidth,side*6*(1-open)/img.naturalHeight,obj.h*open/img.naturalHeight,0,0);
       }else{
         const turn=obj.flipX?-1:1;
         ctx.translate(obj.x-turn*obj.w/2,obj.y-obj.h);
@@ -2754,7 +2754,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     const walking=moving&&Math.hypot(player.x-oldX,player.y-oldY)>.001;
     for(const obj of doors){
-      const state=doorState.get(obj)||{open:0,near:false,side:1},y=obj.y-obj.h/2;
+      const state=doorState.get(obj)||{open:0,near:false,side:1},y=obj.doorSide==='v'?obj.y-obj.h/2:obj.y;
       const near=phase==='match'&&!meeting?.seats&&!dead&&Math.hypot(player.x-obj.x,player.y-y)<120;
       const peer=phase==='match'?[...remotePlayers.values()].find(peer=>!bodies.has(peer.id)&&Math.hypot(peer.targetX-obj.x,peer.targetY-y)<120):null;
       if(near&&!state.near){doorSound.currentTime=0;doorSound.play().catch(()=>{});}

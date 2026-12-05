@@ -107,9 +107,8 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
     </section>
     <section id="doorPane" hidden>
       <h3>문 배치</h3>
-      <label>방향<select id="doorSide"><option value="h">가로 입구</option><option value="v">세로 입구</option></select></label>
       <label class="line"><input id="doorFlip" type="checkbox">손잡이 방향 반전</label>
-      <p class="note">맵에서 문 중심을 누르면 배치됩니다. 두 칸 입구에서는 두 번째 문을 반전해 손잡이가 가운데를 향하게 배치하세요.</p>
+      <p class="note">타일에서 가장 가까운 벽 칸에 문이 맞춰집니다. 벽이 있으면 문 자리의 벽이 제거됩니다. 두 칸 입구에서는 두 번째 문을 반전해 손잡이가 가운데를 향하게 배치하세요.</p>
     </section>
     <section id="spritePane" hidden>
       <h3>배치할 스프라이트</h3>
@@ -144,7 +143,6 @@ h3{font-size:13px;margin:16px 0 8px;color:#a5bbc7}
       <label>모델 이름<input id="modelName" type="text"></label>
       <label class="line"><input id="allModel" type="checkbox">같은 모델 전체에 적용 <span id="modelCount"></span></label>
       <label>그림 바꾸기<select id="appearance"></select></label>
-      <label id="placedDoorSide" hidden>문 방향<select id="placedDoorSideValue"><option value="h">가로 입구</option><option value="v">세로 입구</option></select></label>
       <button id="downloadSprite" type="button">선택 그림 PNG 추출</button>
       <label class="line"><input id="mount" type="checkbox">벽에 부착</label>
       <h3>위치와 그림 크기</h3>

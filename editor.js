@@ -5,7 +5,7 @@
   const saved=localStorage.getItem('risungMapDraft');
   let data=saved?{...start,...JSON.parse(saved)}:JSON.parse(JSON.stringify(start));
   data.props=data.props.filter(p=>typeof p.door!=='string');
-  data.images||={};
+  data.images={...start.images,...data.images};
   let edited=false;
   const draft=indexedDB.open('risungMapEditor',1);
   draft.onupgradeneeded=()=>draft.result.createObjectStore('maps');
@@ -95,7 +95,7 @@
     return added;
   }
   function syncAssets(){
-    data.images||={};
+    data.images={...start.images,...data.images};
     data.props=data.props.filter(p=>typeof p.door!=='string');
     data.tiles={...start.tiles,...data.tiles};
     data.walls={...start.walls,...data.walls};
@@ -160,7 +160,7 @@
     if(obj.doorSide==='v'){
       const turn=obj.flipX?-1:1;
       ctx.translate(obj.x,obj.y-obj.h/2-turn*obj.w/2);
-      ctx.transform(0,turn*obj.w/img.naturalWidth,3/img.naturalHeight,0,0,0);
+      ctx.transform(0,turn*obj.w/img.naturalWidth,Math.max(4,4/zoom)/img.naturalHeight,0,0,0);
       ctx.drawImage(img,0,0);
       ctx.restore();return;
     }
@@ -387,8 +387,6 @@
     for(const input of fields)input.value=p[input.dataset.field]??0;
     document.getElementById('ground').checked=!!p.ground;
     document.getElementById('flipX').checked=!!p.flipX;
-    document.getElementById('placedDoorSide').hidden=!p.door;
-    if(p.door)document.getElementById('placedDoorSideValue').value=p.doorSide||'h';
     document.getElementById('shape').value=p.shape||'rect';
     const model=p.model||p.image;
     document.getElementById('modelName').value=model;
@@ -542,6 +540,17 @@
     }
     fieldsUpdate();placed();redraw();
   }
+  function doorSnap(x,y){
+    const t=data.tile,col=Math.floor(x/t),row=Math.floor(y/t);
+    if(!data.grid[row]?.[col])return null;
+    const ox=x/t-col,oy=y/t-row,dist=[oy,1-ox,1-oy,ox];
+    const side=['north','east','south','west'][dist.indexOf(Math.min(...dist))];
+    return side==='north'||side==='south'?{x:(col+.5)*t,y:(row+(side==='south'?1:0))*t,doorSide:'h'}:{x:(col+(side==='east'?1:0))*t,y:(row+1)*t,doorSide:'v'};
+  }
+  function clearDoorWall(door){
+    const t=data.tile;
+    data.edges=data.edges.filter(e=>door.doorSide==='h'?!(e.x===door.x-t/2&&e.y+(e.side==='south'?t:0)===door.y&&(e.side==='north'||e.side==='south')):!(e.x+(e.side==='east'?t:0)===door.x&&e.y===door.y-t&&(e.side==='west'||e.side==='east')));
+  }
   function wallAt(x,y,limit){
     let found=null,dist=limit;
     for(const edge of data.edges){
@@ -579,8 +588,12 @@
     }
     if(tool==='wall'){chooseWall(p.x,p.y);return;}
     if(tool==='door'){
-      const h=data.tile;
-      history();data.props.push({image:'Door',x:Math.round(p.x),y:Math.round(p.y+h/2),w:h,h,solid:0,depth:0,door:true,doorSide:document.getElementById('doorSide').value,flipX:document.getElementById('doorFlip').checked});
+      const spot=doorSnap(p.x,p.y),h=data.tile;
+      if(!spot){status.textContent='타일 안쪽의 벽 칸을 눌러 주세요';return;}
+      const existing=data.props.findIndex(obj=>obj.door&&obj.x===spot.x&&obj.y===spot.y&&obj.doorSide===spot.doorSide);
+      if(existing>=0){selected=existing;selectedWall=-1;fieldsUpdate();placed();redraw();return;}
+      history();clearDoorWall(spot);
+      data.props.push({image:'Door',...spot,w:h,h,solid:0,depth:0,door:true,flipX:document.getElementById('doorFlip').checked});
       selected=data.props.length-1;selectedWall=-1;save();return;
     }
     if(tool==='sprite'){
@@ -626,7 +639,8 @@
     if(!drag.changed){history();drag.changed=true;}
     if(drag.kind==='move'){
       const x=p.x-drag.dx,y=p.y-drag.dy,wall=obj.image==='LobbyWindow'&&obj.mount?wallAt(x,y-obj.h/2,Math.max(30,15/zoom)):null;
-      if(wall){obj.x=Math.round(x);obj.y=Math.round(y);obj.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};}
+      if(obj.door){const spot=doorSnap(p.x,p.y);if(spot){Object.assign(obj,spot);drag.snap=spot;}}
+      else if(wall){obj.x=Math.round(x);obj.y=Math.round(y);obj.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};}
       else if(obj.image!=='LobbyWindow'||!obj.mount){obj.x=Math.round(x);obj.y=Math.round(y);}
     }
     if(drag.kind==='w')obj.w=Math.max(1,Math.round(2*Math.abs(obj.doorSide==='v'?p.y-(obj.y-obj.h/2):p.x-obj.x)));
@@ -638,6 +652,7 @@
   function up(event){
     pointers.delete(event.pointerId);
     if(pointers.size<2)pinch=null;
+    if(drag?.snap)clearDoorWall(drag.snap);
     if(drag?.changed)save();
     drag=null;
   }
@@ -690,10 +705,6 @@
   document.getElementById('undo').addEventListener('click',()=>restore(undoStack,redoStack));
   document.getElementById('redo').addEventListener('click',()=>restore(redoStack,undoStack));
   document.getElementById('allModel').addEventListener('change',fieldsUpdate);
-  document.getElementById('placedDoorSideValue').addEventListener('change',event=>{
-    if(selected<0)return;
-    history();data.props[selected].doorSide=event.target.value;save();
-  });
   document.getElementById('modelName').addEventListener('change',event=>{
     if(selected<0||!event.target.value.trim())return;
     history();for(const p of targets())p.model=event.target.value.trim();save();
