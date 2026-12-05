@@ -855,6 +855,10 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   function matchSight(camera,zoom){
     const left=camera.x-width/(2*zoom),right=camera.x+width/(2*zoom),top=camera.y-height/(2*zoom),bottom=camera.y+height/(2*zoom);
     const walls=visionWalls.filter(([ax,ay,bx,by])=>Math.max(ax,bx)>=left&&Math.min(ax,bx)<=right&&Math.max(ay,by)>=top&&Math.min(ay,by)<=bottom);
+    for(const obj of doors)if(!doorState.get(obj)?.open){
+      const wall=obj.doorSide==='v'?[obj.x,obj.y-obj.h/2-obj.w/2,obj.x,obj.y-obj.h/2+obj.w/2]:[obj.x-obj.w/2,obj.y,obj.x+obj.w/2,obj.y];
+      if(Math.max(wall[0],wall[2])>=left&&Math.min(wall[0],wall[2])<=right&&Math.max(wall[1],wall[3])>=top&&Math.min(wall[1],wall[3])<=bottom)walls.push(wall);
+    }
     walls.push([left,top,right,top],[right,top,right,bottom],[right,bottom,left,bottom],[left,bottom,left,top]);
     const angles=[];
     for(const [ax,ay,bx,by] of walls)for(const [x,y] of [[ax,ay],[bx,by]]){
@@ -876,6 +880,24 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const path=new Path2D();
     if(points.length){path.moveTo(points[0].x,points[0].y);for(const p of points.slice(1))path.lineTo(p.x,p.y);path.closePath();}
     return {path,points,left,right,top,bottom};
+  }
+  function visibleBody(sight,peer){
+    const x=Number.isFinite(peer.renderX)?peer.renderX:peer.x,y=Number.isFinite(peer.renderY)?peer.renderY:peer.y;
+    const left=x-spriteWidth/2,right=x+spriteWidth/2,top=y-spriteHeight,bottom=y,points=sight.points;
+    if(points.some(p=>p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom))return true;
+    for(const [px,py] of [[left,top],[right,top],[right,bottom],[left,bottom]]){
+      let inside=false;
+      for(let i=0,j=points.length-1;i<points.length;j=i++){
+        const a=points[i],b=points[j];
+        if((a.y>py)!==(b.y>py)&&px<(b.x-a.x)*(py-a.y)/(b.y-a.y)+a.x)inside=!inside;
+      }
+      if(inside)return true;
+    }
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[(i+1)%points.length];
+      if(wallCross(a.x,a.y,b.x,b.y,[left,top,right,top])||wallCross(a.x,a.y,b.x,b.y,[right,top,right,bottom])||wallCross(a.x,a.y,b.x,b.y,[left,bottom,right,bottom])||wallCross(a.x,a.y,b.x,b.y,[left,top,left,bottom]))return true;
+    }
+    return false;
   }
   function drawMatchWall(edge,bounds){
     const {x,y,side,name}=edge,t=matchTile,kind=matchWalls[name],img=assets[kind],outdoor=kind==='WhiteFence';
@@ -2366,7 +2388,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     cache.set(color,canvas);
     return canvas;
   }
-  function drawPeer(peer,marked) {
+  function drawPeer(peer,marked,showName=true) {
       const px=Number.isFinite(peer.renderX)?peer.renderX:peer.x;
       const py=Number.isFinite(peer.renderY)?peer.renderY:peer.y;
       drawFootShadow(px,py);
@@ -2382,7 +2404,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         }
       }
       drawAvatar(ctx,px,py,peer.frame,peer.facing,hat||null,peer.color,defaultShirtFit);
-      if(peer.id!==multiplayer.id)drawName(peer.nickname||peer.id,px,py-spriteHeight-10,nameColor(peer.id,peer.ready),peer.id,peer.ready);
+      if(showName&&peer.id!==multiplayer.id)drawName(peer.nickname||peer.id,px,py-spriteHeight-10,nameColor(peer.id,peer.ready),peer.id,peer.ready);
   }
   function drawAvatar(target,x,y,frame,facing=player.facing,visibleHat=currentHat,color=myColor,fit=shirtFit){
     const img=frame===4?assets.votePose:frames[frame];
@@ -2756,7 +2778,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     // Repeat alternating normal and horizontally mirrored plank tiles.
     ctx.imageSmoothingEnabled = false;
     const view=meeting?.seats?{left:voteCenter.x-450,right:voteCenter.x+450,top:voteCenter.y-420,bottom:voteCenter.y+420}:phase==='match'?matchView():null;
-    const sight=phase==='match'&&!meeting?.seats&&!dead?matchSight(camera,zoom):null;
+    let sight=null;
     if(phase==='match')drawMatchBack(view);
     else{
     ctx.fillStyle = floorPattern || '#b98550';
@@ -2796,6 +2818,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       state.open=near||peer?1:0;
       for(const item of group)doorState.set(item,state);
     }
+    if(phase==='match'&&!meeting?.seats&&!dead)sight=matchSight(camera,zoom);
     const ground=phase==='match'?tileAt(player.x,player.y):'';
     const nextSound=walking&&!dead?(['yard','garden','court'].includes(ground)?grassSound:walkSound):null;
     if(nextSound!==walkingSound){walkingSound?.pause();walkingSound=nextSound;walkingSound?.play().catch(()=>{});}
@@ -2888,19 +2911,21 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     for(const peer of remotePlayers.values()){
       if(meeting?.seats||bodies.has(peer.id))continue;
-      items.push({y:peer.renderY,sight:true,draw:()=>drawPeer(peer,peer===target)});
+      items.push({y:peer.renderY,sight:true,draw:()=>drawPeer(peer,peer===target,!sight||visibleBody(sight,peer))});
       followPet(items,peer.id,peer.pet,peer.renderX,peer.renderY,peer.facing,dt,now);
     }
     items.sort((a,b)=>a.y-b.y||(a.order||0)-(b.order||0));
-    for(const item of items){
-      if(sight&&item.sight){ctx.save();ctx.clip(sight.path);item.draw();ctx.restore();}
-      else item.draw();
-    }
+    for(const item of items)if(!sight||!item.sight)item.draw();
     if(sight){
-      ctx.save();ctx.fillStyle='rgba(5,12,17,.88)';ctx.beginPath();
+      ctx.save();
+      const radius=Math.hypot(width,height)/(2*zoom),shade=ctx.createRadialGradient(player.x,player.y,0,player.x,player.y,radius);
+      shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.10)');
+      ctx.fillStyle=shade;ctx.fillRect(sight.left,sight.top,sight.right-sight.left,sight.bottom-sight.top);
+      ctx.fillStyle='rgba(5,12,17,.58)';ctx.beginPath();
       ctx.rect(sight.left,sight.top,sight.right-sight.left,sight.bottom-sight.top);
       if(sight.points.length){ctx.moveTo(sight.points[0].x,sight.points[0].y);for(const p of sight.points.slice(1))ctx.lineTo(p.x,p.y);ctx.closePath();}
       ctx.fill('evenodd');ctx.restore();
+      for(const item of items)if(item.sight){ctx.save();ctx.clip(sight.path);item.draw();ctx.restore();}
     }
     if(meeting?.stage==='reveal')drawVotes(now);
     if(dead&&deathAt===null&&!meeting?.seats){
