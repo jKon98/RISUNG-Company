@@ -220,9 +220,9 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 #caseTab{position:fixed;z-index:14;left:-62px;top:45%;width:112px;height:140px;border:0;background:transparent;cursor:pointer;transform:rotate(90deg);padding:0}
 #caseTab img{width:100%;height:100%;image-rendering:pixelated}
 #caseTab[hidden],#caseOverlay[hidden],#inspectOverlay[hidden]{display:none}
-#caseOverlay,#inspectOverlay{position:fixed;z-index:75;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.85);touch-action:none}
+#caseOverlay,#inspectOverlay{position:fixed;z-index:75;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.78);touch-action:none}
 #caseOverlay canvas,#inspectOverlay canvas{display:block;width:min(96vw,150vh,900px);height:auto;max-height:94vh;object-fit:contain;image-rendering:pixelated;touch-action:none}
-#caseOverlay canvas{width:min(86vw,72vh,480px);animation:caseOpen .3s ease-out}
+#caseOverlay canvas{width:min(94vw,90vh,700px);max-height:none;animation:caseOpen .3s ease-out}
 @keyframes caseOpen{from{transform:translateX(-36vw) rotate(90deg) scale(.55)}to{transform:none}}
 #matchFade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:100;display:grid;place-items:center}
 #roleCard{display:grid;justify-items:center;opacity:0;color:#56ed86}
@@ -384,7 +384,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 <button id="caseTab" hidden aria-label="탐정 클립보드"><img src="/clue-board.png" alt=""></button>
 <div id="caseOverlay" hidden><canvas id="caseCanvas" width="480" height="500"></canvas></div>
 <div id="inspectOverlay" hidden><canvas id="inspectCanvas" width="900" height="600"></canvas></div>
-<audio id="shocked1Sound" src="/Shocked1.mp3" preload="auto"></audio><audio id="conanSound" src="/Conan.mp3" preload="auto"></audio>
+<audio id="shocked1Sound" src="/Shocked1.mp3" preload="auto"></audio><audio id="conanSound" src="/Conan.mp3" preload="auto"></audio><audio id="pageFlipSound" src="/PageFlip.mp3" preload="auto"></audio>
 <div id="matchFade"><div id="roleCard"><strong id="roleName"></strong><span id="roleCount" hidden></span><canvas id="rolePortrait" width="900" height="230"></canvas></div></div>
 <script>
 (() => {
@@ -955,25 +955,25 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const caseTab=document.getElementById('caseTab'),caseOverlay=document.getElementById('caseOverlay'),caseCanvas=document.getElementById('caseCanvas'),caseCtx=caseCanvas.getContext('2d');
   const inspectOverlay=document.getElementById('inspectOverlay'),inspectCanvas=document.getElementById('inspectCanvas'),inspectCtx=inspectCanvas.getContext('2d');
   const clueArt=['clue.png','clue-shirt.png','clue-glass.png','clue-items.png','clue-board.png','clue-page.png','clue-close.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
-  const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound');
-  const casePlayers=[],inspectFound=new Set(),itemParts=[[12,63,78,103],[122,110,88,66],[235,20,77,61],[225,115,122,90]],itemSpots=[[356,244],[545,245],[420,328],[535,322]];
-  let caseIndex=0,caseAnim=null,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,glassX=750,glassY=480,glassId=null,glassDx=0,glassDy=0;
+  const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound');
+  const casePlayers=[],inspectFound=new Set(),itemParts=[[12,63,78,103],[122,110,88,66],[235,20,77,61],[225,115,122,90]],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
+  let caseIndex=0,caseAnim=null,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,glassX=760,glassY=480,glassId=null,glassDx=0,glassDy=0,conanReady=0,conanUsed=0;
   function drawCase(){
     if(caseOverlay.hidden)return;
     const c=caseCtx,p=casePlayers[caseIndex],info=caseProgress.get(p?.id),board=clueArt[4],page=clueArt[5];
     c.clearRect(0,0,480,500);c.imageSmoothingEnabled=false;
-    if(board.complete&&board.naturalWidth)c.drawImage(board,82,56,316,390);
-    if(page.complete&&page.naturalWidth){c.drawImage(page,9,75,91,89,145,131,190,195);for(const [x,flip] of [[57,-1],[423,1]]){c.save();c.translate(x,266);c.scale(flip,1);c.drawImage(page,20,0,37,35,0,-18,42,40);c.restore();}}
+    if(board.complete&&board.naturalWidth)c.drawImage(board,45,8,390,484);
+    if(page.complete&&page.naturalWidth){c.drawImage(page,9,75,91,89,123,103,234,240);for(const [x,flip] of [[68,-1],[411,1]]){c.save();c.translate(x,268);c.scale(flip,1);c.drawImage(page,20,0,37,35,0,-25,52,50);c.restore();}}
     if(p){
-      c.save();c.beginPath();c.rect(157,137,164,137);c.clip();
+      c.save();c.beginPath();c.rect(140,113,200,162);c.clip();
       const hat=hatParts[p.hatIndex];
-      c.save();c.translate(240,260);c.scale(1.45,1.45);drawAvatar(c,0,0,0,1,hat,p.color);c.restore();c.restore();
-      c.fillStyle='#1b1710';c.font='bold 19px sans-serif';c.textAlign='center';c.fillText(p.nickname,240,313,166);
+      c.save();c.translate(240,277);c.scale(1.9,1.9);drawAvatar(c,0,0,0,1,hat,p.color);c.restore();c.restore();
+      c.fillStyle='#1b1710';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText(p.nickname,240,331,202);
       const count=caseAnim?.id===p.id?Math.min(caseAnim.to,caseAnim.from+(performance.now()-caseAnim.at)/650*(caseAnim.to-caseAnim.from)):info?.count||0;
-      c.fillStyle=info?.role==='mafia'?'#d42929':info?.role?'#268543':'#27201b';c.font='bold 34px sans-serif';
-      c.fillText(info?.role&&count>=4?(info.role==='mafia'?'마피아':'시민'):Math.floor(count*25)+'%',240,371);
+      c.fillStyle=info?.role==='mafia'?'#d42929':info?.role?'#268543':'#27201b';c.font='bold 42px sans-serif';
+      c.fillText(info?.role&&count>=4?(info.role==='mafia'?'마피아':'시민'):Math.floor(count*25)+'%',240,409);
     }
-    if(clueArt[6].complete&&clueArt[6].naturalWidth)c.drawImage(clueArt[6],394,47,42,42);
+    if(clueArt[6].complete&&clueArt[6].naturalWidth)c.drawImage(clueArt[6],425,16,42,42);
     if(caseAnim){if(performance.now()-caseAnim.at<850)requestAnimationFrame(drawCase);else caseAnim=null;}
   }
   function openCase(id){
@@ -984,25 +984,25 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   caseTab.addEventListener('click',()=>openCase());
   caseCanvas.addEventListener('pointerdown',event=>{
     const r=caseCanvas.getBoundingClientRect(),x=(event.clientX-r.left)*480/r.width,y=(event.clientY-r.top)*500/r.height;
-    if(x>375&&y<102){caseOverlay.hidden=true;return;}
-    if(y>222&&y<313&&((x>35&&x<113)||(x>400&&x<467))&&casePlayers.length){caseIndex=(caseIndex+(x<120?-1:1)+casePlayers.length)%casePlayers.length;caseAnim=null;drawCase();}
+    if(x>407&&y<78){caseOverlay.hidden=true;return;}
+    if(y>230&&y<315&&((x>4&&x<93)||(x>410&&x<480))&&casePlayers.length){caseIndex=(caseIndex+(x<120?-1:1)+casePlayers.length)%casePlayers.length;caseAnim=null;playSound(pageFlipSound);drawCase();}
   });
   function drawInspect(now){
     if(inspectOverlay.hidden)return;
     const c=inspectCtx,shirt=clueArt[1],glass=clueArt[2],items=clueArt[3],dt=Math.min(50,now-(inspectAt||now));inspectAt=now;
-    c.clearRect(0,0,900,600);c.fillStyle='#35302b';c.fillRect(0,0,900,600);c.imageSmoothingEnabled=false;
-    if(shirt.complete&&shirt.naturalWidth)c.drawImage(shirt,250,107,400,310);
+    c.clearRect(0,0,900,600);c.imageSmoothingEnabled=false;
+    if(shirt.complete&&shirt.naturalWidth)c.drawImage(shirt,150,75,600,465);
     if(clueArt[6].complete&&clueArt[6].naturalWidth)c.drawImage(clueArt[6],835,12,52,52);
     c.fillStyle='#fff';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText('돋보기로 증거품 4개를 찾으세요  '+inspectFound.size+'/4',450,66);
-    c.save();c.beginPath();c.arc(glassX,glassY,54,0,Math.PI*2);c.clip();
+    c.save();c.beginPath();c.arc(glassX,glassY,65,0,Math.PI*2);c.clip();
     if(items.complete&&items.naturalWidth)for(let i=0;i<4;i++)if(!inspectFound.has(i)){
       const [sx,sy,sw,sh]=itemParts[i],spot=itemSpots[i];
       c.globalAlpha=.07+(inspectFocus===i?Math.min(1,inspectWork/2500)*.93:0);
-      c.drawImage(items,sx,sy,sw,sh,spot[0]-36,spot[1]-30,72,61);
+      c.drawImage(items,sx,sy,sw,sh,spot[0]-48,spot[1]-40,96,80);
     }
     c.restore();c.globalAlpha=1;
-    if(glass.complete&&glass.naturalWidth){c.save();c.globalAlpha=.58;c.drawImage(glass,glassX-60,glassY-60,170,178);c.restore();}
-    const next=itemSpots.findIndex((spot,i)=>!inspectFound.has(i)&&Math.hypot(spot[0]-glassX,spot[1]-glassY)<38);
+    if(glass.complete&&glass.naturalWidth){c.save();c.globalAlpha=.58;c.drawImage(glass,glassX-75,glassY-75,210,219);c.restore();}
+    const next=itemSpots.findIndex((spot,i)=>!inspectFound.has(i)&&Math.hypot(spot[0]-glassX,spot[1]-glassY)<48);
     if(next===inspectFocus&&next>=0&&!inspectFlash)inspectWork+=dt;
     else if(!inspectFlash){inspectFocus=next;inspectWork=0;}
     if(inspectFocus>=0&&inspectWork>=2500&&!inspectFlash){inspectFound.add(inspectFocus);inspectFlash={id:inspectFocus,at:now};inspectFocus=-1;inspectWork=0;}
@@ -1610,7 +1610,9 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     emergencyTimer=setTimeout(()=>{
       emergencyTimer=null;
       emergencyAlert.hidden=false;
-      playSound(reported?reportSound:playerJob==='detective'&&message.id===multiplayer.id&&[...caseProgress.values()].some(item=>item.role==='mafia')?conanSound:emergencySound);
+      const conan=playerJob==='detective'&&message.id===multiplayer.id&&conanReady>conanUsed;
+      if(conan)conanUsed=conanReady;
+      playSound(conan?conanSound:reported?reportSound:emergencySound);
     },100);
   }
   function nearEmergency(){
@@ -1697,7 +1699,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const roleCount=document.getElementById('roleCount');
   function startMatch(message){
     petTracks.clear();tracks.clear();
-    playerJob=message.job||'citizen';clues.length=0;clueLast.clear();caseProgress.clear();casePlayers.length=0;clueSeq=0;activeClue=null;caseOverlay.hidden=true;inspectOverlay.hidden=true;
+    playerJob=message.job||'citizen';clues.length=0;clueLast.clear();caseProgress.clear();casePlayers.length=0;clueSeq=0;activeClue=null;conanReady=0;conanUsed=0;caseOverlay.hidden=true;inspectOverlay.hidden=true;
     casePlayers.push(...message.players.filter(p=>p.id!==multiplayer.id));caseIndex=0;caseTab.hidden=playerJob!=='detective';
     paintOverlay.hidden=true;
     mafia=message.role==='mafia';
@@ -1812,7 +1814,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     buttonClickSound.volume = sfxVolume;
     emergencySound.volume = sfxVolume;
     reportSound.volume = sfxVolume;
-    shocked1Sound.volume=sfxVolume;conanSound.volume=sfxVolume;
+    shocked1Sound.volume=sfxVolume;conanSound.volume=sfxVolume;pageFlipSound.volume=sfxVolume;
     deathSound.volume = sfxVolume;
     mafiaSound.volume=sfxVolume;mafiaWinSound.volume=sfxVolume;innocentWinSound.volume=sfxVolume;
     grassSound.volume = sfxVolume;
@@ -1834,7 +1836,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     clearTimeout(emergencyTimer);emergencyTimer=null;
     emergencyAlert.hidden=true;closeEmergency();
     emergencySound.pause();reportSound.pause();
-    closeMission(false);missionHud.hidden=true;caseTab.hidden=true;caseOverlay.hidden=true;inspectOverlay.hidden=true;clues.length=0;clueLast.clear();caseProgress.clear();casePlayers.length=0;tracks.clear();
+    closeMission(false);missionHud.hidden=true;caseTab.hidden=true;caseOverlay.hidden=true;inspectOverlay.hidden=true;clues.length=0;clueLast.clear();caseProgress.clear();casePlayers.length=0;tracks.clear();conanReady=0;conanUsed=0;
     tasks=[];done.clear();filledBins.clear();
     bodies.clear();mafia=false;allies=[];killAt=0;stepId=0;killId=null;
     pendingMatch=null;resultScreen=null;matchStartFadeAt=-1;fade.style.opacity='0';fade.style.pointerEvents='none';
@@ -1943,7 +1945,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       } else if(message.type==='investigationResult'){
         const old=caseProgress.get(message.id)?.count||0;
         caseProgress.set(message.id,{count:message.count,role:message.role});
-        if(message.count===4){clues.splice(0,clues.length,...clues.filter(item=>item.id!==message.id));if(message.role==='mafia')playSound(shocked1Sound);}
+        if(message.count===4){clues.splice(0,clues.length,...clues.filter(item=>item.id!==message.id));if(message.role==='mafia'&&old<4){conanReady++;playSound(shocked1Sound);}}
         caseAnim={id:message.id,from:old,to:message.count,at:performance.now()};
         openCase(message.id);
       } else if(message.type==='meetingStart'){
@@ -2647,7 +2649,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,draw:()=>drawLocal(frame)}];
     if(phase==='match'&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
-    if(phase==='match'&&playerJob==='detective'&&!meeting?.seats&&clueArt[0].complete&&clueArt[0].naturalWidth)for(const clue of clues)items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(clueArt[0],26,5,54,38,clue.x-24,clue.y-19,48,34);ctx.restore();}});
+    if(phase==='match'&&playerJob==='detective'&&!meeting?.seats&&clueArt[0].complete&&clueArt[0].naturalWidth)for(const clue of clues)items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(clueArt[0],26,5,54,38,clue.x-36,clue.y-25,72,51);ctx.restore();}});
     if(!dead&&!meeting?.seats)followPet(items,multiplayer.id,pet,player.x,player.y,player.facing,dt,now);
     if(phase==='match'){
       if(deathSprite.complete&&deathSprite.naturalWidth){
