@@ -925,7 +925,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   const buttonSize = 160;
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const cameraZoom=()=>baseCameraZoom*(isMobile ? .76 : 1)*100/roomSettings.vision;
+  const cameraZoom=()=>baseCameraZoom*(isMobile ? .62 : 1)*100/roomSettings.vision;
   const buttonBox = () => {const size=isMobile?Math.max(76,Math.min(102,width*.24,height*.22)):buttonSize,margin=isMobile?16:22;return {x:width-size-margin,y:height-size-margin,w:size,h:size};};
   const reportY=b=>b.y-b.h-(isMobile?12:40);
   const skillBox=b=>({x:b.x-b.w-(isMobile?8:12),y:b.y,w:b.w,h:b.h});
@@ -1977,6 +1977,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   let joyId=null,joyX=0,joyY=0,joyDx=0,joyDy=0,interactId=null,killId=null,pickupPress=null;
   function stopJoy(){joyId=null;joyDx=0;joyDy=0;joy.style.display='none';}
   canvas.addEventListener('pointerdown', event => {
+    if(isMobile&&joyId!==null&&event.pointerType==='touch')return;
     if(meeting){
       voteClick(event);
       return;
@@ -2004,6 +2005,17 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     joyDx=0;joyDy=0;joyKnob.style.left='50%';joyKnob.style.top='50%';
     canvas.setPointerCapture(event.pointerId);
   });
+  canvas.addEventListener('touchstart',event=>{
+    if(!isMobile||joyId===null||event.touches.length<2||meeting||!gameActive||settingsOverlay.classList.contains('open')||wardrobeOverlay.classList.contains('open')||rewardOverlay.classList.contains('open')||tableOverlay.classList.contains('open'))return;
+    const rect=canvas.getBoundingClientRect(),b=buttonBox(),skill=skillBox(b),left=width-b.x-b.w;
+    for(const touch of event.changedTouches){
+      const x=touch.clientX-rect.left,y=touch.clientY-rect.top;
+      if(phase==='match'&&!bodies.has(multiplayer.id)&&x>=b.x&&x<=b.x+b.w&&y>=reportY(b)&&y<=reportY(b)+b.h){event.preventDefault();report();continue;}
+      if(phase==='match'&&playerJob==='detective'&&x>=skill.x&&x<=skill.x+skill.w&&y>=skill.y&&y<=skill.y+skill.h){event.preventDefault();useSkill();continue;}
+      if(phase==='match'&&(mafia||playerJob==='sheriff')&&x>=left&&x<=left+b.w&&y>=b.y&&y<=b.y+b.h){event.preventDefault();kill();continue;}
+      if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){event.preventDefault();interact();}
+    }
+  },{passive:false});
   canvas.addEventListener('pointermove',event=>{
     if(event.pointerId!==joyId)return;
     event.preventDefault();
