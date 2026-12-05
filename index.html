@@ -1052,13 +1052,15 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       if(bloodStage===4){c.fillStyle='#fff';c.font='bold 28px sans-serif';c.textAlign='center';c.fillText('.'.repeat(Math.floor(dt/400)%3+1),730,337);}
       if(bloodDrop){
         const t=Math.min(1,(now-bloodDrop.at)/420);
-        c.drawImage(art,404,147,24,40,bloodDrop.x-9,bloodDrop.y+(bloodDrop.to-bloodDrop.y)*t,18,30);
-        if(t===1){if(bloodDrop.kit){bloodStage=4;bloodAt=now;}bloodDrop=null;}
+        const y=bloodDrop.y+(bloodDrop.to-bloodDrop.y)*t,dx=bloodDrop.x-682;
+        c.drawImage(art,404,147,24,40,bloodDrop.x-9,y,18,30);
+        if(Math.abs(dx)<19){const reach=Math.sqrt(19*19-dx*dx);if(Math.min(bloodDrop.last,y+15)<=380+reach&&Math.max(bloodDrop.last,y+15)>=380-reach){bloodStage=4;bloodAt=now;bloodDrop=null;}}
+        if(bloodDrop){bloodDrop.last=y+15;if(t===1)bloodDrop=null;}
       }
       if(bloodStage<4)c.drawImage(art,[136,183,235,280][bloodStage],20,35,165,glassX-21,glassY-150,42,155);
     }
     c.fillStyle='#fff';c.font='bold 23px sans-serif';c.textAlign='center';
-    if(bloodStage<4)c.fillText(bloodStage<2?'핏자국에 스포이드 끝을 대고 눌렀다 놓으세요':'검사 키트의 동그라미에 핏방울을 떨어뜨리세요',450,88);
+    c.fillText('혈흔을 조사하세요. ('+(bloodStage===5?2:bloodStage>=2?1:0)+'/2)',450,88);
     if(bloodStage===4&&dt>=5000){bloodStage=5;bloodAt=now;playSound(dingSound);}
     if(bloodStage===5&&now-bloodAt>=900){finishInspect();return;}
     requestAnimationFrame(drawInspect);
@@ -1095,7 +1097,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     }
     requestAnimationFrame(drawInspect);
   }
-  inspectCanvas.addEventListener('pointerdown',event=>{const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;glassId=event.pointerId;inspectCanvas.setPointerCapture(event.pointerId);if(activeClue?.kind==='blood'){glassX=x;glassY=y;if(bloodStage===0)bloodStage=1;else if(bloodStage===2&&!bloodDrop){bloodStage=3;const kit=Math.hypot(x-682,y-387)<34;bloodDrop={x,y,at:performance.now(),to:kit?385:y+95,kit};playSound(dripSound);}return;}glassDx=glassX-x;glassDy=glassY-y;});
+  inspectCanvas.addEventListener('pointerdown',event=>{const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;glassId=event.pointerId;inspectCanvas.setPointerCapture(event.pointerId);if(activeClue?.kind==='blood'){glassX=x;glassY=y;if(bloodStage===0)bloodStage=1;else if(bloodStage===2&&!bloodDrop){bloodStage=3;bloodDrop={x,y,last:y+15,at:performance.now(),to:Math.min(540,y+135)};playSound(dripSound);}return;}glassDx=glassX-x;glassDy=glassY-y;});
   inspectCanvas.addEventListener('pointermove',event=>{if(activeClue?.kind==='blood'){const r=inspectCanvas.getBoundingClientRect();glassX=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale;glassY=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;return;}if(event.pointerId!==glassId)return;const r=inspectCanvas.getBoundingClientRect();glassTargetX=Math.max(50,Math.min(850,((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale+glassDx));glassTargetY=Math.max(70,Math.min(515,((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale+glassDy));});
   inspectCanvas.addEventListener('pointerup',event=>{if(event.pointerId!==glassId)return;if(activeClue?.kind==='blood'){if(bloodStage===1){const x=Math.floor((glassX-80)*420/470),y=Math.floor((glassY-245)*175/205);bloodStage=x>=0&&x<420&&y>=0&&y<175&&bloodMask.getContext('2d').getImageData(x,y,1,1).data[3]>20?2:0;}else if(bloodStage===3)bloodStage=2;}glassId=null;});
   inspectCanvas.addEventListener('pointercancel',event=>{if(event.pointerId===glassId)glassId=null;});
@@ -1168,10 +1170,10 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!peer.dead&&caseProgress.get(peer.id)?.count!==4){
           const now=performance.now(),last=clueLast.get(peer.id),dist=Math.hypot(peer.x-existing.targetX,peer.y-existing.targetY);
           if(dist>1&&dist<120){
-            if(last&&now-last.at>18000&&Math.hypot(peer.x-last.x,peer.y-last.y)>220){
+            if(last&&now>=last.next&&Math.hypot(peer.x-last.x,peer.y-last.y)>220){
               if(clues.length<4&&Math.random()<.6)clues.push({id:peer.id,key:++clueSeq,x:existing.targetX,y:existing.targetY,kind:Math.random()<.5?'blood':'shirt'});
-              clueLast.set(peer.id,{x:peer.x,y:peer.y,at:now});
-            }else if(!last)clueLast.set(peer.id,{x:peer.x,y:peer.y,at:now});
+              clueLast.set(peer.id,{x:peer.x,y:peer.y,next:now+20000+Math.random()*40000});
+            }else if(!last)clueLast.set(peer.id,{x:peer.x,y:peer.y,next:now+20000+Math.random()*40000});
           }
         }
         existing.targetX=Number.isFinite(peer.x)?peer.x:existing.targetX;
