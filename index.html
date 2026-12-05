@@ -960,12 +960,13 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     if(inputLocked()||bodies.has(multiplayer.id)||phase!=='match')return;
     if(playerJob==='detective'){
       const clue=nearestClue();
-      if(clue){activeClue=clue;inspectFound.clear();for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;bloodStage=0;bloodDrop=null;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
+      if(clue){activeClue=clue;inspectFound.clear();for(let i=itemOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[itemOrder[i],itemOrder[j]]=[itemOrder[j],itemOrder[i]];}for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;bloodStage=0;bloodDrop=null;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
     }else if(playerJob==='sheriff')kill();
   }
   const caseTab=document.getElementById('caseTab'),caseOverlay=document.getElementById('caseOverlay'),caseCanvas=document.getElementById('caseCanvas'),caseCtx=caseCanvas.getContext('2d');
   const inspectOverlay=document.getElementById('inspectOverlay'),inspectCanvas=document.getElementById('inspectCanvas'),inspectCtx=inspectCanvas.getContext('2d');
   const clueArt=['clue.png','clue-shirt.png','clue-glass.png','clue-items.png','clue-board.png','clue-page.png','clue-close.png','clue-blood.png','blood-kit.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
+  const extraItems=['clue-marker.png','clue-wallet.png','clue-screw.png','clue-pin.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
   const bloodMask=document.createElement('canvas');bloodMask.width=420;bloodMask.height=175;
   clueArt[8].addEventListener('load',()=>bloodMask.getContext('2d').drawImage(clueArt[8],48,238,420,175,0,0,420,175));
   const clueRing=document.createElement('canvas');
@@ -986,7 +987,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)ring.drawImage(mask,x,y);
   });
   const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound'),foundSound=document.getElementById('foundSound'),dingSound=document.getElementById('dingSound'),dripSound=document.getElementById('dripSound');
-  const casePlayers=[],inspectFound=new Set(),casePaper={x:152,y:77},casePortrait={x:164,y:76},caseName={x:232,y:203},casePercent={x:232,y:284},itemParts=[[12,89,70,70],[103,87,100,96],[230,27,76,55],[225,104,98,80]],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
+  const casePlayers=[],inspectFound=new Set(),casePaper={x:152,y:77},casePortrait={x:164,y:76},caseName={x:232,y:203},casePercent={x:232,y:284},itemParts=[[clueArt[3],12,89,70,70],[clueArt[3],103,87,100,96],[clueArt[3],230,27,76,55],[clueArt[3],225,104,98,80],[extraItems[0],0,0,124,106],[extraItems[1],0,0,96,85],[extraItems[2],0,0,62,84],[extraItems[3],0,0,48,60]],itemOrder=[0,1,2,3,4,5,6,7],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
   let caseIndex=0,caseAnim=null,caseOpenAt=0,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,bloodStage=0,bloodAt=0,bloodDrop=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
   function fitInspect(){
     inspectCanvas.width=window.innerWidth;inspectCanvas.height=window.innerHeight;
@@ -1021,7 +1022,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 
   }
   function openCase(id){
-    if(inputLocked()||playerJob!=='detective'||bodies.has(multiplayer.id))return;
+    if((inputLocked()&&meeting?.stage!=='discussion'&&meeting?.stage!=='vote')||playerJob!=='detective'||bodies.has(multiplayer.id))return;
     if(id){const n=casePlayers.findIndex(p=>p.id===id);if(n>=0)caseIndex=n;}
     const start=caseTab.querySelector('img').getBoundingClientRect();
     caseTab.hidden=true;caseOverlay.hidden=false;keys.clear();stopJoy();drawCase();
@@ -1068,17 +1069,18 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   function drawInspect(now){
     if(inspectOverlay.hidden)return;
     if(activeClue?.kind==='blood'){drawBlood(now);return;}
-    const c=inspectCtx,shirt=clueArt[1],glass=clueArt[2],items=clueArt[3],dt=Math.min(50,now-(inspectAt||now));inspectAt=now;
+    const c=inspectCtx,shirt=clueArt[1],glass=clueArt[2],dt=Math.min(50,now-(inspectAt||now));inspectAt=now;
     glassX+=(glassTargetX-glassX)*Math.min(1,dt/85);glassY+=(glassTargetY-glassY)*Math.min(1,dt/85);
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,inspectCanvas.width,inspectCanvas.height);
     c.setTransform(inspectScale,0,0,inspectScale,inspectX,inspectY);c.imageSmoothingEnabled=false;
     if(shirt.complete&&shirt.naturalWidth)c.drawImage(shirt,150,75,600,465);
     c.fillStyle='#fff';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText('돋보기로 증거품 4개를 찾으세요  '+inspectFound.size+'/4',450,66);
     c.save();c.beginPath();c.arc(glassX,glassY,57,0,Math.PI*2);c.clip();
-    if(items.complete&&items.naturalWidth)for(let i=0;i<4;i++)if(!inspectFound.has(i)){
-      const [sx,sy,sw,sh]=itemParts[i],spot=itemSpots[i];
+    for(let i=0;i<4;i++)if(!inspectFound.has(i)){
+      const [img,sx,sy,sw,sh]=itemParts[itemOrder[i]],spot=itemSpots[i];
+      if(!img.complete||!img.naturalWidth)continue;
       c.globalAlpha=.07+(inspectFocus===i?Math.min(1,inspectWork/2500)*.93:0);
-      c.drawImage(items,sx,sy,sw,sh,spot[0]-48,spot[1]-40,96,80);
+      c.drawImage(img,sx,sy,sw,sh,spot[0]-48,spot[1]-40,96,80);
     }
     c.restore();c.globalAlpha=1;
     if(glass.complete&&glass.naturalWidth){c.save();c.globalAlpha=.58;c.drawImage(glass,glassX-68,glassY-68,190,198);c.restore();}
@@ -1087,12 +1089,12 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     else if(!inspectFlash){inspectFocus=next;inspectWork=0;}
     if(inspectFocus>=0&&inspectWork>=2500&&!inspectFlash){inspectFound.add(inspectFocus);playSound(foundSound);inspectFlash={id:inspectFocus,at:now};inspectFocus=-1;inspectWork=0;}
     if(inspectFlash){
-      const age=now-inspectFlash.at,[sx,sy,sw,sh]=itemParts[inspectFlash.id];
-      if(age<1700&&items.complete&&items.naturalWidth){
+      const age=now-inspectFlash.at,[img,sx,sy,sw,sh]=itemParts[itemOrder[inspectFlash.id]];
+      if(age<1700&&img.complete&&img.naturalWidth){
         const grow=1-(1-Math.min(1,age/450))**3,w=96+114*grow,h=80+100*grow,bottom=(inspectCanvas.height-inspectY)/inspectScale;
         let y=260-h/2;
         if(age>750){const t=Math.min(1,(age-750)/950),ease=t*t*(3-2*t);y+=(bottom+180-y)*ease;}
-        c.drawImage(items,sx,sy,sw,sh,450-w/2,y,w,h);
+        c.drawImage(img,sx,sy,sw,sh,450-w/2,y,w,h);
       }else{inspectFlash=null;if(inspectFound.size===4){finishInspect();return;}}
     }
     requestAnimationFrame(drawInspect);
@@ -2050,6 +2052,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       } else if(message.type==='meetingVoted'){
         meeting.voted.add(message.id);playSound(voteSound);
       } else if(message.type==='meetingReveal'){
+        if(!caseOverlay.hidden)closeCase();
+        caseTab.hidden=true;
         voteCountdown.pause();
         voteHud.hidden=true;
         meeting.stage='reveal';meeting.votes=message.votes;meeting.interval=message.interval;meeting.start=performance.now();
@@ -2486,6 +2490,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const own=seats.get(multiplayer.id);
     if(own)Object.assign(player,{x:own.x,y:own.y,facing:own.facing,distance:0});
     meeting={stage:'discussion',seats,reporter:message.reporter||null,voted:new Set(),start:now,discuss:message.discussMs,vote:message.voteMs,end:now+message.discussMs+message.voteMs};
+    caseTab.hidden=playerJob!=='detective'||bodies.has(multiplayer.id);
     voteHud.hidden=false;
   }
   function voteClick(event){
