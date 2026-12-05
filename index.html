@@ -1976,8 +1976,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const joyKnob=document.getElementById('joyKnob');
   let joyId=null,joyX=0,joyY=0,joyDx=0,joyDy=0,interactId=null,killId=null,pickupPress=null;
   function stopJoy(){joyId=null;joyDx=0;joyDy=0;joy.style.display='none';}
-  canvas.addEventListener('pointerdown', event => {
-    if(isMobile&&joyId!==null&&event.pointerType==='touch')return;
+  function press(event,capture){
     if(meeting){
       voteClick(event);
       return;
@@ -1989,42 +1988,39 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       return;
     }
     if(phase==='match'&&x>=skill.x&&x<=skill.x+skill.w&&y>=skill.y&&y<=skill.y+skill.h&&playerJob==='detective'&&performance.now()>=skillReadyAt){
-      event.preventDefault();if(isMobile){useSkill();return;}skillId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;
+      event.preventDefault();if(isMobile){useSkill();return;}skillId=event.pointerId;if(capture)canvas.setPointerCapture(event.pointerId);return;
     }
     const left=width-b.x-b.w;
     if(phase==='match'&&(mafia||playerJob==='sheriff')&&x>=left&&x<=left+b.w&&y>=b.y&&y<=b.y+b.h){
-      event.preventDefault();if(isMobile){kill();return;}killId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;
+      event.preventDefault();if(isMobile){kill();return;}killId=event.pointerId;if(capture)canvas.setPointerCapture(event.pointerId);return;
     }
-    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){event.preventDefault();if(isMobile){interact();return;}interactId=event.pointerId;canvas.setPointerCapture(event.pointerId);return;}
+    if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){event.preventDefault();if(isMobile){interact();return;}interactId=event.pointerId;if(capture)canvas.setPointerCapture(event.pointerId);return;}
     const pick=pickupAt(x,y);
-    if(pick&&!pickupPress){event.preventDefault();pickupPress={id:event.pointerId,pick};canvas.setPointerCapture(event.pointerId);return;}
+    if(pick&&!pickupPress){event.preventDefault();pickupPress={id:event.pointerId,pick};if(capture)canvas.setPointerCapture(event.pointerId);return;}
     if(!isMobile || joyId!==null)return;
     event.preventDefault();
     joyId=event.pointerId;joyX=event.clientX;joyY=event.clientY;
     joy.style.left=joyX+'px';joy.style.top=joyY+'px';joy.style.display='block';
     joyDx=0;joyDy=0;joyKnob.style.left='50%';joyKnob.style.top='50%';
-    canvas.setPointerCapture(event.pointerId);
-  });
+    if(capture)canvas.setPointerCapture(event.pointerId);
+  }
+  canvas.addEventListener('pointerdown',event=>{if(event.pointerType!=='touch')press(event,true);});
   canvas.addEventListener('touchstart',event=>{
-    if(!isMobile||joyId===null||event.touches.length<2||meeting||!gameActive||settingsOverlay.classList.contains('open')||wardrobeOverlay.classList.contains('open')||rewardOverlay.classList.contains('open')||tableOverlay.classList.contains('open'))return;
-    const rect=canvas.getBoundingClientRect(),b=buttonBox(),skill=skillBox(b),left=width-b.x-b.w;
-    for(const touch of event.changedTouches){
-      const x=touch.clientX-rect.left,y=touch.clientY-rect.top;
-      if(phase==='match'&&!bodies.has(multiplayer.id)&&x>=b.x&&x<=b.x+b.w&&y>=reportY(b)&&y<=reportY(b)+b.h){event.preventDefault();report();continue;}
-      if(phase==='match'&&playerJob==='detective'&&x>=skill.x&&x<=skill.x+skill.w&&y>=skill.y&&y<=skill.y+skill.h){event.preventDefault();useSkill();continue;}
-      if(phase==='match'&&(mafia||playerJob==='sheriff')&&x>=left&&x<=left+b.w&&y>=b.y&&y<=b.y+b.h){event.preventDefault();kill();continue;}
-      if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){event.preventDefault();interact();}
-    }
+    for(const touch of event.changedTouches)press({pointerId:touch.identifier,clientX:touch.clientX,clientY:touch.clientY,preventDefault:()=>event.preventDefault()},false);
   },{passive:false});
-  canvas.addEventListener('pointermove',event=>{
+  function move(event){
     if(event.pointerId!==joyId)return;
     event.preventDefault();
     const x=event.clientX-joyX,y=event.clientY-joyY,len=Math.hypot(x,y),scale=Math.min(len,45)/(len||1);
     joyDx=x*scale/45;joyDy=y*scale/45;
     joyKnob.style.left=`calc(50% + ${x*scale}px)`;
     joyKnob.style.top=`calc(50% + ${y*scale}px)`;
-  });
-  canvas.addEventListener('pointerup',event=>{
+  }
+  canvas.addEventListener('pointermove',event=>{if(event.pointerType!=='touch')move(event);});
+  canvas.addEventListener('touchmove',event=>{
+    for(const touch of event.changedTouches)if(touch.identifier===joyId)move({pointerId:touch.identifier,clientX:touch.clientX,clientY:touch.clientY,preventDefault:()=>event.preventDefault()});
+  },{passive:false});
+  function release(event){
     if(pickupPress&&event.pointerId===pickupPress.id){
       const {pick}=pickupPress;pickupPress=null;
       const r=canvas.getBoundingClientRect();
@@ -2040,8 +2036,14 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(event.pointerId===skillId){skillId=null;event.preventDefault();const b=buttonBox(),q=skillBox(b),r=canvas.getBoundingClientRect(),x=event.clientX-r.left,y=event.clientY-r.top;if(x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h)useSkill();return;}
     if(event.pointerId===interactId){interactId=null;event.preventDefault();const b=buttonBox(),r=canvas.getBoundingClientRect(),x=event.clientX-r.left,y=event.clientY-r.top;if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)interact();return;}
     if(event.pointerId===joyId)stopJoy();
-  });
-  canvas.addEventListener('pointercancel',event=>{if(pickupPress?.id===event.pointerId)pickupPress=null;if(event.pointerId===interactId)interactId=null;if(event.pointerId===skillId)skillId=null;if(event.pointerId===killId)killId=null;if(event.pointerId===joyId)stopJoy();});
+  }
+  canvas.addEventListener('pointerup',event=>{if(event.pointerType!=='touch')release(event);});
+  canvas.addEventListener('touchend',event=>{
+    for(const touch of event.changedTouches)release({pointerId:touch.identifier,clientX:touch.clientX,clientY:touch.clientY,preventDefault:()=>event.preventDefault()});
+  },{passive:false});
+  function cancel(event){if(pickupPress?.id===event.pointerId)pickupPress=null;if(event.pointerId===interactId)interactId=null;if(event.pointerId===skillId)skillId=null;if(event.pointerId===killId)killId=null;if(event.pointerId===joyId)stopJoy();}
+  canvas.addEventListener('pointercancel',event=>{if(event.pointerType!=='touch')cancel(event);});
+  canvas.addEventListener('touchcancel',event=>{for(const touch of event.changedTouches)cancel({pointerId:touch.identifier});});
 
   window.addEventListener('keydown',event=>{
     if(event.code==='KeyR'&&playerJob==='detective'&&phase==='match'&&!settingsOverlay.classList.contains('open')){event.preventDefault();if(!event.repeat)useSkill();}
