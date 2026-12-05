@@ -168,8 +168,9 @@ body.game-active #settingsButton{display:block}
 #skipVote{position:fixed;z-index:18;bottom:18px;left:50%;transform:translateX(-50%);width:min(165px,34vw);padding:0;border:0;background:transparent;cursor:pointer}
 #skipVote[hidden]{display:none}
 #skipVote img{display:block;width:100%;height:auto;image-rendering:pixelated}
-@media(pointer:coarse){#voiceToggle{right:max(16px,env(safe-area-inset-right));top:50%;left:auto;bottom:auto;width:72px;height:88px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}#skipVote{bottom:max(16px,env(safe-area-inset-bottom));width:min(220px,56vw);touch-action:manipulation}}
+@media(pointer:coarse){#voiceToggle{right:max(16px,env(safe-area-inset-right));top:24%;left:auto;bottom:auto;width:72px;height:88px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}#skipVote{bottom:max(16px,env(safe-area-inset-bottom));width:min(130px,26vw,35vh);touch-action:manipulation}}
 #voteHud{position:fixed;z-index:16;top:clamp(5px,1vh,10px);left:50%;width:min(55vw,320px);transform:translateX(-50%);pointer-events:none}
+@media(pointer:coarse){#voteHud{width:min(210px,39vw,53vh)}}
 #voteHud[hidden],#voteScene[hidden],#voteWinner[hidden]{display:none}
 #voteHud img{display:block;width:100%;image-rendering:pixelated}
 #voteMeter{position:relative}
@@ -742,7 +743,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     return false;
   }
   function matchView(){
-    const zoom=baseCameraZoom*100/roomSettings.vision;
+    const zoom=cameraZoom();
     return {left:player.x-width/(2*zoom)-matchTile*2,right:player.x+width/(2*zoom)+matchTile*2,top:player.y-spriteHeight/2-height/(2*zoom)-matchTile*2,bottom:player.y-spriteHeight/2+height/(2*zoom)+matchTile*2};
   }
   function matchVisible(x,y,w,h,view){return x+w>=view.left&&x<=view.right&&y+h>=view.top&&y<=view.bottom;}
@@ -846,6 +847,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const row=edge.y/matchTile;
     if(!wallsByRow.has(row))wallsByRow.set(row,[]);
     const order=edge.side==='south'?2:edge.side==='north'?1:1.5;
+    if(edge.name==='server'&&edge.side==='south'&&edge.y===2232&&edge.x>=4248&&edge.x<=4392)continue;
     wallsByRow.get(row).push({bounds,y,order,draw:()=>drawMatchWall(edge,bounds)});
   }
   function drawMatchWall(edge,bounds){
@@ -926,6 +928,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   const buttonSize = 160;
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const cameraZoom=()=>baseCameraZoom*(isMobile ? .76 : 1)*100/roomSettings.vision;
   const buttonBox = () => {const size=isMobile?Math.max(76,Math.min(102,width*.24,height*.22)):buttonSize,margin=isMobile?16:22;return {x:width-size-margin,y:height-size-margin,w:size,h:size};};
   const reportY=b=>b.y-b.h-(isMobile?12:40);
   const skillBox=b=>({x:b.x-b.w-(isMobile?8:12),y:b.y,w:b.w,h:b.h});
@@ -1210,7 +1213,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   }
   function pickupAt(x,y){
     if(phase!=='lobby')return;
-    const zoom=baseCameraZoom*100/roomSettings.vision;
+    const zoom=cameraZoom();
     const wx=player.x+(x-width/2)/zoom, wy=player.y-spriteHeight/2+(y-height/2)/zoom;
     return pickups.find(p=>!owned.has(p.index)&&Math.hypot(player.x-p.x,player.y-p.y)<=interactionRange*roomSettings.interaction&&Math.hypot(wx-p.x,wy-p.y)<=18);
   }
@@ -1610,7 +1613,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     playerJob=message.job||'citizen';detectiveOn=false;skillReadyAt=0;;
     paintOverlay.hidden=true;
     mafia=message.role==='mafia';
-    if(mafia)playSound(mafiaSound);
+    playSound(mafiaSound);
     allies=message.allies||[];
     tasks=message.tasks||[];
     done.clear();filledBins.clear();
@@ -2262,7 +2265,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const reportMark=new Image();
   reportMark.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEMAAABKCAYAAADgxem7AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAP+lSURBVHhe7ZpBbttADEW9aXuJLrsPUJ+iu16rOV57jiy67iIlDZH4or41MxJlI6N5wEMQmxpyfsZK3PoyGAwGg8FgMBjUchXfg/rYKYlBmKfjdipePn95f/v67fZVv588HbeNaxAmBHKql8p3cRGGao+L3TO7YdpL5IxhLH5zxCDOEoa/LEzlbGEsToNqnCkMehqQs4RRDEI5Qxi/xNUQjJ7DWNwfSvQaRtXLItJbGM2nAekpjNm9QW3lo4dB/25Qt/CRw1jcF9Q9FMIw9Qewi7s/QXHL4ptukCUqw1A3B7IWhKmbq2GxViYNYaibAmEL3XOtwew0XK/XaQt5rIWhYP/J5kD84rVmQWyyOA3qEazNZ+AMk034hayZijWghrAIwq45ApzJtL4IziM24ReyZijWMrH274+f02h54Pqm9UZwJrEJv5A1i2I9ymqzYT2sv4Ezibn3jCjWl67LhvWwGRScabIZv5g1Y9Zek/1SYT1wlmDzqVB8AdZsr5mw9XF+cFMQii/Cmu3xSSdjcxCKL8Sa7TEb1gPmT6EYBtas1UWzYT1grhTubhKfi8ZaZjasB8yUAi5YLRvMtBp7f6Jf8Vp1C2u9xBRwwXvaTckfY4OpWFNjC7HXER9LwAWj8c7sz8XBTKyptZZCrxR0w7Zg6deSN4+DmVBzby3sN7PESi/14XjzONiG4ZpC+ff7z95+6XjzONiO4WgokcR+aXjz5OGKpyS5Xwre/KDh7p6Sg/rtwpuz4VSoeRW3QAMpfIRJfTjePA5mYo24l9k/Mr98mgeCz4kPx5vjUCjWiBn4ScE+4Q8urXk4PgAOhmKNmMmrnYwQRO3/6aTjQ8QQTKwRs4nrH9GjGh+CBaFijZgNu7k+DR+CBaFijXgEGMhT7hWGb5QFoWKN+NRhj8Y3yoIwsU7sEv/kDQsAtbrJLvENsgBQrBW7o/pUqFY72R2+Obb5KNaL3eGbY5uPYr3YFbM/dNjmo1gvdoVvjG2cideIXeEbYxtn4jViV/jG2MaZeI3YFXFzrXYF22Ct3b03mf02abDrN2mDweAsXC7/AQWKwCi2rLIyAAAAAElFTkSuQmCC';
   let meeting=null;
-  function voteZoom(){return Math.min(baseCameraZoom*100/roomSettings.vision,width/505,height/510);}
+  function voteZoom(){return Math.min(baseCameraZoom*100/roomSettings.vision,width/(isMobile?460:505),height/(isMobile?(meeting?.seats?.size>10?470:430):510));}
   function beginVote(message){
     const now=performance.now();
     closeSettings();closeWardrobe();closeTable();closeMission(false);closeEmergency();
@@ -2477,7 +2480,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     // Camera follows the player: the player stays at the center of the screen.
     ctx.save();
     ctx.translate(width / 2, height / 2);
-    const zoom=meeting?.seats?voteZoom():baseCameraZoom*100/roomSettings.vision;
+    const zoom=meeting?.seats?voteZoom():cameraZoom();
     ctx.scale(zoom,zoom);
     const camera=meeting?.seats?voteCenter:{x:player.x,y:player.y-spriteHeight/2};
     ctx.translate(-camera.x,-camera.y);
@@ -2603,7 +2606,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(phase==='lobby'){drawBottomWallForeground();drawPickups(now);}
     ctx.restore();
     if(phase==='match'&&!meeting&&missionArrow.complete&&missionArrow.naturalWidth){
-      const zoom=baseCameraZoom*100/roomSettings.vision;
+      const zoom=cameraZoom();
       for(const obj of missionBins){
         if(!tasks.includes(obj.bin)||done.has(obj.bin))continue;
         const x=width/2+(obj.x-player.x)*zoom;
