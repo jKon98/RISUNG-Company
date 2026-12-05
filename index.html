@@ -948,23 +948,6 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const extraItems=['clue-marker.png','clue-wallet.png','clue-screw.png','clue-pin.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
   const bloodMask=document.createElement('canvas');bloodMask.width=420;bloodMask.height=175;
   clueArt[8].addEventListener('load',()=>bloodMask.getContext('2d').drawImage(clueArt[8],48,238,420,175,0,0,420,175));
-  const clueRing=document.createElement('canvas');
-  clueRing.width=76;clueRing.height=55;
-  const bloodRing=document.createElement('canvas');bloodRing.width=76;bloodRing.height=55;
-  clueArt[0].addEventListener('load',()=>{
-    const mask=document.createElement('canvas');mask.width=72;mask.height=51;
-    const ink=mask.getContext('2d');ink.drawImage(clueArt[0],26,5,54,38,0,0,72,51);
-    ink.globalCompositeOperation='source-in';ink.fillStyle='#ffe44d';ink.fillRect(0,0,72,51);
-    const ring=clueRing.getContext('2d');
-    for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)ring.drawImage(mask,x,y);
-  });
-  clueArt[7].addEventListener('load',()=>{
-    const mask=document.createElement('canvas');mask.width=72;mask.height=51;
-    const ink=mask.getContext('2d');ink.drawImage(clueArt[7],10,14,50,30,0,0,72,51);
-    ink.globalCompositeOperation='source-in';ink.fillStyle='#ffe44d';ink.fillRect(0,0,72,51);
-    const ring=bloodRing.getContext('2d');
-    for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)ring.drawImage(mask,x,y);
-  });
   const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound'),foundSound=document.getElementById('foundSound'),dingSound=document.getElementById('dingSound'),dripSound=document.getElementById('dripSound'),wrongSound=document.getElementById('wrongSound');
   const shoeParts=[[15,15,120,265],[225,15,135,265],[450,15,112,260],[600,15,155,273],[760,15,145,273]],shoeOrder=[0,1,2,3,4],shoeImgs=shoeParts.map(([x,y,w,h])=>{const img=document.createElement('canvas');img.width=w;img.height=h;return img;}),shoeMask=document.createElement('canvas');
   shoeMask.width=112;shoeMask.height=260;
@@ -2796,13 +2779,11 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,draw:()=>drawLocal(frame)}];
     if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
     if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){
-      const closest=nearestClue();
       for(const clue of clues){
         const red=clue.kind==='blood',foot=clue.kind==='footprint',img=clueArt[foot?9:red?7:0];
         if(!img.complete||!img.naturalWidth)continue;
         items.push({y:clue.y,order:-2,sight:true,draw:()=>{
           ctx.save();ctx.imageSmoothingEnabled=false;
-          if(clue===closest&&!foot)ctx.drawImage(red?bloodRing:clueRing,clue.x-38,clue.y-27,76,55);
           if(foot)ctx.drawImage(img,clue.x-36,clue.y-25,72,51);
           else ctx.drawImage(img,red?10:26,red?14:5,red?50:54,red?30:38,clue.x-36,clue.y-25,72,51);
           ctx.restore();
