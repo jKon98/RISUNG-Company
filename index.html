@@ -732,15 +732,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   function matchBlocked(x,y){
     if(!tileAt(x,y))return true;
     const t=matchTile,edges=edgeCells.get(Math.floor(y/t)*66+Math.floor(x/t))||[];
-    for(const e of edges){
-      const [ax,ay,bx,by]=e.line;
-      if(ax===bx){
-        if(Math.abs(x-ax)<footR&&y>=ay&&y<=by)return true;
-      }else{
-        const nx=Math.max(ax,Math.min(bx,x));
-        if(((x-nx)/23)**2+((y-ay)/footR)**2<1)return true;
-      }
-    }
+    for(const e of edges)if(segmentDistance(x,y,...e.line)<footR)return true;
     for(const obj of matchProps){
       if(Math.abs(x-obj.x)>obj.w/2+footR||y<obj.y-obj.h-footR||y>obj.y+footR)continue;
       if(obj.shape==='pond'){if(pondBlocked(obj,x,y))return true;continue;}
@@ -854,7 +846,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     if(horizontal)edge.line=[edge.x,y,edge.x+matchTile,y];
     else{
       const x=edge.x+(edge.side==='east'?matchTile:0);
-      edge.line=[x,edge.y,x,Math.max(edge.y+3,bounds.y+bounds.h)];
+      edge.line=[x,edge.y,x,edge.y+matchTile];
     }
     const row=edge.y/matchTile;
     if(!wallsByRow.has(row))wallsByRow.set(row,[]);
