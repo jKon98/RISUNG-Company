@@ -622,8 +622,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const interactionRange = 116;
   const matchTile=mapData.tile, matchGrid=mapData.grid, matchWidth=matchGrid[0].length*matchTile, matchHeight=matchGrid.length*matchTile;
   const matchProps=mapData.props,matchImages=mapImages,matchEdges=mapData.edges,pondOutline=mapData.pond,matchTiles=mapData.tiles,matchWalls=mapData.walls;
-  const doorSound=document.getElementById('doorSound'),doorGroups=new Map(),doorState=new Map();
-  for(const obj of matchProps)if(obj.door){if(!doorGroups.has(obj.door))doorGroups.set(obj.door,[]);doorGroups.get(obj.door).push(obj);}
+  const doorSound=document.getElementById('doorSound'),doors=matchProps.filter(obj=>obj.door),doorState=new Map();
   const groupY=new Map();
   for(const obj of matchProps)if(obj.group&&!groupY.has(obj.group))groupY.set(obj.group,obj.y);
   const groundGroups=new Map();
@@ -721,15 +720,18 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const img=assets[filledBins.has(obj.bin)?'filledBin':frame];
     if(!img?.complete||!img.naturalWidth)return;
     if(obj.door){
-      const open=doorState.get(obj.door)?.open||0;
+      const state=doorState.get(obj),open=state?.open||0,side=state?.side||1;
       ctx.save();
-      if(obj.doorSide==='v'){ctx.translate(obj.x,obj.y-obj.h/2);ctx.rotate(Math.PI/2);ctx.translate(0,-obj.h/2);}
-      else ctx.translate(obj.x,obj.y-obj.h);
-      if(obj.flipX)ctx.scale(-1,1);
-      for(let i=0;i<img.naturalWidth;i++){
-        const u=(i+.5)/img.naturalWidth,w=obj.w*(1-open*.53),x=-obj.w/2+i*w/img.naturalWidth;
-        ctx.drawImage(img,i,0,1,img.naturalHeight,x,-open*8*u,w/img.naturalWidth+.3,obj.h+open*17*u);
+      if(obj.doorSide==='v'){
+        const turn=obj.flipX?-1:1;
+        ctx.translate(obj.x,obj.y-obj.h/2-turn*obj.w/2);
+        ctx.transform(side*obj.w*open/img.naturalWidth,turn*obj.w*(1-open)/img.naturalWidth,side*3*(1-open)/img.naturalHeight,obj.h*open/img.naturalHeight,0,0);
+      }else{
+        const turn=obj.flipX?-1:1;
+        ctx.translate(obj.x-turn*obj.w/2,obj.y-obj.h);
+        ctx.transform(turn*obj.w*(1-open*.84)/img.naturalWidth,side*obj.h*.62*open/img.naturalWidth,0,obj.h/img.naturalHeight,0,0);
       }
+      ctx.drawImage(img,0,0);
       ctx.restore();return;
     }
     const draw=(x,y,w,h)=>obj.sw&&frame===obj.image?ctx.drawImage(img,obj.sx,obj.sy,obj.sw,obj.sh,x,y,w,h):ctx.drawImage(img,x,y,w,h);
@@ -2751,14 +2753,18 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(rugImg.complete&&rugImg.naturalWidth)ctx.drawImage(rugImg,rug.x-rug.w/2,rug.y-rug.h/2,rug.w,rug.h);
     }
     const walking=moving&&Math.hypot(player.x-oldX,player.y-oldY)>.001;
-    for(const [key,doors] of doorGroups){
-      const state=doorState.get(key)||{open:0,near:false};
-      const near=phase==='match'&&!meeting?.seats&&!dead&&doors.some(obj=>Math.hypot(player.x-obj.x,player.y-obj.doorY)<120);
-      const peerNear=phase==='match'&&[...remotePlayers.values()].some(peer=>!bodies.has(peer.id)&&doors.some(obj=>Math.hypot(peer.targetX-obj.x,peer.targetY-obj.doorY)<120));
+    for(const obj of doors){
+      const state=doorState.get(obj)||{open:0,near:false,side:1},y=obj.y-obj.h/2;
+      const near=phase==='match'&&!meeting?.seats&&!dead&&Math.hypot(player.x-obj.x,player.y-y)<120;
+      const peer=phase==='match'?[...remotePlayers.values()].find(peer=>!bodies.has(peer.id)&&Math.hypot(peer.targetX-obj.x,peer.targetY-y)<120):null;
       if(near&&!state.near){doorSound.currentTime=0;doorSound.play().catch(()=>{});}
+      if((near||peer)&&state.open===0){
+        const x=near?player.x:peer.targetX,pY=near?player.y:peer.targetY;
+        state.side=(obj.doorSide==='v'?x<obj.x:pY<y)?1:-1;
+      }
       state.near=near;
-      state.open=Math.max(0,Math.min(1,state.open+(near||peerNear?1:-1)*dt*3));
-      doorState.set(key,state);
+      state.open=Math.max(0,Math.min(1,state.open+(near||peer?1:-1)*dt*3));
+      doorState.set(obj,state);
     }
     const ground=phase==='match'?tileAt(player.x,player.y):'';
     const nextSound=walking&&!dead?(['yard','garden','court'].includes(ground)?grassSound:walkSound):null;

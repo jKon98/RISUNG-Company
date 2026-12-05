@@ -4,6 +4,7 @@
   const start=JSON.parse(JSON.stringify(mapData));
   const saved=localStorage.getItem('risungMapDraft');
   let data=saved?{...start,...JSON.parse(saved)}:JSON.parse(JSON.stringify(start));
+  data.props=data.props.filter(p=>typeof p.door!=='string');
   data.images||={};
   let edited=false;
   const draft=indexedDB.open('risungMapEditor',1);
@@ -13,9 +14,10 @@
     read.onsuccess=()=>{
       if(read.result&&!edited){
         data={...start,...read.result};selected=-1;selectedWall=-1;
+        const oldDoors=data.props.some(p=>typeof p.door==='string');
         const legacy=data.edges.some(edge=>edge.name==='glass'||edge.glass)||!!data.walls.glass;
         syncAssets();placed();fieldsUpdate();fit();
-        if(legacy)save();
+        if(legacy||oldDoors)save();
       }else if(edited||saved)draft.result.transaction('maps','readwrite').objectStore('maps').put(data,'map');
     };
   };
@@ -94,6 +96,7 @@
   }
   function syncAssets(){
     data.images||={};
+    data.props=data.props.filter(p=>typeof p.door!=='string');
     data.tiles={...start.tiles,...data.tiles};
     data.walls={...start.walls,...data.walls};
     for(const edge of data.edges)if(edge.name==='glass'||edge.glass){
@@ -155,9 +158,10 @@
     if(!img?.naturalWidth)return;
     ctx.save();
     if(obj.doorSide==='v'){
-      ctx.translate(obj.x,obj.y-obj.h/2);ctx.rotate(Math.PI/2);
-      if(obj.flipX)ctx.scale(-1,1);
-      ctx.drawImage(img,-obj.w/2,-obj.h/2,obj.w,obj.h);
+      const turn=obj.flipX?-1:1;
+      ctx.translate(obj.x,obj.y-obj.h/2-turn*obj.w/2);
+      ctx.transform(0,turn*obj.w/img.naturalWidth,3/img.naturalHeight,0,0,0);
+      ctx.drawImage(img,0,0);
       ctx.restore();return;
     }
     if(obj.flipX){ctx.translate(obj.x,obj.y);ctx.scale(-1,1);}
@@ -383,6 +387,8 @@
     for(const input of fields)input.value=p[input.dataset.field]??0;
     document.getElementById('ground').checked=!!p.ground;
     document.getElementById('flipX').checked=!!p.flipX;
+    document.getElementById('placedDoorSide').hidden=!p.door;
+    if(p.door)document.getElementById('placedDoorSideValue').value=p.doorSide||'h';
     document.getElementById('shape').value=p.shape||'rect';
     const model=p.model||p.image;
     document.getElementById('modelName').value=model;
@@ -440,8 +446,9 @@
     for(const button of document.querySelectorAll('#tools button'))button.classList.toggle('active',button.dataset.tool===tool);
     document.getElementById('tilePane').hidden=tool!=='tile';
     document.getElementById('spritePane').hidden=tool!=='sprite';
+    document.getElementById('doorPane').hidden=tool!=='door';
     document.getElementById('wallPane').hidden=tool!=='wall';
-    view.style.cursor=tool==='pan'?'grab':tool==='sprite'||tool==='tile'||tool==='wall'?'crosshair':'default';
+    view.style.cursor=tool==='pan'?'grab':tool==='sprite'||tool==='door'||tool==='tile'||tool==='wall'?'crosshair':'default';
     redraw();
   }
   function tiles(){
@@ -489,7 +496,7 @@
     for(let i=items.length-1;i>=0;i--){
       const {p,i:idx}=items[i];
       if(p.doorSide==='v'){
-        if(x>=p.x-p.h/2&&x<=p.x+p.h/2&&y>=p.y-p.h/2-p.w/2&&y<=p.y-p.h/2+p.w/2)return idx;
+        if(Math.abs(x-p.x)<Math.max(8/zoom,3)&&y>=p.y-p.h/2-p.w/2&&y<=p.y-p.h/2+p.w/2)return idx;
       }else if(x>=p.x-p.w/2&&x<=p.x+p.w/2&&y>=p.y-p.h&&y<=p.y)return idx;
     }
     return -1;
@@ -571,6 +578,11 @@
       history();selectedWall=-1;paintTile(p.x,p.y);drag={kind:'tile'};save();return;
     }
     if(tool==='wall'){chooseWall(p.x,p.y);return;}
+    if(tool==='door'){
+      const h=data.tile;
+      history();data.props.push({image:'Door',x:Math.round(p.x),y:Math.round(p.y+h/2),w:h,h,solid:0,depth:0,door:true,doorSide:document.getElementById('doorSide').value,flipX:document.getElementById('doorFlip').checked});
+      selected=data.props.length-1;selectedWall=-1;save();return;
+    }
     if(tool==='sprite'){
       if(!sprite)return;
       const attach=document.getElementById('wallAttach').checked||sprite.image==='LobbyWindow';
@@ -678,6 +690,10 @@
   document.getElementById('undo').addEventListener('click',()=>restore(undoStack,redoStack));
   document.getElementById('redo').addEventListener('click',()=>restore(redoStack,undoStack));
   document.getElementById('allModel').addEventListener('change',fieldsUpdate);
+  document.getElementById('placedDoorSideValue').addEventListener('change',event=>{
+    if(selected<0)return;
+    history();data.props[selected].doorSide=event.target.value;save();
+  });
   document.getElementById('modelName').addEventListener('change',event=>{
     if(selected<0||!event.target.value.trim())return;
     history();for(const p of targets())p.model=event.target.value.trim();save();
