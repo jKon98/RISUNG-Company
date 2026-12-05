@@ -387,7 +387,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 <button id="caseTab" hidden aria-label="탐정 클립보드"><img src="/clue-board.png" alt=""></button>
 <div id="caseOverlay" hidden><canvas id="caseCanvas" width="480" height="500"></canvas></div>
 <div id="inspectOverlay" hidden><canvas id="inspectCanvas" width="900" height="600"></canvas><button id="closeInspect" aria-label="흔적 조사 닫기">×</button></div>
-<audio id="shocked1Sound" src="/Shocked1.mp3" preload="auto"></audio><audio id="conanSound" src="/Conan.mp3" preload="auto"></audio><audio id="pageFlipSound" src="/PageFlip.mp3" preload="auto"></audio><audio id="foundSound" src="/Found.mp3" preload="auto"></audio><audio id="dingSound" src="/Ding.mp3" preload="auto"></audio><audio id="dripSound" src="/Drip.mp3" preload="auto"></audio>
+<audio id="shocked1Sound" src="/Shocked1.mp3" preload="auto"></audio><audio id="conanSound" src="/Conan.mp3" preload="auto"></audio><audio id="pageFlipSound" src="/PageFlip.mp3" preload="auto"></audio><audio id="foundSound" src="/Found.mp3" preload="auto"></audio><audio id="dingSound" src="/Ding.mp3" preload="auto"></audio><audio id="dripSound" src="/Drip.mp3" preload="auto"></audio><audio id="wrongSound" src="/Wrong.mp3" preload="auto"></audio>
 <div id="matchFade"><div id="roleCard"><strong id="roleName"></strong><span id="roleCount" hidden></span><canvas id="rolePortrait" width="900" height="230"></canvas></div></div>
 <script>
 (() => {
@@ -961,12 +961,12 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     if(inputLocked()||bodies.has(multiplayer.id)||phase!=='match')return;
     if(playerJob==='detective'){
       const clue=nearestClue();
-      if(clue){activeClue=clue;inspectFound.clear();for(let i=itemOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[itemOrder[i],itemOrder[j]]=[itemOrder[j],itemOrder[i]];}for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;bloodStage=0;bloodAt=performance.now();bloodDrop=null;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
+      if(clue){activeClue=clue;shoeDrag=-1;shoePick=-1;if(clue.kind==='footprint')for(let i=shoeOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shoeOrder[i],shoeOrder[j]]=[shoeOrder[j],shoeOrder[i]];}inspectFound.clear();for(let i=itemOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[itemOrder[i],itemOrder[j]]=[itemOrder[j],itemOrder[i]];}for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;bloodStage=0;bloodAt=performance.now();bloodDrop=null;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
     }else if(playerJob==='sheriff')kill();
   }
   const caseTab=document.getElementById('caseTab'),caseOverlay=document.getElementById('caseOverlay'),caseCanvas=document.getElementById('caseCanvas'),caseCtx=caseCanvas.getContext('2d');
   const inspectOverlay=document.getElementById('inspectOverlay'),inspectCanvas=document.getElementById('inspectCanvas'),inspectCtx=inspectCanvas.getContext('2d');
-  const clueArt=['clue.png','clue-shirt.png','clue-glass.png','clue-items.png','clue-board.png','clue-page.png','clue-close.png','clue-blood.png','blood-kit.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
+  const clueArt=['clue.png','clue-shirt.png','clue-glass.png','clue-items.png','clue-board.png','clue-page.png','clue-close.png','clue-blood.png','blood-kit.png','clue-footprint.png','clue-shoes.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
   const extraItems=['clue-marker.png','clue-wallet.png','clue-screw.png','clue-pin.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
   const bloodMask=document.createElement('canvas');bloodMask.width=420;bloodMask.height=175;
   clueArt[8].addEventListener('load',()=>bloodMask.getContext('2d').drawImage(clueArt[8],48,238,420,175,0,0,420,175));
@@ -987,9 +987,29 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const ring=bloodRing.getContext('2d');
     for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)ring.drawImage(mask,x,y);
   });
-  const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound'),foundSound=document.getElementById('foundSound'),dingSound=document.getElementById('dingSound'),dripSound=document.getElementById('dripSound');
+  const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound'),foundSound=document.getElementById('foundSound'),dingSound=document.getElementById('dingSound'),dripSound=document.getElementById('dripSound'),wrongSound=document.getElementById('wrongSound');
+  const shoeParts=[[15,15,120,265],[225,15,135,265],[450,15,112,260],[612,15,145,273],[770,15,125,273]],shoeOrder=[0,1,2,3,4],shoeMask=document.createElement('canvas');
+  shoeMask.width=112;shoeMask.height=260;
+  clueArt[10].addEventListener('load',()=>{
+    const c=shoeMask.getContext('2d');
+    c.drawImage(clueArt[10],...shoeParts[2],0,0,112,260);
+    const pixels=c.getImageData(0,0,112,260),data=pixels.data;
+    for(let y=0;y<260;y++){
+      let left=112,right=-1;
+      for(let x=0;x<112;x++){
+        const i=(y*112+x)*4;
+        if(data[i+3]>100&&Math.max(data[i],data[i+1],data[i+2])<145){left=Math.min(left,x);right=x;}
+      }
+      for(let x=0;x<112;x++){
+        const i=(y*112+x)*4;
+        data[i]=0;data[i+1]=0;data[i+2]=0;data[i+3]=x>=left&&x<=right?255:0;
+      }
+    }
+    c.putImageData(pixels,0,0);
+  });
   const casePlayers=[],inspectFound=new Set(),casePaper={x:152,y:77},casePortrait={x:164,y:76},caseName={x:232,y:203},casePercent={x:232,y:284},itemParts=[[clueArt[3],12,89,70,70],[clueArt[3],103,87,100,96],[clueArt[3],230,27,76,55],[clueArt[3],225,104,98,80],[extraItems[0],0,0,124,106],[extraItems[1],0,0,96,85],[extraItems[2],0,0,62,84],[extraItems[3],0,0,48,60]],itemOrder=[0,1,2,3,4,5,6,7],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
   let caseIndex=0,caseAnim=null,caseOpenAt=0,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,bloodStage=0,bloodAt=0,bloodDrop=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
+  let shoeDrag=-1,shoePick=-1,shoeX=0,shoeY=0;
   function fitInspect(){
     inspectCanvas.width=window.innerWidth;inspectCanvas.height=window.innerHeight;
     inspectScale=Math.min(inspectCanvas.width/900,inspectCanvas.height/600);
@@ -998,7 +1018,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   window.addEventListener('resize',()=>{if(!inspectOverlay.hidden)fitInspect();});
   function closeInspect(){
     if(glassId!==null&&inspectCanvas.hasPointerCapture(glassId))inspectCanvas.releasePointerCapture(glassId);
-    inspectOverlay.hidden=true;activeClue=null;glassId=null;inspectFlash=null;bloodDrop=null;bloodStage=0;
+    inspectOverlay.hidden=true;activeClue=null;glassId=null;inspectFlash=null;bloodDrop=null;bloodStage=0;shoeDrag=-1;shoePick=-1;
   }
   document.getElementById('closeInspect').addEventListener('click',closeInspect);
   function drawCase(){
@@ -1076,9 +1096,30 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     if(bloodStage===5&&now-bloodAt>=900){finishInspect();return;}
     requestAnimationFrame(drawInspect);
   }
+  function drawShoe(){
+    if(inspectOverlay.hidden)return;
+    const c=inspectCtx,art=clueArt[10];
+    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,inspectCanvas.width,inspectCanvas.height);
+    c.setTransform(inspectScale,0,0,inspectScale,inspectX,inspectY);
+    c.fillStyle='#e8dfcf';c.fillRect(0,0,900,600);
+    c.fillStyle='#241c18';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText('같은 신발을 발자국 위로 끌어 놓으세요',450,58);
+    c.fillStyle='#c8b9a3';c.fillRect(358,95,184,270);
+    if(shoePick>=0&&art.complete&&art.naturalWidth)c.drawImage(art,...shoeParts[shoePick],397,115,106,240);
+    else c.drawImage(shoeMask,397,115,106,240);
+    if(art.complete&&art.naturalWidth){
+      for(let i=0;i<5;i++){
+        const x=150+i*150;
+        c.fillStyle='#fff';c.fillRect(x-60,397,120,180);
+        if(i!==shoeDrag)c.drawImage(art,...shoeParts[shoeOrder[i]],x-49,407,98,160);
+      }
+      if(shoeDrag>=0)c.drawImage(art,...shoeParts[shoeOrder[shoeDrag]],shoeX-49,shoeY-80,98,160);
+    }
+    requestAnimationFrame(drawInspect);
+  }
   function drawInspect(now){
     if(inspectOverlay.hidden)return;
     if(activeClue?.kind==='blood'){drawBlood(now);return;}
+    if(activeClue?.kind==='footprint'){drawShoe();return;}
     const c=inspectCtx,shirt=clueArt[1],glass=clueArt[2],dt=Math.min(50,now-(inspectAt||now));inspectAt=now;
     glassX+=(glassTargetX-glassX)*Math.min(1,dt/85);glassY+=(glassTargetY-glassY)*Math.min(1,dt/85);
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,inspectCanvas.width,inspectCanvas.height);
@@ -1109,10 +1150,10 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     }
     requestAnimationFrame(drawInspect);
   }
-  inspectCanvas.addEventListener('pointerdown',event=>{if(activeClue?.kind==='blood'&&isMobile){if(bloodStage===1){bloodStage=2;bloodAt=performance.now();}else if(bloodStage===2&&!bloodDrop){bloodStage=3;bloodDrop={x:glassX,y:glassY-10,last:glassY+5,at:performance.now(),to:Math.min(540,glassY+125)};playSound(dripSound);}return;}const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;glassId=event.pointerId;inspectCanvas.setPointerCapture(event.pointerId);if(activeClue?.kind==='blood'){glassX=x;glassY=y;if(bloodStage===0)bloodStage=1;else if(bloodStage===2&&!bloodDrop){bloodStage=3;bloodDrop={x,y,last:y+15,at:performance.now(),to:Math.min(540,y+135)};playSound(dripSound);}return;}glassDx=glassX-x;glassDy=glassY-y;});
-  inspectCanvas.addEventListener('pointermove',event=>{if(activeClue?.kind==='blood'){if(isMobile)return;const r=inspectCanvas.getBoundingClientRect();glassX=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale;glassY=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;return;}if(event.pointerId!==glassId)return;const r=inspectCanvas.getBoundingClientRect();glassTargetX=Math.max(50,Math.min(850,((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale+glassDx));glassTargetY=Math.max(70,Math.min(515,((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale+glassDy));});
-  inspectCanvas.addEventListener('pointerup',event=>{if(event.pointerId!==glassId)return;if(activeClue?.kind==='blood'){if(bloodStage===1){const x=Math.floor((glassX-80)*420/470),y=Math.floor((glassY-245)*175/205);bloodStage=x>=0&&x<420&&y>=0&&y<175&&bloodMask.getContext('2d').getImageData(x,y,1,1).data[3]>20?2:0;}else if(bloodStage===3)bloodStage=2;}glassId=null;});
-  inspectCanvas.addEventListener('pointercancel',event=>{if(event.pointerId===glassId)glassId=null;});
+  inspectCanvas.addEventListener('pointerdown',event=>{if(activeClue?.kind==='footprint'){if(shoePick>=0)return;const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale,i=Math.round((x-150)/150);if(i>=0&&i<5&&Math.abs(x-(150+i*150))<=60&&y>=397&&y<=577){shoeDrag=i;shoeX=x;shoeY=y;glassId=event.pointerId;inspectCanvas.setPointerCapture(event.pointerId);}return;}if(activeClue?.kind==='blood'&&isMobile){if(bloodStage===1){bloodStage=2;bloodAt=performance.now();}else if(bloodStage===2&&!bloodDrop){bloodStage=3;bloodDrop={x:glassX,y:glassY-10,last:glassY+5,at:performance.now(),to:Math.min(540,glassY+125)};playSound(dripSound);}return;}const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;glassId=event.pointerId;inspectCanvas.setPointerCapture(event.pointerId);if(activeClue?.kind==='blood'){glassX=x;glassY=y;if(bloodStage===0)bloodStage=1;else if(bloodStage===2&&!bloodDrop){bloodStage=3;bloodDrop={x,y,last:y+15,at:performance.now(),to:Math.min(540,y+135)};playSound(dripSound);}return;}glassDx=glassX-x;glassDy=glassY-y;});
+  inspectCanvas.addEventListener('pointermove',event=>{if(activeClue?.kind==='footprint'){if(event.pointerId===glassId&&shoeDrag>=0){const r=inspectCanvas.getBoundingClientRect();shoeX=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale;shoeY=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;}return;}if(activeClue?.kind==='blood'){if(isMobile)return;const r=inspectCanvas.getBoundingClientRect();glassX=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale;glassY=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;return;}if(event.pointerId!==glassId)return;const r=inspectCanvas.getBoundingClientRect();glassTargetX=Math.max(50,Math.min(850,((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale+glassDx));glassTargetY=Math.max(70,Math.min(515,((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale+glassDy));});
+  inspectCanvas.addEventListener('pointerup',event=>{if(activeClue?.kind==='footprint'){if(event.pointerId!==glassId||shoeDrag<0)return;const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;if(Math.abs(x-450)<100&&y>105&&y<365){shoePick=shoeOrder[shoeDrag];const clue=activeClue;if(shoePick===2){playSound(dingSound);setTimeout(()=>{if(activeClue===clue)finishInspect();},700);}else{playSound(wrongSound);setTimeout(()=>{if(activeClue===clue)shoePick=-1;},650);}}shoeDrag=-1;glassId=null;return;}if(event.pointerId!==glassId)return;if(activeClue?.kind==='blood'){if(bloodStage===1){const x=Math.floor((glassX-80)*420/470),y=Math.floor((glassY-245)*175/205);bloodStage=x>=0&&x<420&&y>=0&&y<175&&bloodMask.getContext('2d').getImageData(x,y,1,1).data[3]>20?2:0;}else if(bloodStage===3)bloodStage=2;}glassId=null;});
+  inspectCanvas.addEventListener('pointercancel',event=>{if(event.pointerId===glassId){glassId=null;shoeDrag=-1;}});
   function reportTarget(){
     if(inputLocked())return;
     if(meeting||phase!=='match'||matchStartFadeAt>=0||bodies.has(multiplayer.id))return;
@@ -1183,7 +1224,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
           const now=performance.now(),last=clueLast.get(peer.id),dist=Math.hypot(peer.x-existing.targetX,peer.y-existing.targetY);
           if(dist>1&&dist<120){
             if(last&&now>=last.next&&Math.hypot(peer.x-last.x,peer.y-last.y)>220){
-              if(clues.length<4&&Math.random()<.6)clues.push({id:peer.id,key:++clueSeq,x:existing.targetX,y:existing.targetY,kind:Math.random()<.5?'blood':'shirt'});
+              if(clues.length<4&&Math.random()<.6)clues.push({id:peer.id,key:++clueSeq,x:existing.targetX,y:existing.targetY,kind:['blood','shirt','footprint'][Math.floor(Math.random()*3)]});
               clueLast.set(peer.id,{x:peer.x,y:peer.y,next:now+20000+Math.random()*40000});
             }else if(!last)clueLast.set(peer.id,{x:peer.x,y:peer.y,next:now+20000+Math.random()*40000});
           }
@@ -1919,7 +1960,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     buttonClickSound.volume = sfxVolume;
     emergencySound.volume = sfxVolume;
     reportSound.volume = sfxVolume;
-    shocked1Sound.volume=sfxVolume;conanSound.volume=sfxVolume;pageFlipSound.volume=sfxVolume;foundSound.volume=sfxVolume;dingSound.volume=sfxVolume;dripSound.volume=sfxVolume;
+    shocked1Sound.volume=sfxVolume;conanSound.volume=sfxVolume;pageFlipSound.volume=sfxVolume;foundSound.volume=sfxVolume;dingSound.volume=sfxVolume;dripSound.volume=sfxVolume;wrongSound.volume=sfxVolume;
     deathSound.volume = sfxVolume;
     mafiaSound.volume=sfxVolume;mafiaWinSound.volume=sfxVolume;innocentWinSound.volume=sfxVolume;
     grassSound.volume = sfxVolume;
@@ -2762,7 +2803,20 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,draw:()=>drawLocal(frame)}];
     if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
-    if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){const closest=nearestClue();for(const clue of clues){const red=clue.kind==='blood',img=clueArt[red?7:0];if(!img.complete||!img.naturalWidth)continue;items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;if(clue===closest)ctx.drawImage(red?bloodRing:clueRing,clue.x-38,clue.y-27,76,55);ctx.drawImage(img,red?10:26,red?14:5,red?50:54,red?30:38,clue.x-36,clue.y-25,72,51);ctx.restore();}});}}
+    if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){
+      const closest=nearestClue();
+      for(const clue of clues){
+        const red=clue.kind==='blood',foot=clue.kind==='footprint',img=clueArt[foot?9:red?7:0];
+        if(!img.complete||!img.naturalWidth)continue;
+        items.push({y:clue.y,order:-2,sight:true,draw:()=>{
+          ctx.save();ctx.imageSmoothingEnabled=false;
+          if(clue===closest)ctx.drawImage(red?bloodRing:clueRing,clue.x-38,clue.y-27,76,55);
+          if(foot)ctx.drawImage(img,clue.x-36,clue.y-25,72,51);
+          else ctx.drawImage(img,red?10:26,red?14:5,red?50:54,red?30:38,clue.x-36,clue.y-25,72,51);
+          ctx.restore();
+        }});
+      }
+    }
     if(!dead&&!meeting?.seats)followPet(items,multiplayer.id,pet,player.x,player.y,player.facing,dt,now);
     if(phase==='match'){
       if(deathSprite.complete&&deathSprite.naturalWidth){
