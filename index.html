@@ -988,24 +988,26 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)ring.drawImage(mask,x,y);
   });
   const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound'),foundSound=document.getElementById('foundSound'),dingSound=document.getElementById('dingSound'),dripSound=document.getElementById('dripSound'),wrongSound=document.getElementById('wrongSound');
-  const shoeParts=[[15,15,120,265],[225,15,135,265],[450,15,112,260],[612,15,145,273],[770,15,125,273]],shoeOrder=[0,1,2,3,4],shoeMask=document.createElement('canvas');
+  const shoeParts=[[15,15,120,265],[225,15,135,265],[450,15,112,260],[600,15,155,273],[760,15,145,273]],shoeOrder=[0,1,2,3,4],shoeImgs=shoeParts.map(([x,y,w,h])=>{const img=document.createElement('canvas');img.width=w;img.height=h;return img;}),shoeMask=document.createElement('canvas');
   shoeMask.width=112;shoeMask.height=260;
   clueArt[10].addEventListener('load',()=>{
-    const c=shoeMask.getContext('2d');
-    c.drawImage(clueArt[10],...shoeParts[2],0,0,112,260);
-    const pixels=c.getImageData(0,0,112,260),data=pixels.data;
-    for(let y=0;y<260;y++){
-      let left=112,right=-1;
-      for(let x=0;x<112;x++){
-        const i=(y*112+x)*4;
-        if(data[i+3]>100&&Math.max(data[i],data[i+1],data[i+2])<145){left=Math.min(left,x);right=x;}
+    for(let n=0;n<5;n++){
+      const c=shoeImgs[n].getContext('2d'),[x,y,w,h]=shoeParts[n];
+      c.drawImage(clueArt[10],x,y,w,h,0,0,w,h);
+      const pixels=c.getImageData(0,0,w,h),data=pixels.data;
+      for(let row=0;row<h;row++){
+        let left=w,right=-1;
+        for(let col=0;col<w;col++){
+          const i=(row*w+col)*4;
+          if(data[i+3]>100&&Math.max(data[i],data[i+1],data[i+2])<[245,220,170,185,185][n]){left=Math.min(left,col);right=col;}
+        }
+        for(let col=0;col<w;col++)if(col<left||col>right)data[(row*w+col)*4+3]=0;
       }
-      for(let x=0;x<112;x++){
-        const i=(y*112+x)*4;
-        data[i]=0;data[i+1]=0;data[i+2]=0;data[i+3]=x>=left&&x<=right?255:0;
-      }
+      c.putImageData(pixels,0,0);
     }
-    c.putImageData(pixels,0,0);
+    const c=shoeMask.getContext('2d');
+    c.drawImage(shoeImgs[2],0,0);
+    c.globalCompositeOperation='source-in';c.fillStyle='#000';c.fillRect(0,0,112,260);
   });
   const casePlayers=[],inspectFound=new Set(),casePaper={x:152,y:77},casePortrait={x:164,y:76},caseName={x:232,y:203},casePercent={x:232,y:284},itemParts=[[clueArt[3],12,89,70,70],[clueArt[3],103,87,100,96],[clueArt[3],230,27,76,55],[clueArt[3],225,104,98,80],[extraItems[0],0,0,124,106],[extraItems[1],0,0,96,85],[extraItems[2],0,0,62,84],[extraItems[3],0,0,48,60]],itemOrder=[0,1,2,3,4,5,6,7],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
   let caseIndex=0,caseAnim=null,caseOpenAt=0,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,bloodStage=0,bloodAt=0,bloodDrop=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
@@ -1098,21 +1100,18 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   function drawShoe(){
     if(inspectOverlay.hidden)return;
-    const c=inspectCtx,art=clueArt[10];
+    const c=inspectCtx,show=(img,x,y)=>{const w=img.width*160/img.height;c.drawImage(img,x-w/2,y-80,w,160);};
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,inspectCanvas.width,inspectCanvas.height);
     c.setTransform(inspectScale,0,0,inspectScale,inspectX,inspectY);
-    c.fillStyle='#e8dfcf';c.fillRect(0,0,900,600);
-    c.fillStyle='#241c18';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText('같은 신발을 발자국 위로 끌어 놓으세요',450,58);
-    c.fillStyle='#c8b9a3';c.fillRect(358,95,184,270);
-    if(shoePick>=0&&art.complete&&art.naturalWidth)c.drawImage(art,...shoeParts[shoePick],397,115,106,240);
-    else c.drawImage(shoeMask,397,115,106,240);
-    if(art.complete&&art.naturalWidth){
+    c.fillStyle='#fff';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText('같은 신발을 발자국 위로 끌어 놓으세요',450,58);
+    if(shoePick>=0)show(shoeImgs[shoePick],450,235);
+    else{c.save();c.shadowColor='#fff';c.shadowBlur=8;show(shoeMask,450,235);c.restore();}
+    if(clueArt[10].complete&&clueArt[10].naturalWidth){
       for(let i=0;i<5;i++){
         const x=150+i*150;
-        c.fillStyle='#fff';c.fillRect(x-60,397,120,180);
-        if(i!==shoeDrag)c.drawImage(art,...shoeParts[shoeOrder[i]],x-49,407,98,160);
+        if(i!==shoeDrag)show(shoeImgs[shoeOrder[i]],x,487);
       }
-      if(shoeDrag>=0)c.drawImage(art,...shoeParts[shoeOrder[shoeDrag]],shoeX-49,shoeY-80,98,160);
+      if(shoeDrag>=0)show(shoeImgs[shoeOrder[shoeDrag]],shoeX,shoeY);
     }
     requestAnimationFrame(drawInspect);
   }
@@ -2810,7 +2809,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         if(!img.complete||!img.naturalWidth)continue;
         items.push({y:clue.y,order:-2,sight:true,draw:()=>{
           ctx.save();ctx.imageSmoothingEnabled=false;
-          if(clue===closest)ctx.drawImage(red?bloodRing:clueRing,clue.x-38,clue.y-27,76,55);
+          if(clue===closest&&!foot)ctx.drawImage(red?bloodRing:clueRing,clue.x-38,clue.y-27,76,55);
           if(foot)ctx.drawImage(img,clue.x-36,clue.y-25,72,51);
           else ctx.drawImage(img,red?10:26,red?14:5,red?50:54,red?30:38,clue.x-36,clue.y-25,72,51);
           ctx.restore();
