@@ -225,8 +225,6 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 #caseOverlay{z-index:78}
 #caseOverlay canvas,#inspectOverlay canvas{display:block;width:min(96vw,150vh,900px);height:auto;max-height:94vh;object-fit:contain;image-rendering:pixelated;touch-action:none}
 #caseOverlay canvas{width:min(94vw,90vh,700px);max-height:none}
-#caseTools{position:fixed;z-index:1;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font:14px sans-serif;color:#fff}
-#caseTools button{border:2px solid #eee;border-radius:7px;background:#25211e;color:#fff;padding:9px 14px;font:inherit;touch-action:manipulation}
 #inspectOverlay canvas{width:100vw;height:100dvh;max-height:none;object-fit:fill}
 #matchFade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:100;display:grid;place-items:center}
 #roleCard{display:grid;justify-items:center;opacity:0;color:#56ed86}
@@ -386,7 +384,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 </div><p id="voteResult"></p></div></div>
 <div id="voteWinner" hidden></div>
 <button id="caseTab" hidden aria-label="탐정 클립보드"><img src="/clue-board.png" alt=""></button>
-<div id="caseOverlay" hidden><canvas id="caseCanvas" width="480" height="500"></canvas><div id="caseTools"><button id="copyCaseLayout" type="button">배치 좌표 복사</button><span id="caseCopyStatus"></span></div></div>
+<div id="caseOverlay" hidden><canvas id="caseCanvas" width="480" height="500"></canvas></div>
 <div id="inspectOverlay" hidden><canvas id="inspectCanvas" width="900" height="600"></canvas><button id="closeInspect" aria-label="흔적 조사 닫기">×</button></div>
 <audio id="shocked1Sound" src="/Shocked1.mp3" preload="auto"></audio><audio id="conanSound" src="/Conan.mp3" preload="auto"></audio><audio id="pageFlipSound" src="/PageFlip.mp3" preload="auto"></audio><audio id="foundSound" src="/Found.mp3" preload="auto"></audio>
 <div id="matchFade"><div id="roleCard"><strong id="roleName"></strong><span id="roleCount" hidden></span><canvas id="rolePortrait" width="900" height="230"></canvas></div></div>
@@ -978,8 +976,8 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)ring.drawImage(mask,x,y);
   });
   const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound'),foundSound=document.getElementById('foundSound');
-  const casePlayers=[],inspectFound=new Set(),itemParts=[[12,89,70,70],[103,87,100,96],[230,27,76,55],[225,104,98,80]],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
-  let caseIndex=0,caseAnim=null,caseOpenAt=0,caseDrag=null,caseDragId=null,casePaper={x:159,y:106},casePortrait={x:174,y:112},caseName={x:234,y:241},casePercent={x:240,y:340},inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
+  const casePlayers=[],inspectFound=new Set(),casePaper={x:152,y:77},casePortrait={x:164,y:76},caseName={x:232,y:203},casePercent={x:232,y:284},itemParts=[[12,89,70,70],[103,87,100,96],[230,27,76,55],[225,104,98,80]],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
+  let caseIndex=0,caseAnim=null,caseOpenAt=0,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
   function fitInspect(){
     inspectCanvas.width=window.innerWidth;inspectCanvas.height=window.innerHeight;
     inspectScale=Math.min(inspectCanvas.width/900,inspectCanvas.height/600);
@@ -1028,21 +1026,6 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const r=caseCanvas.getBoundingClientRect(),x=(event.clientX-r.left)*480/r.width,y=(event.clientY-r.top)*500/r.height;
     if(x>407&&y<78){closeCase();return;}
     if(y>230&&y<315&&((x>4&&x<93)||(x>410&&x<480))&&casePlayers.length){caseIndex=(caseIndex+(x<120?-1:1)+casePlayers.length)%casePlayers.length;caseAnim=null;playSound(pageFlipSound);drawCase();}
-    if(!casePlayers[caseIndex])return;
-    caseDrag=y>=300&&y<=365&&x>=165&&x<=315?casePercent:y>=220&&y<=255&&x>=150&&x<=320?caseName:x>=casePortrait.x&&x<=casePortrait.x+132&&y>=casePortrait.y&&y<=casePortrait.y+105?casePortrait:x>=casePaper.x&&x<=casePaper.x+150&&y>=casePaper.y&&y<=casePaper.y+140?casePaper:null;
-    if(!caseDrag)return;
-    caseDragId=event.pointerId;caseCanvas.setPointerCapture(caseDragId);caseDrag.dx=x-caseDrag.x;caseDrag.dy=y-caseDrag.y;event.preventDefault();
-  });
-  caseCanvas.addEventListener('pointermove',event=>{
-    if(caseDragId!==event.pointerId||!caseDrag)return;
-    const r=caseCanvas.getBoundingClientRect();caseDrag.x=(event.clientX-r.left)*480/r.width-caseDrag.dx;caseDrag.y=(event.clientY-r.top)*500/r.height-caseDrag.dy;drawCase();event.preventDefault();
-  });
-  caseCanvas.addEventListener('pointerup',event=>{if(caseDragId===event.pointerId){caseDrag=null;caseDragId=null;}});
-  caseCanvas.addEventListener('pointercancel',()=>{caseDrag=null;caseDragId=null;});
-  document.getElementById('copyCaseLayout').addEventListener('click',async()=>{
-    const data=JSON.stringify({paper:casePaper,portrait:casePortrait,nickname:caseName,percent:casePercent});
-    try{await navigator.clipboard.writeText(data);document.getElementById('caseCopyStatus').textContent='복사됐습니다. 채팅에 붙여넣어 주세요.';}
-    catch{window.prompt('배치 좌표를 복사하세요',data);}
   });
   function drawInspect(now){
     if(inspectOverlay.hidden)return;
