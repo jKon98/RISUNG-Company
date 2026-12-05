@@ -947,13 +947,17 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const bodies=new Map(),tracks=new Map(),clues=[],clueLast=new Map(),caseProgress=new Map();
   let mafia=false,playerJob='citizen',skillId=null,allies=[],killAt=0,stepId=0,clueSeq=0,activeClue=null;
   const skillCooldown=12000;
+  function inputLocked(){
+    return !gameActive||!!meeting||!!pendingMatch||!!resultScreen||matchStartFadeAt>=0||deathAt!==null||requested!==null||!voteScene.hidden||!voteWinner.hidden||!paintOverlay.hidden||!missionOverlay.hidden||!inspectOverlay.hidden||!caseOverlay.hidden||!emergencyPanel.hidden||!emergencyAlert.hidden||emergencyTimer!==null||!fitPanel.hidden||settingsOverlay.classList.contains('open')||wardrobeOverlay.classList.contains('open')||rewardOverlay.classList.contains('open')||tableOverlay.classList.contains('open');
+  }
   function nearestClue(){
+    if(inputLocked())return;
     let hit=null,range=interactionRange*roomSettings.interaction;
     for(const clue of clues){const dist=Math.hypot(player.x-clue.x,player.y-clue.y);if(dist<=range&&!wallBetween(player.x,player.y,clue.x,clue.y)){hit=clue;range=dist;}}
     return hit;
   }
   function useSkill(){
-    if(meeting||bodies.has(multiplayer.id)||phase!=='match'||matchStartFadeAt>=0||!inspectOverlay.hidden||!caseOverlay.hidden||!emergencyPanel.hidden||!emergencyAlert.hidden||emergencyTimer!==null||settingsOverlay.classList.contains('open'))return;
+    if(inputLocked()||bodies.has(multiplayer.id)||phase!=='match')return;
     if(playerJob==='detective'){
       const clue=nearestClue();
       if(clue){activeClue=clue;inspectFound.clear();for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
@@ -1007,7 +1011,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 
   }
   function openCase(id){
-    if(playerJob!=='detective'||!gameActive||meeting||bodies.has(multiplayer.id))return;
+    if(inputLocked()||playerJob!=='detective'||bodies.has(multiplayer.id))return;
     if(id){const n=casePlayers.findIndex(p=>p.id===id);if(n>=0)caseIndex=n;}
     const start=caseTab.querySelector('img').getBoundingClientRect();
     caseTab.hidden=true;caseOverlay.hidden=false;keys.clear();stopJoy();drawCase();
@@ -1059,6 +1063,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   inspectCanvas.addEventListener('pointerup',event=>{if(event.pointerId===glassId)glassId=null;});
   inspectCanvas.addEventListener('pointercancel',event=>{if(event.pointerId===glassId)glassId=null;});
   function reportTarget(){
+    if(inputLocked())return;
     if(meeting||phase!=='match'||matchStartFadeAt>=0||bodies.has(multiplayer.id))return;
     let nearest,range=interactionRange*roomSettings.interaction;
     for(const body of bodies.values()){
@@ -1068,6 +1073,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     return nearest;
   }
   function killTarget(){
+    if(inputLocked())return;
     if(meeting||(!mafia&&playerJob!=='sheriff')||bodies.has(multiplayer.id)||phase!=='match'||matchStartFadeAt>=0||performance.now()<killAt)return;
     let nearest,range=interactionRange*roomSettings.interaction;
     for(const peer of remotePlayers.values()){
@@ -1078,18 +1084,21 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     return nearest;
   }
   function kill(){
+    if(inputLocked())return;
     const peer=killTarget();
-    if(peer&&emergencyPanel.hidden&&emergencyAlert.hidden&&emergencyTimer===null&&!settingsOverlay.classList.contains('open')&&multiplayer.socket?.readyState===WebSocket.OPEN){
+    if(peer&&multiplayer.socket?.readyState===WebSocket.OPEN){
       multiplayer.socket.send(JSON.stringify({type:'kill',id:peer.id}));
     }
   }
   function report(){
+    if(inputLocked())return;
     const body=reportTarget();
-    if(body&&emergencyPanel.hidden&&emergencyAlert.hidden&&emergencyTimer===null&&!settingsOverlay.classList.contains('open')&&multiplayer.socket?.readyState===WebSocket.OPEN){
+    if(body&&multiplayer.socket?.readyState===WebSocket.OPEN){
       multiplayer.socket.send(JSON.stringify({type:'report',id:body.id}));
     }
   }
   function interactionTarget(){
+    if(inputLocked())return;
     if(phase==='match')return activeBin()?'재활용 쓰레기 버리기':nearEmergency()?'긴급소집':'';
     if(phase!=='lobby')return '';
     const a=Math.hypot(player.x-closet.x,player.y-(closet.y+closet.height/2-20)),b=Math.hypot(player.x-table.x,player.y-table.y),range=interactionRange*roomSettings.interaction;
@@ -1324,6 +1333,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   rewardOverlay.addEventListener('click',dismissReward);
   rewardScale.addEventListener('animationend',event=>{if(event.animationName==='rewardShrink')closeReward();});
   function collect(pick){
+    if(inputLocked())return;
     if(owned.has(pick.index))return;
     owned.add(pick.index);saveAccessories();
     keys.clear();stopJoy();
@@ -1393,6 +1403,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     });
   }
   function openWardrobe(petShop=false) {
+    if(inputLocked())return;
     if(!petShop&&!nearCloset())return;
     keys.clear();stopJoy();
     wardrobeTitle.textContent=petShop?'펫을 선택하세요':'장신구를 선택하세요';
@@ -1527,6 +1538,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     });
   }
   function openPaint(){
+    if(inputLocked())return;
     stopJoy();keys.clear();updateColors();
     paintOverlay.hidden=false;
     swatches[myColor].focus();
@@ -1556,7 +1568,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   }
   readyButton.addEventListener('click',()=>{
     if(phase!=='lobby'||pendingMatch||multiplayer.socket?.readyState!==WebSocket.OPEN)return;
-    if(!paintOverlay.hidden||[tableOverlay,wardrobeOverlay,settingsOverlay,rewardOverlay].some(el=>el.classList.contains('open')))return;
+    if(inputLocked())return;
     multiplayer.socket.send(JSON.stringify(isRoomOwner?{type:'start'}:{type:'ready',ready:!ready}));
   });
   function syncLobby(message){
@@ -1657,6 +1669,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     },100);
   }
   function nearEmergency(){
+    if(inputLocked())return;
     if(bodies.has(multiplayer.id))return false;
     const {x,y}=emergencyTable;
     return Math.hypot(player.x-x,player.y-y)<=interactionRange*roomSettings.interaction&&!wallBetween(player.x,player.y,x,y);
@@ -1677,6 +1690,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     binOutline=ring;
   });
   function activeBin(){
+    if(inputLocked())return;
     if(phase!=='match'||mafia||deathAt!==null)return;
     let best,range=interactionRange*roomSettings.interaction;
     for(const obj of missionBins){
@@ -1812,7 +1826,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     syncTable();
   }
-  function openTable(){stopJoy();keys.clear();tableTab='general';tableOverlay.classList.add('open');tableOverlay.setAttribute('aria-hidden','false');renderTable();}
+  function openTable(){if(inputLocked())return;stopJoy();keys.clear();tableTab='general';tableOverlay.classList.add('open');tableOverlay.setAttribute('aria-hidden','false');renderTable();}
   function closeTable(){tableOverlay.classList.remove('open');tableOverlay.setAttribute('aria-hidden','true');}
   generalTab.addEventListener('click',()=>{tableTab='general';renderTable();});
   modesTab.addEventListener('click',()=>{tableTab='mode';renderTable();});
@@ -1864,7 +1878,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     mainMusic.volume = personalSettings.music / 100;
   }
   function syncSettingsPermissions(){if(tableOverlay.classList.contains('open'))syncTable();}
-  function openSettings() { if (meeting || !voteScene.hidden || !paintOverlay.hidden || deathAt!==null || !emergencyPanel.hidden || !emergencyAlert.hidden || emergencyTimer!==null || !missionOverlay.hidden || matchStartFadeAt>=0 || !gameActive || wardrobeOverlay.classList.contains('open') || rewardOverlay.classList.contains('open') || tableOverlay.classList.contains('open')) return; stopJoy(); keys.clear(); applyPersonalSettings(); settingsOverlay.classList.add('open'); settingsOverlay.setAttribute('aria-hidden','false'); }
+  function openSettings() { if(inputLocked())return; stopJoy(); keys.clear(); applyPersonalSettings(); settingsOverlay.classList.add('open'); settingsOverlay.setAttribute('aria-hidden','false'); }
   function closeSettings() { closeShirtFit();settingsOverlay.classList.remove('open'); settingsOverlay.setAttribute('aria-hidden','true'); }
   function clearRound(){
     meeting=null;voteHud.hidden=true;voteScene.hidden=true;voteWinner.hidden=true;
@@ -2104,7 +2118,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   loadPersonalSettings();
   applyPersonalSettings();
   syncSettingsPermissions();
-  function interact() { if(meeting || !voteScene.hidden || !paintOverlay.hidden || !inspectOverlay.hidden || !caseOverlay.hidden || deathAt!==null || !emergencyPanel.hidden || !emergencyAlert.hidden || emergencyTimer!==null || !missionOverlay.hidden || matchStartFadeAt>=0 || !gameActive || wardrobeOverlay.classList.contains('open') || settingsOverlay.classList.contains('open') || rewardOverlay.classList.contains('open') || tableOverlay.classList.contains('open'))return; const target=interactionTarget();if(target){playSound(clickSound);if(phase==='match'){
+  function interact() { if(inputLocked())return; const target=interactionTarget();if(target){playSound(clickSound);if(phase==='match'){
       if(requested!==null||multiplayer.socket?.readyState!==WebSocket.OPEN)return;
       if(target==='긴급소집'){
         stopJoy();keys.clear();
@@ -2126,7 +2140,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       voteClick(event);
       return;
     }
-    if(!gameActive || settingsOverlay.classList.contains('open') || wardrobeOverlay.classList.contains('open') || rewardOverlay.classList.contains('open') || tableOverlay.classList.contains('open'))return;
+    if(inputLocked())return;
     const rect=canvas.getBoundingClientRect(), x=event.clientX-rect.left, y=event.clientY-rect.top, b=buttonBox(),skill=skillBox(b);
     if(phase==='match'&&!bodies.has(multiplayer.id)&&x>=b.x&&x<=b.x+b.w&&y>=reportY(b)&&y<=reportY(b)+b.h){
       event.preventDefault();report();
@@ -2166,6 +2180,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     for(const touch of event.changedTouches)if(touch.identifier===joyId)move({pointerId:touch.identifier,clientX:touch.clientX,clientY:touch.clientY,preventDefault:()=>event.preventDefault()});
   },{passive:false});
   function release(event){
+    if(inputLocked()){cancel(event);return;}
     if(pickupPress&&event.pointerId===pickupPress.id){
       const {pick}=pickupPress;pickupPress=null;
       const r=canvas.getBoundingClientRect();
@@ -2220,9 +2235,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   resize();
 
   window.addEventListener('keydown', event => {
-    if (!gameActive || !paintOverlay.hidden || deathAt!==null || !missionOverlay.hidden || !emergencyPanel.hidden || !emergencyAlert.hidden || emergencyTimer!==null) return;
-    if (tableOverlay.classList.contains('open')) { keys.clear(); return; }
-    if (wardrobeOverlay.classList.contains('open') || settingsOverlay.classList.contains('open') || rewardOverlay.classList.contains('open')) { event.preventDefault(); keys.clear(); return; }
+    if(inputLocked()){keys.clear();return;}
     const key = event.key.toLowerCase();
     if (['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(key)) {
       event.preventDefault();
@@ -2609,7 +2622,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
 
     updateRemotePlayers(dt);
     const dead=bodies.has(multiplayer.id);
-    const moving = gameActive && !meeting && voteScene.hidden && paintOverlay.hidden && deathAt===null && emergencyPanel.hidden && emergencyAlert.hidden && emergencyTimer===null && missionOverlay.hidden && inspectOverlay.hidden && caseOverlay.hidden && requested===null && matchStartFadeAt<0 && !wardrobeOverlay.classList.contains('open') && !settingsOverlay.classList.contains('open') && !rewardOverlay.classList.contains('open') && !tableOverlay.classList.contains('open') && (dx !== 0 || dy !== 0);
+    const moving = !inputLocked() && (dx !== 0 || dy !== 0);
     const oldX=player.x,oldY=player.y;
     if (moving) {
       const length = Math.hypot(dx, dy);
