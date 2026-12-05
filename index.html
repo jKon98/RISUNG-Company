@@ -217,12 +217,12 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 #missionMouth{position:absolute;left:5%;right:5%;top:0;height:48%;pointer-events:none}
 #missionTrash{position:absolute;left:50%;top:84%;translate:-50% -50%;width:min(14vw,13vh,90px);height:min(14vw,13vh,90px);object-fit:contain;image-rendering:pixelated;cursor:grab;touch-action:none}
 #missionTrash:active{cursor:grabbing}
-#caseTab{--tabH:min(240px,60vh);--tabW:min(100px,25vh);position:fixed;z-index:14;left:0;top:40%;width:var(--tabW);height:var(--tabH);overflow:hidden;border:0;background:transparent;cursor:pointer;padding:0}
+#caseTab{--tabH:min(240px,60vh);--tabW:min(100px,25vh);position:fixed;z-index:76;left:-16px;top:40%;width:var(--tabW);height:var(--tabH);overflow:hidden;border:0;background:transparent;cursor:pointer;padding:0}
 #caseTab img{position:absolute;left:var(--tabW);top:0;width:var(--tabH);height:auto;transform:rotate(90deg);transform-origin:top left;image-rendering:pixelated}
 #caseTab[hidden],#caseOverlay[hidden],#inspectOverlay[hidden]{display:none}
 #caseOverlay,#inspectOverlay{position:fixed;z-index:75;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.78);touch-action:none}
 #caseOverlay canvas,#inspectOverlay canvas{display:block;width:min(96vw,150vh,900px);height:auto;max-height:94vh;object-fit:contain;image-rendering:pixelated;touch-action:none}
-#caseOverlay canvas{width:min(94vw,90vh,700px);max-height:none;animation:caseOpen .3s ease-out}
+#caseOverlay canvas{width:min(94vw,90vh,700px);max-height:none}
 #inspectOverlay canvas{width:100vw;height:100dvh;max-height:none;object-fit:fill}
 @keyframes caseOpen{from{transform:translateX(-36vw) rotate(90deg) scale(.55)}to{transform:none}}
 #matchFade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:100;display:grid;place-items:center}
@@ -958,7 +958,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const clueArt=['clue.png','clue-shirt.png','clue-glass.png','clue-items.png','clue-board.png','clue-page.png','clue-close.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
   const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound');
   const casePlayers=[],inspectFound=new Set(),itemParts=[[12,89,70,70],[103,87,100,96],[230,27,76,55],[225,104,98,80]],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
-  let caseIndex=0,caseAnim=null,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
+  let caseIndex=0,caseAnim=null,caseOpenAt=0,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
   function fitInspect(){
     inspectCanvas.width=window.innerWidth;inspectCanvas.height=window.innerHeight;
     inspectScale=Math.min(inspectCanvas.width/900,inspectCanvas.height/600);
@@ -974,29 +974,33 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     if(caseOverlay.hidden)return;
     const c=caseCtx,p=casePlayers[caseIndex],info=caseProgress.get(p?.id),board=clueArt[4],page=clueArt[5];
     c.clearRect(0,0,480,500);c.imageSmoothingEnabled=false;
+    const enter=Math.min(1,(performance.now()-caseOpenAt)/280),ease=1-(1-enter)**3;
+    c.save();c.translate(-140*(1-ease),0);c.globalAlpha=.72+.28*ease;
     if(board.complete&&board.naturalWidth)c.drawImage(board,45,8,390,484);
     if(page.complete&&page.naturalWidth){c.drawImage(page,5,68,91,90,165,112,150,178);for(const [x,flip] of [[76,-1],[404,1]]){c.save();c.translate(x,268);c.scale(flip,1);c.drawImage(page,23,13,24,38,0,-26,34,52);c.restore();}}
     if(p){
-      c.save();c.beginPath();c.rect(174,124,132,108);c.clip();
+      c.save();c.beginPath();c.rect(174,112,132,105);c.clip();
       const hat=hatParts[p.hatIndex];
-      c.save();c.translate(240,245);c.scale(1.32,1.32);drawAvatar(c,0,0,0,1,hat,p.color);c.restore();c.restore();
-      c.fillStyle='#1b1710';c.font='bold 18px sans-serif';c.textAlign='center';c.fillText(p.nickname,240,274,132);
+      c.save();c.translate(240,222);c.scale(.92,.92);drawAvatar(c,0,0,0,1,hat||null,p.color);c.restore();c.restore();
+      c.fillStyle='#1b1710';c.font='bold 18px sans-serif';c.textAlign='center';c.fillText(p.nickname,240,252,132);
       const count=caseAnim?.id===p.id?Math.min(caseAnim.to,caseAnim.from+(performance.now()-caseAnim.at)/650*(caseAnim.to-caseAnim.from)):info?.count||0;
       c.fillStyle=info?.role==='mafia'?'#d42929':info?.role?'#268543':'#27201b';c.font='bold 42px sans-serif';
-      c.fillText(info?.role&&count>=4?(info.role==='mafia'?'마피아':'시민'):Math.floor(count*25)+'%',240,345);
+      c.fillText(info?.role&&count>=4?(info.role==='mafia'?'마피아':'시민'):Math.floor(count*25)+'%',240,340);
     }
     if(clueArt[6].complete&&clueArt[6].naturalWidth)c.drawImage(clueArt[6],425,16,42,42);
+    c.restore();
     if(caseAnim){if(performance.now()-caseAnim.at<850)requestAnimationFrame(drawCase);else caseAnim=null;}
+    else if(enter<1)requestAnimationFrame(drawCase);
   }
   function openCase(id){
     if(playerJob!=='detective'||!gameActive||meeting||bodies.has(multiplayer.id))return;
     if(id){const n=casePlayers.findIndex(p=>p.id===id);if(n>=0)caseIndex=n;}
-    caseOverlay.hidden=false;keys.clear();stopJoy();drawCase();
+    caseOverlay.hidden=false;caseOpenAt=performance.now();keys.clear();stopJoy();drawCase();
   }
   caseTab.addEventListener('click',()=>openCase());
   caseCanvas.addEventListener('pointerdown',event=>{
     const r=caseCanvas.getBoundingClientRect(),x=(event.clientX-r.left)*480/r.width,y=(event.clientY-r.top)*500/r.height;
-    if(x>407&&y<78){caseOverlay.hidden=true;return;}
+    if(x>407&&y<78){caseOverlay.hidden=true;caseTab.hidden=false;return;}
     if(y>230&&y<315&&((x>4&&x<93)||(x>410&&x<480))&&casePlayers.length){caseIndex=(caseIndex+(x<120?-1:1)+casePlayers.length)%casePlayers.length;caseAnim=null;playSound(pageFlipSound);drawCase();}
   });
   function drawInspect(now){
@@ -1007,15 +1011,15 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     c.setTransform(inspectScale,0,0,inspectScale,inspectX,inspectY);c.imageSmoothingEnabled=false;
     if(shirt.complete&&shirt.naturalWidth)c.drawImage(shirt,150,75,600,465);
     c.fillStyle='#fff';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText('돋보기로 증거품 4개를 찾으세요  '+inspectFound.size+'/4',450,66);
-    c.save();c.beginPath();c.arc(glassX,glassY,65,0,Math.PI*2);c.clip();
+    c.save();c.beginPath();c.arc(glassX,glassY,44,0,Math.PI*2);c.clip();
     if(items.complete&&items.naturalWidth)for(let i=0;i<4;i++)if(!inspectFound.has(i)){
       const [sx,sy,sw,sh]=itemParts[i],spot=itemSpots[i];
       c.globalAlpha=.07+(inspectFocus===i?Math.min(1,inspectWork/2500)*.93:0);
       c.drawImage(items,sx,sy,sw,sh,spot[0]-48,spot[1]-40,96,80);
     }
     c.restore();c.globalAlpha=1;
-    if(glass.complete&&glass.naturalWidth){c.save();c.globalAlpha=.58;c.drawImage(glass,glassX-75,glassY-75,210,219);c.restore();}
-    const next=itemSpots.findIndex((spot,i)=>!inspectFound.has(i)&&Math.hypot(spot[0]-glassX,spot[1]-glassY)<48);
+    if(glass.complete&&glass.naturalWidth){c.save();c.globalAlpha=.58;c.drawImage(glass,glassX-52,glassY-52,146,152);c.restore();}
+    const next=itemSpots.findIndex((spot,i)=>!inspectFound.has(i)&&Math.hypot(spot[0]-glassX,spot[1]-glassY)<34);
     if(next===inspectFocus&&next>=0&&!inspectFlash)inspectWork+=dt;
     else if(!inspectFlash){inspectFocus=next;inspectWork=0;}
     if(inspectFocus>=0&&inspectWork>=2500&&!inspectFlash){inspectFound.add(inspectFocus);inspectFlash={id:inspectFocus,at:now};inspectFocus=-1;inspectWork=0;}
@@ -2666,7 +2670,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,draw:()=>drawLocal(frame)}];
     if(phase==='match'&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
-    if(phase==='match'&&playerJob==='detective'&&!meeting?.seats&&clueArt[0].complete&&clueArt[0].naturalWidth)for(const clue of clues)items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(clueArt[0],26,5,54,38,clue.x-36,clue.y-25,72,51);ctx.restore();}});
+    if(phase==='match'&&playerJob==='detective'&&!meeting?.seats&&clueArt[0].complete&&clueArt[0].naturalWidth)for(const clue of clues)items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;ctx.shadowColor='#ffe44d';ctx.shadowBlur=10;ctx.strokeStyle='#ffe44d';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(clue.x,clue.y-2,35,24,0,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;ctx.drawImage(clueArt[0],26,5,54,38,clue.x-36,clue.y-25,72,51);ctx.restore();}});
     if(!dead&&!meeting?.seats)followPet(items,multiplayer.id,pet,player.x,player.y,player.facing,dt,now);
     if(phase==='match'){
       if(deathSprite.complete&&deathSprite.naturalWidth){
