@@ -868,16 +868,32 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       const wall=obj.doorSide==='v'?[obj.x,obj.y-obj.h/2-obj.w/2,obj.x,obj.y-obj.h/2+obj.w/2]:[obj.x-obj.w/2,obj.y,obj.x+obj.w/2,obj.y];
       if(Math.max(wall[0],wall[2])>=left&&Math.min(wall[0],wall[2])<=right&&Math.max(wall[1],wall[3])>=top&&Math.min(wall[1],wall[3])<=bottom)walls.push(wall);
     }
-    walls.push([left,top,right,top],[right,top,right,bottom],[right,bottom,left,bottom],[left,bottom,left,top]);
+    const clipped=[];
+    for(const [ax,ay,bx,by] of walls){
+      if(ay===by){
+        if(ay<top||ay>bottom)continue;
+        const a=Math.max(left,Math.min(ax,bx)),b=Math.min(right,Math.max(ax,bx));
+        if(b>a)clipped.push([a,ay,b,ay]);
+      }else{
+        if(ax<left||ax>right)continue;
+        const a=Math.max(top,Math.min(ay,by)),b=Math.min(bottom,Math.max(ay,by));
+        if(b>a)clipped.push([ax,a,ax,b]);
+      }
+    }
+    clipped.push([left,top,right,top],[right,top,right,bottom],[right,bottom,left,bottom],[left,bottom,left,top]);
     const angles=[];
-    for(const [ax,ay,bx,by] of walls)for(const [x,y] of [[ax,ay],[bx,by]]){
+    for(const [ax,ay,bx,by] of clipped)for(const [x,y] of [[ax,ay],[bx,by]]){
       const angle=Math.atan2(y-player.y,x-player.x);
       angles.push(angle-.0001,angle,angle+.0001);
+    }
+    for(const [ax,ay,bx,by] of clipped)if(ay===by)for(const [x,y,endX,endY] of clipped)if(x===endX&&x>ax&&x<bx&&ay>y&&ay<endY){
+      const angle=Math.atan2(ay-player.y,x-player.x);
+      angles.push(angle);
     }
     const points=[];
     for(const angle of angles){
       const dx=Math.cos(angle),dy=Math.sin(angle);let dist=Infinity;
-      for(const [ax,ay,bx,by] of walls){
+      for(const [ax,ay,bx,by] of clipped){
         const sx=bx-ax,sy=by-ay,den=dx*sy-dy*sx;
         if(Math.abs(den)<1e-9)continue;
         const rx=ax-player.x,ry=ay-player.y,t=(rx*sy-ry*sx)/den,u=(rx*dy-ry*dx)/den;
