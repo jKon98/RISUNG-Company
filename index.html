@@ -386,7 +386,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 <button id="caseTab" hidden aria-label="탐정 클립보드"><img src="/clue-board.png" alt=""></button>
 <div id="caseOverlay" hidden><canvas id="caseCanvas" width="480" height="500"></canvas></div>
 <div id="inspectOverlay" hidden><canvas id="inspectCanvas" width="900" height="600"></canvas><button id="closeInspect" aria-label="흔적 조사 닫기">×</button></div>
-<audio id="shocked1Sound" src="/Shocked1.mp3" preload="auto"></audio><audio id="conanSound" src="/Conan.mp3" preload="auto"></audio><audio id="pageFlipSound" src="/PageFlip.mp3" preload="auto"></audio><audio id="foundSound" src="/Found.mp3" preload="auto"></audio>
+<audio id="shocked1Sound" src="/Shocked1.mp3" preload="auto"></audio><audio id="conanSound" src="/Conan.mp3" preload="auto"></audio><audio id="pageFlipSound" src="/PageFlip.mp3" preload="auto"></audio><audio id="foundSound" src="/Found.mp3" preload="auto"></audio><audio id="dingSound" src="/Ding.mp3" preload="auto"></audio><audio id="dripSound" src="/Drip.mp3" preload="auto"></audio>
 <div id="matchFade"><div id="roleCard"><strong id="roleName"></strong><span id="roleCount" hidden></span><canvas id="rolePortrait" width="900" height="230"></canvas></div></div>
 <script>
 (() => {
@@ -960,14 +960,17 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     if(inputLocked()||bodies.has(multiplayer.id)||phase!=='match')return;
     if(playerJob==='detective'){
       const clue=nearestClue();
-      if(clue){activeClue=clue;inspectFound.clear();for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
+      if(clue){activeClue=clue;inspectFound.clear();for(let i=0;i<4;i++){let spot;do{spot=[310+Math.random()*290,245+Math.random()*170];}while(itemSpots.slice(0,i).some(p=>Math.hypot(p[0]-spot[0],p[1]-spot[1])<85));itemSpots[i]=spot;}inspectWork=0;inspectFocus=-1;inspectAt=0;bloodStage=0;bloodDrop=null;glassX=glassTargetX=750;glassY=glassTargetY=480;fitInspect();inspectOverlay.hidden=false;keys.clear();stopJoy();requestAnimationFrame(drawInspect);}
     }else if(playerJob==='sheriff')kill();
   }
   const caseTab=document.getElementById('caseTab'),caseOverlay=document.getElementById('caseOverlay'),caseCanvas=document.getElementById('caseCanvas'),caseCtx=caseCanvas.getContext('2d');
   const inspectOverlay=document.getElementById('inspectOverlay'),inspectCanvas=document.getElementById('inspectCanvas'),inspectCtx=inspectCanvas.getContext('2d');
-  const clueArt=['clue.png','clue-shirt.png','clue-glass.png','clue-items.png','clue-board.png','clue-page.png','clue-close.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
+  const clueArt=['clue.png','clue-shirt.png','clue-glass.png','clue-items.png','clue-board.png','clue-page.png','clue-close.png','clue-blood.png','blood-kit.png'].map(src=>{const img=new Image();img.src='/'+src;return img;});
+  const bloodMask=document.createElement('canvas');bloodMask.width=420;bloodMask.height=175;
+  clueArt[8].addEventListener('load',()=>bloodMask.getContext('2d').drawImage(clueArt[8],48,238,420,175,0,0,420,175));
   const clueRing=document.createElement('canvas');
   clueRing.width=76;clueRing.height=55;
+  const bloodRing=document.createElement('canvas');bloodRing.width=76;bloodRing.height=55;
   clueArt[0].addEventListener('load',()=>{
     const mask=document.createElement('canvas');mask.width=72;mask.height=51;
     const ink=mask.getContext('2d');ink.drawImage(clueArt[0],26,5,54,38,0,0,72,51);
@@ -975,9 +978,16 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const ring=clueRing.getContext('2d');
     for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)ring.drawImage(mask,x,y);
   });
-  const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound'),foundSound=document.getElementById('foundSound');
+  clueArt[7].addEventListener('load',()=>{
+    const mask=document.createElement('canvas');mask.width=72;mask.height=51;
+    const ink=mask.getContext('2d');ink.drawImage(clueArt[7],10,14,50,30,0,0,72,51);
+    ink.globalCompositeOperation='source-in';ink.fillStyle='#ffe44d';ink.fillRect(0,0,72,51);
+    const ring=bloodRing.getContext('2d');
+    for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)ring.drawImage(mask,x,y);
+  });
+  const shocked1Sound=document.getElementById('shocked1Sound'),conanSound=document.getElementById('conanSound'),pageFlipSound=document.getElementById('pageFlipSound'),foundSound=document.getElementById('foundSound'),dingSound=document.getElementById('dingSound'),dripSound=document.getElementById('dripSound');
   const casePlayers=[],inspectFound=new Set(),casePaper={x:152,y:77},casePortrait={x:164,y:76},caseName={x:232,y:203},casePercent={x:232,y:284},itemParts=[[12,89,70,70],[103,87,100,96],[230,27,76,55],[225,104,98,80]],itemSpots=[[309,281],[592,282],[405,406],[578,398]];
-  let caseIndex=0,caseAnim=null,caseOpenAt=0,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
+  let caseIndex=0,caseAnim=null,caseOpenAt=0,inspectFocus=-1,inspectWork=0,inspectAt=0,inspectFlash=null,bloodStage=0,bloodAt=0,bloodDrop=null,glassX=760,glassY=480,glassTargetX=760,glassTargetY=480,glassId=null,glassDx=0,glassDy=0,inspectScale=1,inspectX=0,inspectY=0,conanReady=0,conanUsed=0;
   function fitInspect(){
     inspectCanvas.width=window.innerWidth;inspectCanvas.height=window.innerHeight;
     inspectScale=Math.min(inspectCanvas.width/900,inspectCanvas.height/600);
@@ -986,7 +996,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   window.addEventListener('resize',()=>{if(!inspectOverlay.hidden)fitInspect();});
   function closeInspect(){
     if(glassId!==null&&inspectCanvas.hasPointerCapture(glassId))inspectCanvas.releasePointerCapture(glassId);
-    inspectOverlay.hidden=true;activeClue=null;glassId=null;inspectFlash=null;
+    inspectOverlay.hidden=true;activeClue=null;glassId=null;inspectFlash=null;bloodDrop=null;bloodStage=0;
   }
   document.getElementById('closeInspect').addEventListener('click',closeInspect);
   function drawCase(){
@@ -1027,8 +1037,35 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     if(x>407&&y<78){closeCase();return;}
     if(y>230&&y<315&&((x>4&&x<93)||(x>410&&x<480))&&casePlayers.length){caseIndex=(caseIndex+(x<120?-1:1)+casePlayers.length)%casePlayers.length;caseAnim=null;playSound(pageFlipSound);drawCase();}
   });
+  function finishInspect(){
+    const clue=activeClue;closeInspect();const index=clues.indexOf(clue);if(index>=0)clues.splice(index,1);multiplayer.socket?.send(JSON.stringify({type:'investigate',id:clue.id,clue:clue.key}));
+  }
+  function drawBlood(now){
+    if(inspectOverlay.hidden)return;
+    const c=inspectCtx,art=clueArt[8],dt=now-bloodAt;
+    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,inspectCanvas.width,inspectCanvas.height);
+    c.setTransform(inspectScale,0,0,inspectScale,inspectX,inspectY);c.imageSmoothingEnabled=false;
+    if(art.complete&&art.naturalWidth){
+      c.drawImage(art,48,238,420,175,80,245,470,205);
+      const kit=bloodStage===5?2:bloodStage===4?1:0;
+      c.drawImage(art,510,kit===0?210:kit===1?284:350,200,57,610,350,245,76);
+      if(bloodStage===4){c.fillStyle='#fff';c.font='bold 28px sans-serif';c.textAlign='center';c.fillText('.'.repeat(Math.floor(dt/400)%3+1),730,337);}
+      if(bloodDrop){
+        const t=Math.min(1,(now-bloodDrop.at)/420);
+        c.drawImage(art,404,147,24,40,bloodDrop.x-9,bloodDrop.y+(bloodDrop.to-bloodDrop.y)*t,18,30);
+        if(t===1){if(bloodDrop.kit){bloodStage=4;bloodAt=now;}bloodDrop=null;}
+      }
+      if(bloodStage<4)c.drawImage(art,[136,183,235,280][bloodStage],20,35,165,glassX-21,glassY-150,42,155);
+    }
+    c.fillStyle='#fff';c.font='bold 23px sans-serif';c.textAlign='center';
+    if(bloodStage<4)c.fillText(bloodStage<2?'핏자국에 스포이드 끝을 대고 눌렀다 놓으세요':'검사 키트의 동그라미에 핏방울을 떨어뜨리세요',450,88);
+    if(bloodStage===4&&dt>=5000){bloodStage=5;bloodAt=now;playSound(dingSound);}
+    if(bloodStage===5&&now-bloodAt>=900){finishInspect();return;}
+    requestAnimationFrame(drawInspect);
+  }
   function drawInspect(now){
     if(inspectOverlay.hidden)return;
+    if(activeClue?.kind==='blood'){drawBlood(now);return;}
     const c=inspectCtx,shirt=clueArt[1],glass=clueArt[2],items=clueArt[3],dt=Math.min(50,now-(inspectAt||now));inspectAt=now;
     glassX+=(glassTargetX-glassX)*Math.min(1,dt/85);glassY+=(glassTargetY-glassY)*Math.min(1,dt/85);
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,inspectCanvas.width,inspectCanvas.height);
@@ -1054,13 +1091,13 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         let y=260-h/2;
         if(age>750){const t=Math.min(1,(age-750)/950),ease=t*t*(3-2*t);y+=(bottom+180-y)*ease;}
         c.drawImage(items,sx,sy,sw,sh,450-w/2,y,w,h);
-      }else{inspectFlash=null;if(inspectFound.size===4){const clue=activeClue;closeInspect();const index=clues.indexOf(clue);if(index>=0)clues.splice(index,1);multiplayer.socket?.send(JSON.stringify({type:'investigate',id:clue.id,clue:clue.key}));return;}}
+      }else{inspectFlash=null;if(inspectFound.size===4){finishInspect();return;}}
     }
     requestAnimationFrame(drawInspect);
   }
-  inspectCanvas.addEventListener('pointerdown',event=>{const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;glassId=event.pointerId;glassDx=glassX-x;glassDy=glassY-y;inspectCanvas.setPointerCapture(event.pointerId);});
-  inspectCanvas.addEventListener('pointermove',event=>{if(event.pointerId!==glassId)return;const r=inspectCanvas.getBoundingClientRect();glassTargetX=Math.max(50,Math.min(850,((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale+glassDx));glassTargetY=Math.max(70,Math.min(515,((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale+glassDy));});
-  inspectCanvas.addEventListener('pointerup',event=>{if(event.pointerId===glassId)glassId=null;});
+  inspectCanvas.addEventListener('pointerdown',event=>{const r=inspectCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale,y=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;glassId=event.pointerId;inspectCanvas.setPointerCapture(event.pointerId);if(activeClue?.kind==='blood'){glassX=x;glassY=y;if(bloodStage===0)bloodStage=1;else if(bloodStage===2&&!bloodDrop){bloodStage=3;const kit=Math.hypot(x-682,y-387)<34;bloodDrop={x,y,at:performance.now(),to:kit?385:y+95,kit};playSound(dripSound);}return;}glassDx=glassX-x;glassDy=glassY-y;});
+  inspectCanvas.addEventListener('pointermove',event=>{if(activeClue?.kind==='blood'){const r=inspectCanvas.getBoundingClientRect();glassX=((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale;glassY=((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale;return;}if(event.pointerId!==glassId)return;const r=inspectCanvas.getBoundingClientRect();glassTargetX=Math.max(50,Math.min(850,((event.clientX-r.left)*inspectCanvas.width/r.width-inspectX)/inspectScale+glassDx));glassTargetY=Math.max(70,Math.min(515,((event.clientY-r.top)*inspectCanvas.height/r.height-inspectY)/inspectScale+glassDy));});
+  inspectCanvas.addEventListener('pointerup',event=>{if(event.pointerId!==glassId)return;if(activeClue?.kind==='blood'){if(bloodStage===1){const x=Math.floor((glassX-80)*420/470),y=Math.floor((glassY-245)*175/205);bloodStage=x>=0&&x<420&&y>=0&&y<175&&bloodMask.getContext('2d').getImageData(x,y,1,1).data[3]>20?2:0;}else if(bloodStage===3)bloodStage=2;}glassId=null;});
   inspectCanvas.addEventListener('pointercancel',event=>{if(event.pointerId===glassId)glassId=null;});
   function reportTarget(){
     if(inputLocked())return;
@@ -1131,9 +1168,8 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!peer.dead&&caseProgress.get(peer.id)?.count!==4){
           const now=performance.now(),last=clueLast.get(peer.id),dist=Math.hypot(peer.x-existing.targetX,peer.y-existing.targetY);
           if(dist>1&&dist<120){
-            if(last&&now-last.at>3000&&Math.hypot(peer.x-last.x,peer.y-last.y)>220){
-              clues.push({id:peer.id,key:++clueSeq,x:existing.targetX,y:existing.targetY});
-              if(clues.length>12)clues.shift();
+            if(last&&now-last.at>18000&&Math.hypot(peer.x-last.x,peer.y-last.y)>220){
+              if(clues.length<4&&Math.random()<.6)clues.push({id:peer.id,key:++clueSeq,x:existing.targetX,y:existing.targetY,kind:Math.random()<.5?'blood':'shirt'});
               clueLast.set(peer.id,{x:peer.x,y:peer.y,at:now});
             }else if(!last)clueLast.set(peer.id,{x:peer.x,y:peer.y,at:now});
           }
@@ -1869,7 +1905,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     buttonClickSound.volume = sfxVolume;
     emergencySound.volume = sfxVolume;
     reportSound.volume = sfxVolume;
-    shocked1Sound.volume=sfxVolume;conanSound.volume=sfxVolume;pageFlipSound.volume=sfxVolume;foundSound.volume=sfxVolume;
+    shocked1Sound.volume=sfxVolume;conanSound.volume=sfxVolume;pageFlipSound.volume=sfxVolume;foundSound.volume=sfxVolume;dingSound.volume=sfxVolume;dripSound.volume=sfxVolume;
     deathSound.volume = sfxVolume;
     mafiaSound.volume=sfxVolume;mafiaWinSound.volume=sfxVolume;innocentWinSound.volume=sfxVolume;
     grassSound.volume = sfxVolume;
@@ -2709,7 +2745,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,draw:()=>drawLocal(frame)}];
     if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
-    if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats&&clueArt[0].complete&&clueArt[0].naturalWidth){const closest=nearestClue();for(const clue of clues)items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;if(clue===closest)ctx.drawImage(clueRing,clue.x-38,clue.y-27,76,55);ctx.drawImage(clueArt[0],26,5,54,38,clue.x-36,clue.y-25,72,51);ctx.restore();}});}
+    if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){const closest=nearestClue();for(const clue of clues){const red=clue.kind==='blood',img=clueArt[red?7:0];if(!img.complete||!img.naturalWidth)continue;items.push({y:clue.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.imageSmoothingEnabled=false;if(clue===closest)ctx.drawImage(red?bloodRing:clueRing,clue.x-38,clue.y-27,76,55);ctx.drawImage(img,red?10:26,red?14:5,red?50:54,red?30:38,clue.x-36,clue.y-25,72,51);ctx.restore();}});}}
     if(!dead&&!meeting?.seats)followPet(items,multiplayer.id,pet,player.x,player.y,player.facing,dt,now);
     if(phase==='match'){
       if(deathSprite.complete&&deathSprite.naturalWidth){
