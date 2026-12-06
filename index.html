@@ -630,6 +630,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   const groupY=new Map();
   for(const obj of matchProps)if(obj.group&&!groupY.has(obj.group))groupY.set(obj.group,obj.y);
+  const groupSolid=new Set(matchProps.filter(obj=>obj.group&&obj.solid).map(obj=>obj.group));
   const groundGroups=new Map();
   matchProps.forEach((obj,i)=>{if(obj.ground&&obj.group&&!groundGroups.has(obj.group))groundGroups.set(obj.group,i);});
   const groundProps=matchProps.map((obj,i)=>({obj,i,anchor:obj.group?groundGroups.get(obj.group):i})).filter(({obj})=>obj.ground).sort((a,b)=>a.anchor-b.anchor||(a.obj.group?a.obj.layer||0:0)-(b.obj.group?b.obj.layer||0:0)||a.i-b.i).map(({obj})=>obj);
@@ -2614,7 +2615,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const step=Math.min(1,dt*8);
     track.x+=dx*step;track.y+=dy*step;
     const hop=(.5-.5*Math.cos(now/43))*Math.min(9,Math.hypot(dx,dy));
-    items.push({y:track.y,sight:true,local:key===multiplayer.id,draw:()=>drawPet(item.img,track.x,track.y,hop)});
+    items.push({y:track.y,order:.5,sight:true,local:key===multiplayer.id,draw:()=>drawPet(item.img,track.x,track.y,hop)});
   }
   const voteHud=document.getElementById('voteHud'),voteFill=document.getElementById('voteFill'),voteLabel=document.getElementById('voteLabel');
   const voteScene=document.getElementById('voteScene'),voteRoom=document.getElementById('voteRoom');
@@ -2909,13 +2910,13 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         while(list.length&&time-list[0].at>6000)list.shift();
       }
     }
-    const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,local:true,draw:()=>drawLocal(frame)}];
-    if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
+    const items=dead||meeting?.seats?[]:[{y:player.y,order:.5,sight:true,local:true,draw:()=>drawLocal(frame)}];
+    if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,back:true,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
     if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){
       for(const clue of clues){
         const red=clue.kind==='blood',foot=clue.kind==='footprint',img=clueArt[foot?9:red?7:0];
         if(!img.complete||!img.naturalWidth)continue;
-        items.push({y:clue.y,order:-2,sight:true,draw:()=>{
+        items.push({y:clue.y,order:-2,back:true,sight:true,draw:()=>{
           ctx.save();ctx.imageSmoothingEnabled=false;
           if(foot)ctx.drawImage(img,clue.x-36,clue.y-25,72,51);
           else ctx.drawImage(img,red?10:26,red?14:5,red?50:54,red?30:38,clue.x-36,clue.y-25,72,51);
@@ -2954,7 +2955,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           if(line)lit=wallVisible(line);
           else lit=pointVisible(sight,obj.x,obj.y-1)||rectView(sight,obj.x-obj.w/2,obj.y-obj.h,obj.x+obj.w/2,obj.y)>0;
         }
-        items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,lit,draw:dark=>drawMatchProp(obj,dark)});
+        items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,back:!obj.solid&&(!obj.group||!groupSolid.has(obj.group)),lit,draw:dark=>drawMatchProp(obj,dark)});
       }
       for(const obj of matchProps)if(obj.image==='LobbyWindow'&&obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.mount.y+(obj.mount.side==='north'?0:matchTile),order:2.5,window:obj,draw:dark=>drawMatchProp(obj,dark)});
       const first=Math.max(0,Math.floor(view.top/matchTile)-1);
@@ -2967,7 +2968,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
     }else{
     items.push({y:closet.y+closet.height/2,draw:drawCloset},{y:decor.bear.ySort,draw:drawBear});
-    for(const obj of furniture)items.push({y:obj.y,draw:()=>{
+    for(const obj of furniture)items.push({y:obj.y,back:!obj.solid,draw:()=>{
       const img=assets[obj.image];
       if(img.complete&&img.naturalWidth){if(obj===kennel&&interactionTarget()==='개집'&&assets.kennelRing.naturalWidth){
         ctx.drawImage(assets.kennelRing,obj.x-obj.w/2-3,obj.y-obj.h-3,obj.w+6,obj.h+6);
@@ -2980,7 +2981,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       for(const seat of meeting.seats.values()){
         const frame=meeting.voted.has(seat.id)?4:0;
         const marked=meeting.stage==='vote'&&meeting.seats.has(multiplayer.id)&&!meeting.sent&&seat.id!==multiplayer.id?'#fff':false;
-        items.push({y:seat.y,draw:()=>drawPeer({...seat,frame},marked)});
+        items.push({y:seat.y,order:.5,draw:()=>drawPeer({...seat,frame},marked)});
         if(seat.id===meeting.reporter)items.push({y:seat.y-spriteHeight-40,order:1,draw:()=>{
           if(!reportMark.complete||!reportMark.naturalWidth)return;
           ctx.save();ctx.globalAlpha=.55;ctx.drawImage(reportMark,seat.x-17,seat.y-spriteHeight-39,34,37);ctx.restore();
@@ -2989,10 +2990,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     for(const peer of remotePlayers.values()){
       if(meeting?.seats||bodies.has(peer.id))continue;
-      items.push({y:peer.renderY,sight:true,draw:()=>drawPeer(peer,peer===target,!sight||visibleBody(sight,peer))});
+      items.push({y:peer.renderY,order:.5,sight:true,draw:()=>drawPeer(peer,peer===target,!sight||visibleBody(sight,peer))});
       followPet(items,peer.id,peer.pet,peer.renderX,peer.renderY,peer.facing,dt,now);
     }
-    items.sort((a,b)=>a.y-b.y||(a.order||0)-(b.order||0));
+    items.sort((a,b)=>(b.back||0)-(a.back||0)||a.y-b.y||(a.order||0)-(b.order||0));
     if(sight){
       ctx.save();ctx.fillStyle='rgba(0,0,0,.58)';ctx.fill(sight.shadow,'evenodd');ctx.restore();
     }
