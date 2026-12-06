@@ -273,7 +273,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
     if(room.phase!=='match'||client.job!=='detective'||client.state.dead||!target||target===client||!Number.isInteger(msg.clue)||client.evidence.has(msg.clue))return;
     const count=Math.min(4,(client.evidence.get(target.id)||0)+1);
     client.evidence.set(msg.clue,true);client.evidence.set(target.id,count);
-    sendObject(client.socket,{type:'investigationResult',id:target.id,count,role:count===4?target.role:null});
+    sendObject(client.socket,{type:'investigationResult',id:target.id,count,role:count===4?target.role:null,job:count===4?target.job:null});
     return;
   }
   if(msg.type==='ready'){if(room.phase!=='lobby'||room.ownerId===client.id)return;client.state.ready=msg.ready===true;broadcast(room);return;}if(msg.type==='start'){if(room.players.size<4||room.phase!=='lobby'||room.ownerId!==client.id||room.settings.mode!=='mafia'||[...room.players.values()].some(p=>p.id!==room.ownerId&&!p.state.ready))return;room.phase='match';room.bodies=new Map();let i=0;for(const p of room.players.values()){const spawn=matchSpawns[i++];Object.assign(p.state,spawn,{frame:0});}
