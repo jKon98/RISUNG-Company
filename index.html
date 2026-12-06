@@ -774,6 +774,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         ctx.drawImage(emergencyOutline,obj.x-obj.w/2-px,obj.y-obj.h-py,obj.w+2*px,obj.h+2*py);
       }
       if(obj.bin!==undefined&&binOutline&&obj===activeBin())ctx.drawImage(binOutline,obj.x-obj.w/2-2,obj.y-obj.h-2,obj.w+4,obj.h+4);
+      if(obj.painting!==undefined&&paintingOutline[obj.painting]&&obj===activePainting())ctx.drawImage(paintingOutline[obj.painting],obj.x-obj.w/2-2,obj.y-obj.h-2,obj.w+4,obj.h+4);
       draw(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h);
     }
   }
@@ -1781,7 +1782,17 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const missionSites=[...missionBins,...missionPaintings];
   const paintingRemoved=new Set(),paintingOverlay=document.getElementById('paintingOverlay'),paintingCanvas=document.getElementById('paintingCanvas'),paintingCtx=paintingCanvas.getContext('2d');
   const paintingBoard=new Image();paintingBoard.src='/mission-board.png';
-  paintingBoard.addEventListener('load',()=>{if(!paintingOverlay.hidden)drawPainting();});
+  const paintingParts=[[500,445,222,126],[258,445,224,126],[16,447,180,123]],paintingOutline=[];
+  paintingBoard.addEventListener('load',()=>{
+    for(let i=0;i<paintingParts.length;i++){
+      const [x,y,w,h]=paintingParts[i],mask=document.createElement('canvas');mask.width=w;mask.height=h;
+      const paint=mask.getContext('2d');paint.drawImage(paintingBoard,x,y,w,h,0,0,w,h);paint.globalCompositeOperation='source-in';paint.fillStyle='#ffdf35';paint.fillRect(0,0,w,h);
+      const ring=document.createElement('canvas');ring.width=w+4;ring.height=h+4;const border=ring.getContext('2d');
+      for(const dx of [0,2,4])for(const dy of [0,2,4])if(dx!==2||dy!==2)border.drawImage(mask,dx,dy);
+      paintingOutline[i]=ring;
+    }
+    if(!paintingOverlay.hidden)drawPainting();
+  });
   assets.HallPainting.addEventListener('load',()=>{if(!paintingOverlay.hidden)drawPainting();});
   const missionArrow=new Image();
   missionArrow.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAA3CAYAAABO8hkCAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAIySURBVGhD7ZZLTsNADIa7KkIVEgdgyR6Jcgr2HIreggsgzgIn6IoVeySkFnuwLefP5NFMMs2gfNInaMbx2HUeXS0sLCz8K7bkUf4WDTehFt2Mb4QtFmyELXIysUbY4og1wd6TRWHFM/4zWVQzVrjij5E57hd9BSTttyM1yU560c/q1Iy2nyVR6P9Kg+RU8OVr+4uDsSQef5wc+37xlxM6GEuC+DVyjGbaGmCT7slKcsSvkUkbEZgPTcaSxfDr5JBmapNQ4HgyliyGXxdPacY/OIIKHE+ddqDyjcXw62IXtSmwChwf9WGyJyubIboutn2DsceqZPkD1kZHE+9lvxouho2BTdiLVoH1US4pxDZowseQWkTrZYRA3CREf7IgLoY9qQkGYifDNmnCx8RsA2InuayUIVMJdkExuX7DGb2K6xun+HgyCweyV4F9YhTNKWbhmjypyD5oTpLfWdnQTQ9SRxKUx164ZFZ0UyklDZ+PzIo9YR4vNy9fN7fHn/cPKasdjvPxmkd8ILMTNuei1K5mtAmVzn/WPGSWR26McF37wti2ZjCWz3eelePd+qJWYAycBp/H54uTvsX7EArBZnAq2ASr54pnh2/OUAwW6sG1uU1DCfdK01Q6Lil2VoSituuLT1/09+tbpQlWY8XZTEOx4rBwL0xjlti9gpdYQxOzm4TH3vYdTbCzJxTqp/K0ucImZj0NBYtGi2iC4UJjDbDFNKE0NVMk2Exx01hYWFiYitXqF4i0wqcNl5avAAAAAElFTkSuQmCC';
@@ -1871,9 +1882,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   }
   const filledBins=new Set();
   let binOutline, tasks=[], done=new Set(), mission=null, requested=null, drops=0, drag=null, waiting=false, trashOrder=[];
-  let paintingId=-1,paintingStage=1,paintingDrag=null,paintingX=450,paintingY=190,paintingPull=0,paintingScale=1,paintingLeft=0,paintingTop=0,paintingPts=[],paintingLast=0,paintingFrame=0,paintingBagAt=0,paintingFromX=450,paintingFromY=190;
-  const paintingParts=[[500,445,222,126],[258,445,224,126],[16,447,180,123]];
-  const paintingLinks=[[0,1,180],[1,2,110],[2,3,180],[3,0,110],[0,2,Math.hypot(180,110)],[1,3,Math.hypot(180,110)]];
+  let paintingId=-1,paintingStage=1,paintingDrag=null,paintingX=450,paintingY=190,paintingPull=0,paintingScale=1,paintingLeft=0,paintingTop=0,paintingAngle=0,paintingLast=0,paintingFrame=0,paintingBagAt=0,paintingFromX=450,paintingFromY=190;
   const binImage=assets.recycleTrashCan;
   binImage.decode().then(()=>{
     const mask=document.createElement('canvas'),ring=document.createElement('canvas');
@@ -1970,21 +1979,15 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     c.fillStyle='rgba(20,20,20,.4)';c.fillRect(360,135,180,110);
     c.drawImage(board,645,208,230,170,700,392,175,145);
     if(paintingStage===1){
-      const p=paintingPts;
-      for(const [a,b,d,hx,hy,vx,vy] of [
-        [p[0],p[1],p[2],(p[1].x-p[0].x)/180,(p[1].y-p[0].y)/180,(p[2].x-p[1].x)/110,(p[2].y-p[1].y)/110],
-        [p[0],p[2],p[3],(p[2].x-p[3].x)/180,(p[2].y-p[3].y)/180,(p[3].x-p[0].x)/110,(p[3].y-p[0].y)/110]
-      ]){
-        c.save();c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.lineTo(d.x,d.y);c.closePath();c.clip();
-        c.transform(hx,hy,vx,vy,p[0].x,p[0].y);c.drawImage(board,...part,0,0,180,110);c.restore();
-      }
+      const w=180,h=w*part[3]/part[2];
+      c.save();c.translate(450,135);c.rotate(paintingAngle);c.drawImage(board,...part,-w/2,0,w,h);c.restore();
       c.fillStyle='#262626';c.beginPath();c.arc(450,135,4,0,Math.PI*2);c.fill();
     }
-    if(paintingStage===2)c.drawImage(board,...part,paintingX-90,paintingY-55,180,110);
+    if(paintingStage===2){const w=180,h=w*part[3]/part[2];c.drawImage(board,...part,paintingX-w/2,paintingY-h/2,w,h);}
     if(paintingStage===3){
       const t=Math.min(1,(performance.now()-paintingBagAt)/500),ease=t*t*(3-2*t);
       c.save();c.globalAlpha=1-ease;c.translate(paintingFromX+(775-paintingFromX)*ease,paintingFromY+(460-paintingFromY)*ease);
-      c.rotate(ease*.7);c.scale(1-ease*.9,1-ease*.9);c.drawImage(board,...part,-90,-55,180,110);c.restore();
+      c.rotate(ease*.7);c.scale(1-ease*.9,1-ease*.9);const w=180,h=w*part[3]/part[2];c.drawImage(board,...part,-w/2,-h/2,w,h);c.restore();
       c.save();c.globalAlpha=ease;c.drawImage(board,645,208,230,170,700,392,175,145);c.restore();
     }
     if(paintingStage<3){c.fillStyle='#fff';c.font='bold 22px system-ui';c.textAlign='center';c.fillText(paintingStage===1?'그림의 한쪽을 잡고 계속 당겨 뜯으세요':'뜯은 그림을 오른쪽 보따리에 넣으세요',450,34);}
@@ -1993,25 +1996,13 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(paintingOverlay.hidden)return;
     const dt=Math.min(.033,(now-paintingLast)/1000||.016);paintingLast=now;
     if(paintingStage===1){
-      for(const p of paintingPts){
-        const vx=(p.x-p.px)*.97,vy=(p.y-p.py)*.97;
-        p.px=p.x;p.py=p.y;p.x+=vx;p.y+=vy+480*dt*dt;
-      }
-      for(let n=0;n<6;n++){
-        for(const [a,b,len] of paintingLinks){
-          const p=paintingPts[a],q=paintingPts[b],dx=q.x-p.x,dy=q.y-p.y,dist=Math.hypot(dx,dy)||1,step=(dist-len)/dist*.42;
-          p.x+=dx*step;p.y+=dy*step;q.x-=dx*step;q.y-=dy*step;
-        }
-        if(paintingDrag){const p=paintingPts[paintingDrag.point];p.x=paintingDrag.x-paintingDrag.dx;p.y=paintingDrag.y-paintingDrag.dy;}
-        const left=paintingPts[0],right=paintingPts[1],dx=450-(left.x+right.x)/2,dy=135-(left.y+right.y)/2;
-        left.x+=dx;left.y+=dy;right.x+=dx;right.y+=dy;
-      }
       if(paintingDrag){
-        const stretch=Math.hypot(paintingDrag.x-paintingDrag.dx-450,paintingDrag.y-paintingDrag.dy-135)-paintingDrag.rest;
-        paintingPull=stretch>70?paintingPull+dt:Math.max(0,paintingPull-dt*2);
+        const x=paintingDrag.x,y=paintingDrag.y;
+        paintingAngle=Math.max(-1.15,Math.min(1.15,Math.atan2(y-135,x-450)-Math.PI/2));
+        paintingPull=Math.hypot(x-450,y-135)>125?paintingPull+dt:Math.max(0,paintingPull-dt*2);
         if(paintingPull>.28){
           paintingStage=2;paintingRemoved.add(paintingId);
-          paintingX=paintingPts.reduce((sum,p)=>sum+p.x,0)/4;paintingY=paintingPts.reduce((sum,p)=>sum+p.y,0)/4;
+          paintingX=450+Math.sin(paintingAngle)*55;paintingY=190+Math.cos(paintingAngle)*55;
           paintingDrag.dx=paintingDrag.x-paintingX;paintingDrag.dy=paintingDrag.y-paintingY;
         }
       }else paintingPull=Math.max(0,paintingPull-dt*2);
@@ -2034,10 +2025,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const r=paintingCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y=((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale;
     if(paintingStage===1){
       if(x<350||x>550||y<130||y>270)return;
-      let point=0;
-      for(let i=1;i<4;i++)if(Math.hypot(x-paintingPts[i].x,y-paintingPts[i].y)<Math.hypot(x-paintingPts[point].x,y-paintingPts[point].y))point=i;
-      const p=paintingPts[point];
-      paintingDrag={id:event.pointerId,point,x,y,dx:x-p.x,dy:y-p.y,rest:Math.hypot(p.x-450,p.y-135)};
+      paintingDrag={id:event.pointerId,x,y,dx:0,dy:0};
     }else if(paintingStage===2){
       if(Math.abs(x-paintingX)>95||Math.abs(y-paintingY)>60)return;
       paintingDrag={id:event.pointerId,dx:x-paintingX,dy:y-paintingY,x,y};
@@ -2287,7 +2275,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         mission=message.id;drops=0;waiting=false;
         if(mission>=missionBins.length){
           paintingId=mission-missionBins.length;paintingStage=1;paintingPull=0;paintingDrag=null;paintingX=450;paintingY=190;
-          paintingPts=[[360,135],[540,135],[540,245],[360,245]].map(([x,y])=>({x,y,px:x,py:y}));
+          paintingAngle=0;
           stopJoy();keys.clear();paintingOverlay.hidden=false;fitPainting();paintingLast=performance.now();paintingFrame=requestAnimationFrame(tickPainting);return;
         }
         trashOrder=[...missionArt.missionItems];
