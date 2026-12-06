@@ -522,7 +522,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   const voiceButton=document.getElementById('voiceToggle'),voiceIcon=document.getElementById('voiceIcon'),voiceLevel=document.getElementById('voiceLevel');
   let voiceStream=null,voiceContext=null,voiceAnalyser=null,voiceSamples=null,voiceEnabled=false;
   const keys = new Set();
-  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"discussionTime":14.8,"voteTime":60,"missions":7,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
+  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"discussionTime":14.8,"voteTime":60,"missions":8,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
   let roomSettings = JSON.parse(JSON.stringify(defaultRoomSettings));
   const personalSettingsKey = 'risungPersonalSettings';
   const personalSettings = { sfx: 70, music: 45 };
@@ -778,6 +778,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       if(obj.bin!==undefined&&binOutline&&obj===activeBin())ctx.drawImage(binOutline,obj.x-obj.w/2-2,obj.y-obj.h-2,obj.w+4,obj.h+4);
       if(obj.paintingStation&&easelOutline&&obj===activeEasel())ctx.drawImage(easelOutline,obj.x-obj.w/2-2,obj.y-obj.h-2,obj.w+4,obj.h+4);
       if(obj.painting!==undefined&&paintingOutline[obj.painting]&&obj===activePainting())ctx.drawImage(paintingOutline[obj.painting],obj.x-obj.w/2-2,obj.y-obj.h-2,obj.w+4,obj.h+4);
+      if(obj.fountain!==undefined&&fountainOutline&&obj===activeFountain())ctx.drawImage(fountainOutline,obj.x-obj.w/2-2,obj.y-obj.h-2,obj.w+4,obj.h+4);
       draw(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h);
     }
   }
@@ -1293,7 +1294,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   function interactionTarget(){
     if(inputLocked())return;
-    if(phase==='match')return activeBin()?'재활용 쓰레기 버리기':activeEasel()?'가짜 그림을 그리세요':activePainting()?'그림을 바꿔치기하세요':nearEmergency()?'긴급소집':'';
+    if(phase==='match')return activeBin()?'재활용 쓰레기 버리기':activeEasel()?'가짜 그림을 그리세요':activePainting()?'그림을 바꿔치기하세요':activeFountain()?'분수대에 동전 던지기':nearEmergency()?'긴급소집':'';
     if(phase!=='lobby')return '';
     const a=Math.hypot(player.x-closet.x,player.y-(closet.y+closet.height/2-20)),b=Math.hypot(player.x-table.x,player.y-table.y),range=interactionRange*roomSettings.interaction;
     const c=Math.hypot(player.x-paint.x,player.y-paint.y),d=Math.hypot(player.x-kennel.x,player.y-kennel.y);
@@ -1783,10 +1784,14 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const missionBins=matchProps.filter(obj=>obj.bin!==undefined);
   const missionPaintings=matchProps.filter(obj=>obj.painting!==undefined);
   const missionEasel=matchProps.find(obj=>obj.paintingStation),paintingBase=missionBins.length+1;
-  const missionSites=[...missionBins,missionEasel,...missionPaintings];
+  const missionFountains=matchProps.filter(obj=>obj.fountain!==undefined),fountainId=paintingBase+missionPaintings.length;
+  const missionSites=[...missionBins,missionEasel,...missionPaintings,...missionFountains];
   const paintingRemoved=new Set(),paintingOverlay=document.getElementById('paintingOverlay'),paintingCanvas=document.getElementById('paintingCanvas'),paintingCtx=paintingCanvas.getContext('2d');
   const paintingBoard=new Image();paintingBoard.src='/mission-board.png';
   const canvasArt=new Image();canvasArt.src='/mission-canvas.png';
+  const fountainArt=assets.MissionFountain,waterSound=new Audio('/small-water-drop.mp3');
+  let fountainPixels;
+  fountainArt.decode().then(()=>{const canvas=document.createElement('canvas');canvas.width=fountainArt.naturalWidth;canvas.height=fountainArt.naturalHeight;const paint=canvas.getContext('2d');paint.drawImage(fountainArt,0,0);fountainPixels=paint.getImageData(0,0,canvas.width,canvas.height).data;if(!paintingOverlay.hidden)drawPainting();});
   const paintingParts=[[500,445,222,126],[258,445,224,126],[16,447,180,123]],paintingOutline=[];
   paintingBoard.addEventListener('load',()=>{
     for(let i=0;i<paintingParts.length;i++){
@@ -1886,19 +1891,21 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     return Math.hypot(player.x-x,player.y-y)<=interactionRange*roomSettings.interaction&&!wallBetween(player.x,player.y,x,y);
   }
   const filledBins=new Set();
-  let binOutline,easelOutline, tasks=[], done=new Set(), mission=null, requested=null, drops=0, drag=null, waiting=false, trashOrder=[];
+  let binOutline,easelOutline,fountainOutline, tasks=[], done=new Set(), mission=null, requested=null, drops=0, drag=null, waiting=false, trashOrder=[];
   let paintingId=-1,paintingStage=1,paintingDrag=null,paintingX=450,paintingY=190,paintingPull=0,paintingScale=1,paintingLeft=0,paintingTop=0,paintingAngle=0,paintingLast=0,paintingFrame=0,paintingBagAt=0,paintingFromX=450,paintingFromY=190,drawingMode=false,drawingPercent=0,drawingColor='#e62735',drawingStart=null,drawingLast=null,drawingCanvas=null,drawingMask=null,drawingCount=0,slideArt=null,slideAt=0,artCanvases=[];
-  for(const [img,kind] of [[assets.recycleTrashCan,'bin'],[assets.MissionEasel,'easel']])img.decode().then(()=>{
+  let fountainMode=false,fountainCoin={x:180,y:360,vx:0,vy:0},fountainDrag=null,fountainFly=false,fountainSplash=null;
+  for(const [img,kind,part] of [[assets.recycleTrashCan,'bin'],[assets.MissionEasel,'easel'],[fountainArt,'fountain',[530,84,294,347]]])img.decode().then(()=>{
     const mask=document.createElement('canvas'),ring=document.createElement('canvas');
-    mask.width=img.naturalWidth;mask.height=img.naturalHeight;
+    const [sx,sy,sw,sh]=part||[0,0,img.naturalWidth,img.naturalHeight];
+    mask.width=sw;mask.height=sh;
     const paint=mask.getContext('2d');
-    paint.drawImage(img,0,0);
+    paint.drawImage(img,sx,sy,sw,sh,0,0,sw,sh);
     paint.globalCompositeOperation='source-in';
     paint.fillStyle='#ffdf35';paint.fillRect(0,0,mask.width,mask.height);
     ring.width=mask.width+4;ring.height=mask.height+4;
     const border=ring.getContext('2d');
     for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)border.drawImage(mask,x,y);
-    if(kind==='bin')binOutline=ring;else easelOutline=ring;
+    if(kind==='bin')binOutline=ring;else if(kind==='easel')easelOutline=ring;else fountainOutline=ring;
   });
   function activeBin(){
     if(inputLocked())return;
@@ -1927,9 +1934,18 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const dist=Math.hypot(player.x-missionEasel.x,player.y-missionEasel.y);
     return dist<=interactionRange*roomSettings.interaction&&!wallBetween(player.x,player.y,missionEasel.x,missionEasel.y)?missionEasel:null;
   }
+  function activeFountain(){
+    if(inputLocked()||phase!=='match'||mafia||deathAt!==null||!tasks.includes(fountainId)||done.has(fountainId))return;
+    let best,range=interactionRange*roomSettings.interaction;
+    for(const obj of missionFountains){
+      const dist=Math.hypot(player.x-obj.x,player.y-obj.y);
+      if(dist<=range&&!wallBetween(player.x,player.y,obj.x,obj.y)){best=obj;range=dist;}
+    }
+    return best;
+  }
   function missionHudUpdate(value){
     missionFill.style.clipPath='inset(0 '+(100-value*100)+'% 0 0)';
-    const bins=tasks.filter(id=>id<missionBins.length),pictures=tasks.filter(id=>id>=paintingBase);
+    const bins=tasks.filter(id=>id<missionBins.length),pictures=tasks.filter(id=>id>=paintingBase&&id<fountainId);
     const paintDone=pictures.filter(id=>done.has(id)).length;
     const lines=[];
     if(bins.length)lines.push({text:'재활용 쓰레기 버리기',count:bins.filter(id=>done.has(id)).length,total:bins.length,done:bins.every(id=>done.has(id))});
@@ -1937,6 +1953,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       const drawn=done.has(missionBins.length),swap=drawn&&pictures.length>0;
       lines.push({text:swap?'그림 바꿔치기':'가짜 그림 그리기',count:swap?paintDone:artCanvases.length,total:swap?pictures.length:3,done:drawn&&paintDone===pictures.length});
     }
+    if(tasks.includes(fountainId))lines.push({text:'분수대에 동전 던지기',count:done.has(fountainId)?1:0,total:1,done:done.has(fountainId)});
     missionList.innerHTML=lines.map(line=>'<span style="color:'+(line.done?'#ffe24a':'#fff')+'">'+line.text+' ('+(line.done?'완료':line.count+'/'+line.total)+')</span>').join('<br>');
   }
   function showTrash(){
@@ -1951,11 +1968,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     if(drag&&missionTrash.hasPointerCapture(drag.id))missionTrash.releasePointerCapture(drag.id);
     if(paintingDrag&&paintingCanvas.hasPointerCapture(paintingDrag.id))paintingCanvas.releasePointerCapture(paintingDrag.id);
+    if(fountainDrag&&paintingCanvas.hasPointerCapture(fountainDrag.id))paintingCanvas.releasePointerCapture(fountainDrag.id);
     cancelAnimationFrame(paintingFrame);paintingFrame=0;
     if(paintingId>=0&&!done.has(paintingBase+paintingId))paintingRemoved.delete(paintingId);
     missionTrash.getAnimations().forEach(anim=>anim.cancel());
     mission=null;requested=null;drops=0;drag=null;waiting=false;
-    paintingId=-1;paintingDrag=null;drawingMode=false;slideArt=null;missionOverlay.hidden=true;paintingOverlay.hidden=true;
+    paintingId=-1;paintingDrag=null;drawingMode=false;slideArt=null;fountainMode=false;fountainDrag=null;fountainFly=false;fountainSplash=null;missionOverlay.hidden=true;paintingOverlay.hidden=true;
   }
   document.getElementById('closeMission').addEventListener('click',()=>closeMission());
   missionTrash.addEventListener('pointerdown',event=>{
@@ -1987,6 +2005,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     drag=null;missionTrash.style.left='';missionTrash.style.top='';
   });
   function drawPainting(){
+    if(fountainMode){drawFountain();return;}
     if(paintingOverlay.hidden||!paintingBoard.complete||!paintingBoard.naturalWidth)return;
     if(drawingMode||paintingStage===4&&mission===missionBins.length){drawStudio();return;}
     if(paintingStage>=5){drawSwap();return;}
@@ -2035,6 +2054,22 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     else c.drawImage(artCanvases[paintingId],paintingDrag.x-paintingDrag.holdX,paintingDrag.y-paintingDrag.holdY,160,102);
     c.fillStyle='#fff';c.font='bold 22px system-ui';c.textAlign='center';c.fillText('그림을 바꿔치기하세요 ('+(paintingId+1)+'/3)',450,34);
   }
+  function drawFountain(){
+    if(paintingOverlay.hidden||!fountainArt.complete||!fountainArt.naturalWidth)return;
+    const c=paintingCtx;
+    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,paintingCanvas.width,paintingCanvas.height);
+    c.setTransform(paintingScale,0,0,paintingScale,paintingLeft,paintingTop);c.imageSmoothingEnabled=false;
+    c.drawImage(fountainArt,530,84,294,347,520,105,300,354);
+    if(!fountainSplash)c.drawImage(fountainArt,159,314,39,34,fountainCoin.x-19.5,fountainCoin.y-17,39,34);
+    if(fountainSplash){const t=(performance.now()-fountainSplash.at)/650;c.save();c.globalAlpha=Math.max(0,1-t);c.drawImage(fountainArt,152,180,47,82,fountainSplash.x-24,fountainSplash.y-65,48,82);c.restore();}
+    c.fillStyle='#fff';c.font='bold 24px system-ui';c.textAlign='center';c.fillText('분수대에 동전 던지기',450,58);
+  }
+  function fountainPixel(x,y){
+    if(!fountainPixels||x<520||x>=820||y<105||y>=459)return 0;
+    const sx=Math.floor(530+(x-520)*294/300),sy=Math.floor(84+(y-105)*347/354),i=(sy*fountainArt.naturalWidth+sx)*4;
+    if(fountainPixels[i]===0&&fountainPixels[i+1]===162&&fountainPixels[i+2]===232)return 1;
+    return fountainPixels[i]===82&&fountainPixels[i+1]===82&&fountainPixels[i+2]===82?2:0;
+  }
   function studioPoint(event){const r=paintingCanvas.getBoundingClientRect();return {x:((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y:((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale};}
   function finishDrawing(){
     slideArt=drawingCanvas;slideAt=performance.now();drawingCanvas=null;drawingStart=null;drawingLast=null;
@@ -2058,6 +2093,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(drawingPercent>=100)finishDrawing();
   }
   paintingCanvas.addEventListener('pointerdown',event=>{
+    if(fountainMode){
+      const p=studioPoint(event);
+      if(waiting||fountainFly||fountainSplash||fountainDrag||event.button!==0||Math.hypot(p.x-fountainCoin.x,p.y-fountainCoin.y)>29)return;
+      fountainDrag={id:event.pointerId,holdX:p.x-fountainCoin.x,holdY:p.y-fountainCoin.y,x:p.x,y:p.y,t:performance.now(),vx:0,vy:0};
+      event.preventDefault();paintingCanvas.setPointerCapture(event.pointerId);return;
+    }
     if(paintingId<0||waiting||paintingDrag||event.button!==0)return;
     const {x,y}=studioPoint(event);
     if(drawingMode){
@@ -2071,17 +2112,50 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
   });
   paintingCanvas.addEventListener('pointermove',event=>{
+    if(fountainMode&&fountainDrag?.id===event.pointerId){
+      const p=studioPoint(event),now=performance.now(),dt=Math.max(.016,(now-fountainDrag.t)/1000);
+      fountainDrag.vx=(p.x-fountainDrag.x)/dt;fountainDrag.vy=(p.y-fountainDrag.y)/dt;
+      fountainDrag.x=p.x;fountainDrag.y=p.y;fountainDrag.t=now;
+      fountainCoin.x=p.x-fountainDrag.holdX;fountainCoin.y=p.y-fountainDrag.holdY;drawPainting();return;
+    }
     if(drawingMode&&drawingStart?.id===event.pointerId&&drawingCanvas){const p=studioPoint(event),x=Math.max(0,Math.min(397,p.x-222)),y=Math.max(0,Math.min(255,p.y-210));paintStroke(x,y,drawingLast.x,drawingLast.y);drawingLast={x,y};drawPainting();return;}
     if(paintingStage===5&&paintingDrag?.id===event.pointerId){Object.assign(paintingDrag,studioPoint(event));drawPainting();}
   });
   paintingCanvas.addEventListener('pointerup',event=>{
+    if(fountainMode&&fountainDrag?.id===event.pointerId){
+      const p=studioPoint(event),age=performance.now()-fountainDrag.t,hold=fountainDrag;
+      fountainCoin.x=p.x-hold.holdX;fountainCoin.y=p.y-hold.holdY;
+      fountainCoin.vx=Math.max(-1250,Math.min(1250,hold.vx*Math.max(0,1-age/140)));
+      fountainCoin.vy=Math.max(-1250,Math.min(1250,hold.vy*Math.max(0,1-age/140)));
+      fountainCoin.at=performance.now();fountainFly=Math.hypot(fountainCoin.vx,fountainCoin.vy)>260;
+      if(!fountainFly)fountainCoin={x:180,y:360,vx:0,vy:0};
+      fountainDrag=null;drawPainting();return;
+    }
     if(drawingMode&&drawingStart?.id===event.pointerId){if(drawingCanvas){const p=studioPoint(event),x=Math.max(0,Math.min(397,p.x-222)),y=Math.max(0,Math.min(255,p.y-210));paintStroke(x,y,drawingLast.x,drawingLast.y);}drawingStart=null;drawingLast=null;drawPainting();return;}
     if(paintingStage===5&&paintingDrag?.id===event.pointerId){const p=studioPoint(event),cx=p.x-paintingDrag.holdX+80,cy=p.y-paintingDrag.holdY+51;if(cx>=350&&cx<=550&&cy>=130&&cy<=265&&multiplayer.socket?.readyState===WebSocket.OPEN){paintingDrag=null;paintingStage=6;waiting=true;multiplayer.socket.send(JSON.stringify({type:'missionDrop',id:mission}));}else paintingDrag=null;drawPainting();}
   });
-  paintingCanvas.addEventListener('pointercancel',event=>{if(drawingStart?.id===event.pointerId){drawingStart=null;drawingLast=null;}});
+  paintingCanvas.addEventListener('pointercancel',event=>{if(fountainDrag?.id===event.pointerId){fountainDrag=null;fountainCoin={x:180,y:360,vx:0,vy:0};drawPainting();}if(drawingStart?.id===event.pointerId){drawingStart=null;drawingLast=null;}});
   function tickPainting(now){
     if(paintingOverlay.hidden)return;
     const dt=Math.min(.033,(now-paintingLast)/1000||.016);paintingLast=now;
+    if(fountainMode){
+      if(fountainFly){
+        const steps=Math.max(1,Math.ceil(Math.hypot(fountainCoin.vx,fountainCoin.vy)*dt/6)),step=dt/steps;
+        for(let i=0;i<steps;i++){
+          fountainCoin.vy+=850*step;
+          const nx=fountainCoin.x+fountainCoin.vx*step,ny=fountainCoin.y+fountainCoin.vy*step;
+          if(fountainPixel(nx,ny+8)===1||fountainPixel(nx,ny)===1){
+            fountainFly=false;fountainSplash={x:nx,y:ny,at:now};waterSound.volume=personalSettings.sfx/100;playSound(waterSound);break;
+          }
+          if(fountainPixel(nx,ny+Math.sign(fountainCoin.vy)*8)===2){fountainCoin.vy*=-.58;fountainCoin.vx*=.82;}
+          else if(fountainPixel(nx+Math.sign(fountainCoin.vx)*12,ny)===2)fountainCoin.vx*=-.58;
+          else{fountainCoin.x=nx;fountainCoin.y=ny;}
+        }
+        if(fountainCoin.y>560||fountainCoin.x<0||fountainCoin.x>900||now-fountainCoin.at>3800){fountainFly=false;fountainCoin={x:180,y:360,vx:0,vy:0};}
+      }
+      if(fountainSplash&&now-fountainSplash.at>480&&!waiting&&multiplayer.socket?.readyState===WebSocket.OPEN){waiting=true;multiplayer.socket.send(JSON.stringify({type:'missionDrop',id:mission}));}
+      drawPainting();paintingFrame=requestAnimationFrame(tickPainting);return;
+    }
     if(drawingMode&&slideArt&&now-slideAt>=550){
       artCanvases.push(slideArt);slideArt=null;drawingPercent=artCanvases.length===3?100:0;drawingCount=0;missionHudUpdate(0);
       if(artCanvases.length===3){drawingMode=false;paintingStage=4;if(multiplayer.socket?.readyState===WebSocket.OPEN)multiplayer.socket.send(JSON.stringify({type:'missionDrop',id:mission}));}
@@ -2364,6 +2438,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         requested=null;
         if(message.id===null)return;
         mission=message.id;drops=0;waiting=false;
+        if(mission===fountainId){
+          fountainMode=true;paintingId=-1;fountainCoin={x:180,y:360,vx:0,vy:0};fountainDrag=null;fountainFly=false;fountainSplash=null;
+          stopJoy();keys.clear();paintingOverlay.hidden=false;fitPainting();paintingLast=performance.now();paintingFrame=requestAnimationFrame(tickPainting);return;
+        }
         if(mission===missionBins.length){
           drawingMode=true;paintingId=0;paintingStage=0;drawingPercent=0;drawingCount=0;drawingColor='#e62735';drawingStart=null;drawingLast=null;slideArt=null;artCanvases=[];drawingCanvas=document.createElement('canvas');drawingCanvas.width=397;drawingCanvas.height=255;drawingCanvas.getContext('2d').fillStyle='#fff';drawingCanvas.getContext('2d').fillRect(0,0,397,255);drawingMask=new Uint8Array(397*255);
           stopJoy();keys.clear();paintingOverlay.hidden=false;fitPainting();paintingLast=performance.now();paintingFrame=requestAnimationFrame(tickPainting);return;
@@ -2382,7 +2460,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       } else if(message.type==='missionDrop'){
         if(mission!==message.id)return;
         if(message.count===null){closeMission(false);return;}
-        if(paintingId>=0||drawingMode||paintingStage===4||paintingStage===5){
+        if(fountainMode||paintingId>=0||drawingMode||paintingStage===4||paintingStage===5){
           if(message.count===1){const id=mission;setTimeout(()=>{if(mission===id)closeMission(false);},350);}
           return;
         }
@@ -2401,7 +2479,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         if(message.player===multiplayer.id){
           playSound(successSound);
           done.add(message.id);
-          if(message.id>=paintingBase)paintingRemoved.add(message.id-paintingBase);
+          if(message.id>=paintingBase&&message.id<fountainId)paintingRemoved.add(message.id-paintingBase);
         }
         missionHudUpdate(message.value);
       } else if(message.type==='investigationResult'){
@@ -2537,7 +2615,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         emergencyCall.focus();
         return;
       }
-      requested=target==='가짜 그림을 그리세요'?missionBins.length:target==='그림을 바꿔치기하세요'?paintingBase+activePainting().painting:activeBin().bin;
+      requested=target==='가짜 그림을 그리세요'?missionBins.length:target==='그림을 바꿔치기하세요'?paintingBase+activePainting().painting:target==='분수대에 동전 던지기'?fountainId:activeBin().bin;
       stopJoy();keys.clear();
       multiplayer.socket.send(JSON.stringify({type:'missionOpen',id:requested}));
     }else if(target==='옷장')openWardrobe();else if(target==='페인트통')openPaint();else if(target==='개집')openWardrobe(true);else openTable();} }
@@ -3255,7 +3333,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(phase==='match'&&!meeting&&missionArrow.complete&&missionArrow.naturalWidth){
       const zoom=cameraZoom();
       for(const obj of missionSites){
-        const id=obj.bin!==undefined?obj.bin:obj.paintingStation?missionBins.length:paintingBase+obj.painting;
+        const id=obj.bin!==undefined?obj.bin:obj.paintingStation?missionBins.length:obj.fountain!==undefined?fountainId:paintingBase+obj.painting;
         if(!tasks.includes(id)||done.has(id))continue;
         const x=width/2+(obj.x-player.x)*zoom;
         const y=height/2+(obj.y-obj.h/2-player.y+spriteHeight/2)*zoom;

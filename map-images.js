@@ -5,3 +5,4 @@ mapImages.LobbyWindowMask="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAG4AAAB
 
 mapImages.HallPainting="/mission-paintings.png";
 mapImages.MissionEasel="/mission-easel.png";
+mapImages.MissionFountain="/mission-fountain.png";
