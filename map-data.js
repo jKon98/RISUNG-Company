@@ -4,6 +4,7 @@ mapData.props.push(
   {image:'HallPainting',sx:5,sy:3,sw:55,sh:39,x:1836,y:2511,w:55,h:39,solid:0,painting:0,mount:{x:1800,y:2520,side:'north'}},
   {image:'HallPainting',sx:72,sy:3,sw:67,sh:42,x:1908,y:2511,w:67,h:42,solid:0,painting:1,mount:{x:1872,y:2520,side:'north'}},
   {image:'HallPainting',sx:5,sy:46,sw:50,sh:44,x:1980,y:2511,w:50,h:44,solid:0,painting:2,mount:{x:1944,y:2520,side:'north'}},
+  {image:'MopStation',x:410,y:2316,w:46,h:68,solid:0,depth:0,mopStation:true},
 );
 for(const [i,edge] of mapData.edges.filter(edge=>edge.decor?.some(obj=>obj.image==='new_power')).entries())edge.decor.find(obj=>obj.image==='new_power').wiring=i;
 if(typeof module!=='undefined')module.exports=mapData;
