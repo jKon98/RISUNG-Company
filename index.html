@@ -1920,7 +1920,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function missionHudUpdate(value){
     missionFill.style.clipPath='inset(0 '+(100-value*100)+'% 0 0)';
     const bins=tasks.filter(id=>id<missionBins.length),pictures=tasks.filter(id=>id>=missionBins.length);
-    missionList.textContent=[bins.length?'재활용 쓰레기 버리기 ('+bins.filter(id=>done.has(id)).length+'/'+bins.length+')':'',pictures.length?'그림 떼어내기 ('+pictures.filter(id=>done.has(id)).length+'/'+pictures.length+')':''].filter(Boolean).join('\n');
+    missionList.textContent=[bins.length?'재활용 쓰레기 버리기 ('+bins.filter(id=>done.has(id)).length+'/'+bins.length+')':'',pictures.length?'그림을 훔치세요':''].filter(Boolean).join('\n');
     missionList.style.color=tasks.length&&done.size===tasks.length?'#ffe24a':'#fff';
   }
   function showTrash(){
@@ -1990,7 +1990,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       c.rotate(ease*.7);c.scale(1-ease*.9,1-ease*.9);const w=180,h=w*part[3]/part[2];c.drawImage(board,...part,-w/2,-h/2,w,h);c.restore();
       c.save();c.globalAlpha=ease;c.drawImage(board,645,208,230,170,700,392,175,145);c.restore();
     }
-    if(paintingStage<3){c.fillStyle='#fff';c.font='bold 22px system-ui';c.textAlign='center';c.fillText(paintingStage===1?'그림의 한쪽을 잡고 계속 당겨 뜯으세요':'뜯은 그림을 오른쪽 보따리에 넣으세요',450,34);}
+    if(paintingStage<3){c.fillStyle='#fff';c.font='bold 22px system-ui';c.textAlign='center';c.fillText('그림을 훔치세요',450,34);}
   }
   function tickPainting(now){
     if(paintingOverlay.hidden)return;
@@ -2002,8 +2002,9 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         paintingPull=Math.hypot(x-450,y-135)>125?paintingPull+dt:Math.max(0,paintingPull-dt*2);
         if(paintingPull>.28){
           paintingStage=2;paintingRemoved.add(paintingId);
-          paintingX=450+Math.sin(paintingAngle)*55;paintingY=190+Math.cos(paintingAngle)*55;
-          paintingDrag.dx=paintingDrag.x-paintingX;paintingDrag.dy=paintingDrag.y-paintingY;
+          const h=180*paintingParts[paintingId][3]/paintingParts[paintingId][2],dx=paintingDrag.x-450,dy=paintingDrag.y-(135+h/2),cos=Math.cos(paintingAngle),sin=Math.sin(paintingAngle);
+          paintingDrag.holdX=dx*cos+dy*sin;paintingDrag.holdY=-dx*sin+dy*cos;
+          paintingX=paintingDrag.x-(paintingDrag.holdX*cos-paintingDrag.holdY*sin);paintingY=paintingDrag.y-(paintingDrag.holdX*sin+paintingDrag.holdY*cos);
         }
       }else paintingPull=Math.max(0,paintingPull-dt*2);
     }else if(paintingStage===3&&now-paintingBagAt>=500){
@@ -2028,7 +2029,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       paintingDrag={id:event.pointerId,x,y,dx:0,dy:0};
     }else if(paintingStage===2){
       if(Math.abs(x-paintingX)>95||Math.abs(y-paintingY)>60)return;
-      paintingDrag={id:event.pointerId,dx:x-paintingX,dy:y-paintingY,x,y};
+      const dx=x-paintingX,dy=y-paintingY,cos=Math.cos(paintingAngle),sin=Math.sin(paintingAngle);
+      paintingDrag={id:event.pointerId,holdX:dx*cos+dy*sin,holdY:-dx*sin+dy*cos,x,y};
     }else return;
     event.preventDefault();paintingCanvas.setPointerCapture(event.pointerId);drawPainting();
   });
@@ -2036,14 +2038,14 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(event.pointerId!==paintingDrag?.id)return;
     const r=paintingCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y=((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale;
     paintingDrag.x=x;paintingDrag.y=y;
-    if(paintingStage===2){paintingX=x-paintingDrag.dx;paintingY=y-paintingDrag.dy;}
+    if(paintingStage===2){const cos=Math.cos(paintingAngle),sin=Math.sin(paintingAngle);paintingX=x-(paintingDrag.holdX*cos-paintingDrag.holdY*sin);paintingY=y-(paintingDrag.holdX*sin+paintingDrag.holdY*cos);}
     drawPainting();
   });
   paintingCanvas.addEventListener('pointerup',event=>{
     if(event.pointerId!==paintingDrag?.id)return;
     const r=paintingCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y=((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale;
     if(paintingStage===2){
-      paintingX=x-paintingDrag.dx;paintingY=y-paintingDrag.dy;
+      const cos=Math.cos(paintingAngle),sin=Math.sin(paintingAngle);paintingX=x-(paintingDrag.holdX*cos-paintingDrag.holdY*sin);paintingY=y-(paintingDrag.holdX*sin+paintingDrag.holdY*cos);
       if(x>=700&&x<=875&&y>=392&&y<=550&&multiplayer.socket?.readyState===WebSocket.OPEN){
         waiting=true;paintingStage=3;paintingBagAt=performance.now();paintingFromX=paintingX;paintingFromY=paintingY;
       }
