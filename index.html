@@ -720,21 +720,35 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     return {left:player.x-width/(2*zoom)-matchTile*2,right:player.x+width/(2*zoom)+matchTile*2,top:player.y-spriteHeight/2-height/(2*zoom)-matchTile*2,bottom:player.y-spriteHeight/2+height/(2*zoom)+matchTile*2};
   }
   function matchVisible(x,y,w,h,view){return x+w>=view.left&&x<=view.right&&y+h>=view.top&&y<=view.bottom;}
-  function drawMatchProp(obj){
+  const darkImages=new Map();
+  function darkImage(img){
+    if(!img?.complete||!img.naturalWidth)return img;
+    if(darkImages.has(img))return darkImages.get(img);
+    const canvas=document.createElement('canvas');
+    canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+    const paint=canvas.getContext('2d');
+    paint.drawImage(img,0,0);
+    paint.globalCompositeOperation='source-atop';
+    paint.fillStyle='rgba(0,0,0,.58)';paint.fillRect(0,0,canvas.width,canvas.height);
+    darkImages.set(img,canvas);
+    return canvas;
+  }
+  function drawMatchProp(obj,dark=false){
     const frame=obj.frames?.length>1?obj.frames[Math.floor(performance.now()*(obj.fps||4)/1000)%obj.frames.length]:obj.image;
-    const img=assets[filledBins.has(obj.bin)?'filledBin':frame];
-    if(!img?.complete||!img.naturalWidth)return;
+    const src=assets[filledBins.has(obj.bin)?'filledBin':frame];
+    if(!src?.complete||!src.naturalWidth)return;
+    const img=dark?darkImage(src):src;
     if(obj.door){
       const state=doorState.get(obj),open=state?.open||0,side=state?.side||1;
       ctx.save();
       if(obj.doorSide==='v'){
         const turn=obj.flipX?-1:1;
         ctx.translate(obj.x,obj.y-obj.h/2-turn*obj.w/2);
-        ctx.transform(side*obj.w*open/img.naturalWidth,turn*obj.w*(1-open)/img.naturalWidth,side*6*(1-open)/img.naturalHeight,obj.h*open/img.naturalHeight,0,0);
+        ctx.transform(side*obj.w*open/src.naturalWidth,turn*obj.w*(1-open)/src.naturalWidth,side*6*(1-open)/src.naturalHeight,obj.h*open/src.naturalHeight,0,0);
       }else{
         const turn=obj.flipX?-1:1;
         ctx.translate(obj.x-turn*obj.w/2,obj.y-obj.h);
-        ctx.transform(turn*obj.w*(1-open*.84)/img.naturalWidth,side*obj.h*.62*open/img.naturalWidth,0,obj.h/img.naturalHeight,0,0);
+        ctx.transform(turn*obj.w*(1-open*.84)/src.naturalWidth,side*obj.h*.62*open/src.naturalWidth,0,obj.h/src.naturalHeight,0,0);
       }
       ctx.drawImage(img,0,0);
       ctx.restore();return;
@@ -836,7 +850,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const row=edge.y/matchTile;
     if(!wallsByRow.has(row))wallsByRow.set(row,[]);
     const order=edge.side==='south'?2:edge.side==='north'?1:1.5;
-    wallsByRow.get(row).push({edge,bounds,y,order,draw:()=>drawMatchWall(edge,bounds)});
+    wallsByRow.get(row).push({edge,bounds,y,order,draw:dark=>drawMatchWall(edge,bounds,dark)});
   }
   const visionBoxes=[],visionKeys=new Set();
   for(const row of wallsByRow.values())for(const {edge,bounds} of row){
@@ -891,23 +905,29 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
       }
     }
     clipped.push([left,top,right,top],[right,top,right,bottom],[right,bottom,left,bottom],[left,bottom,left,top]);
-    const angles=[];
+    const angles=[],seen=new Set(),hs=[],vs=[];
     for(const [ax,ay,bx,by] of clipped)for(const [x,y] of [[ax,ay],[bx,by]]){
+      const key=`${x}:${y}`;
+      if(seen.has(key))continue;
+      seen.add(key);
       const angle=Math.atan2(y-player.y,x-player.x);
       angles.push(angle-.0001,angle,angle+.0001);
     }
-    for(const [ax,ay,bx,by] of clipped)if(ay===by)for(const [x,y,endX,endY] of clipped)if(x===endX&&x>ax&&x<bx&&ay>y&&ay<endY){
+    for(const [ax,ay,bx,by] of clipped)if(ay===by)hs.push([Math.min(ax,bx),ay,Math.max(ax,bx)]);else vs.push([ax,Math.min(ay,by),Math.max(ay,by)]);
+    for(const [ax,ay,bx] of hs)for(const [x,y,endY] of vs)if(x>ax&&x<bx&&ay>y&&ay<endY){
       const angle=Math.atan2(ay-player.y,x-player.x);
       angles.push(angle);
     }
     const points=[];
     for(const angle of angles){
       const dx=Math.cos(angle),dy=Math.sin(angle);let dist=Infinity;
-      for(const [ax,ay,bx,by] of clipped){
-        const sx=bx-ax,sy=by-ay,den=dx*sy-dy*sx;
-        if(Math.abs(den)<1e-9)continue;
-        const rx=ax-player.x,ry=ay-player.y,t=(rx*sy-ry*sx)/den,u=(rx*dy-ry*dx)/den;
-        if(t>=0&&u>=0&&u<=1&&t<dist)dist=t;
+      for(const [ax,ay,bx] of hs){
+        const t=(ay-player.y)/dy,x=player.x+dx*t;
+        if(t>=0&&t<dist&&x>=ax-1e-7&&x<=bx+1e-7)dist=t;
+      }
+      for(const [x,ay,by] of vs){
+        const t=(x-player.x)/dx,y=player.y+dy*t;
+        if(t>=0&&t<dist&&y>=ay-1e-7&&y<=by+1e-7)dist=t;
       }
       if(Number.isFinite(dist))points.push({angle,x:player.x+dx*dist,y:player.y+dy*dist});
     }
@@ -939,8 +959,8 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     }
     return false;
   }
-  function drawMatchWall(edge,bounds){
-    const {x,y,side,name}=edge,t=matchTile,kind=matchWalls[name],img=assets[kind],outdoor=kind==='WhiteFence';
+  function drawMatchWall(edge,bounds,dark=false){
+    const {x,y,side,name}=edge,t=matchTile,kind=matchWalls[name],src=assets[kind],img=dark?darkImage(src):src,outdoor=kind==='WhiteFence';
     const horizontal=side==='north'||side==='south',base=y+(side==='south'?t:0);
     const box=horizontal?{x,y:base-(outdoor?52:64),w:t,h:outdoor?52:64}:!outdoor&&!['concreteWall','WallHouse1','BricksWall'].includes(kind)?{x:bounds.x-5,y:bounds.y,w:12,h:bounds.h}:bounds;
     const line=horizontal?`h:${base}`:`v:${x+(side==='east'?t:0)}`;
@@ -950,16 +970,16 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const paint=layer?layer.getContext('2d'):ctx;
     if(layer)paint.translate(-box.x,-box.y);
     paint.save();paint.imageSmoothingEnabled=false;
-    const h=outdoor?52:64,capColor='#342d29';
+    const h=outdoor?52:64,capColor=dark?'#16130f':'#342d29';
     if(horizontal){
       const wy=base-h,left=horizontalEdges.get(wallKey(x-t,base))||[],right=horizontalEdges.get(wallKey(x+t,base))||[];
       if(outdoor){
         const l=left.some(e=>matchWalls[e.name]==='WhiteFence')?0:2;
         const r=right.some(e=>matchWalls[e.name]==='WhiteFence')?0:1;
-        if(img?.naturalWidth){const w=img.naturalWidth;paint.drawImage(img,l,0,w-l-r,img.naturalHeight,x+l*t/w,wy,(w-l-r)*t/w,h);}
+        if(src?.naturalWidth){const w=src.naturalWidth;paint.drawImage(img,l,0,w-l-r,src.naturalHeight,x+l*t/w,wy,(w-l-r)*t/w,h);}
       }else{
-        if(img?.naturalWidth)paint.drawImage(img,x,wy,t,h);
-        else{paint.fillStyle='#655347';paint.fillRect(x,wy,t,h);}
+        if(src?.naturalWidth)paint.drawImage(img,x,wy,t,h);
+        else{paint.fillStyle=dark?'#2a231e':'#655347';paint.fillRect(x,wy,t,h);}
         paint.fillStyle=capColor;
         paint.fillRect(x,wy,t,3);
         paint.fillRect(x,wy+h-3,t,3);
@@ -967,15 +987,15 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         if(!right.some(e=>matchWalls[e.name]!=='WhiteFence'))paint.fillRect(x+t-3,wy,3,h);
       }
     }else if(outdoor){
-      const fence=assets.WhiteFenceSide;
-      if(fence?.naturalWidth){
+      const fence=dark?darkImage(assets.WhiteFenceSide):assets.WhiteFenceSide;
+      if(assets.WhiteFenceSide?.naturalWidth){
         const end=bounds.y+bounds.h;
         for(let pos=bounds.y;pos<end;){
           const offset=(pos%18+18)%18,size=Math.min(18-offset,end-pos);
           paint.drawImage(fence,29,1+offset,14,size,bounds.x,pos,bounds.w,size);pos+=size;
         }
       }
-    }else if(!['concreteWall','WallHouse1','BricksWall'].includes(kind)&&img?.naturalWidth)paint.drawImage(img,bounds.x-5,bounds.y,12,bounds.h);
+    }else if(!['concreteWall','WallHouse1','BricksWall'].includes(kind)&&src?.naturalWidth)paint.drawImage(img,bounds.x-5,bounds.y,12,bounds.h);
     else{paint.fillStyle=capColor;paint.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);}
     if(layer&&assets.LobbyWindowMask?.naturalWidth){
       paint.globalCompositeOperation='destination-out';
@@ -983,8 +1003,8 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     }
     paint.restore();
     if(layer)ctx.drawImage(layer,box.x,box.y);
-    for(const obj of edge.decor||[])drawMatchProp(obj);
-    for(const obj of mountedProps.get(`${x}:${y}:${side}`)||[])if(obj.image!=='LobbyWindow')drawMatchProp(obj);
+    for(const obj of edge.decor||[])drawMatchProp(obj,dark);
+    for(const obj of mountedProps.get(`${x}:${y}:${side}`)||[])if(obj.image!=='LobbyWindow')drawMatchProp(obj,dark);
   }
   function drawMatchBack(view){drawMatchFloor(view);}
   function nameColor(id,prepared){
@@ -2919,9 +2939,9 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
       for(const obj of matchProps)if(!obj.ground&&!obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view)){
         const line=obj.door?(obj.doorSide==='v'?[obj.x,obj.y-obj.h/2-obj.w/2,obj.x,obj.y-obj.h/2+obj.w/2]:[obj.x-obj.w/2,obj.y,obj.x+obj.w/2,obj.y]):null;
-        items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,lit:!!sight&&(line?wallVisible(line):pointVisible(sight,obj.x,obj.y)),draw:()=>drawMatchProp(obj)});
+        items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,lit:!!sight&&(line?wallVisible(line):pointVisible(sight,obj.x,obj.y)),draw:dark=>drawMatchProp(obj,dark)});
       }
-      for(const obj of matchProps)if(obj.image==='LobbyWindow'&&obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.mount.y+(obj.mount.side==='north'?0:matchTile),order:2.5,window:obj,draw:()=>drawMatchProp(obj)});
+      for(const obj of matchProps)if(obj.image==='LobbyWindow'&&obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.mount.y+(obj.mount.side==='north'?0:matchTile),order:2.5,window:obj,draw:dark=>drawMatchProp(obj,dark)});
       const first=Math.max(0,Math.floor(view.top/matchTile)-1);
       const last=Math.min(matchGrid.length,Math.floor(view.bottom/matchTile)+1);
       for(let row=first;row<=last;row++){
@@ -2973,8 +2993,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         const p=item.window,m=p.mount,t=matchTile,line=m.side==='north'||m.side==='south'?[m.x,m.y+(m.side==='south'?t:0),m.x+t,m.y+(m.side==='south'?t:0)]:[m.x+(m.side==='east'?t:0),m.y,m.x+(m.side==='east'?t:0),m.y+t];
         lit=wallVisible(line);
       }
-      if(lit)item.draw();
-      else{ctx.save();ctx.filter='brightness(0.42)';item.draw();ctx.restore();}
+      item.draw(!lit);
     }
     if(sight){
       ctx.save();ctx.clip(sight.path);
