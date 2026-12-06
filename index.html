@@ -1791,6 +1791,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const canvasArt=new Image();canvasArt.src='/mission-canvas.png';
   const fountainFrames=['custom_F1','custom_F2_2','custom_F3_2','custom_F2_3'],waterSound=new Audio('/small-water-drop.mp3');
   const fountainArt=assets.custom_F1;
+  const fountainEffects=new Image();fountainEffects.src='/mission-fountain-effects.png';
   let fountainPixels;
   fountainArt.decode().then(()=>{const canvas=document.createElement('canvas');canvas.width=fountainArt.naturalWidth;canvas.height=fountainArt.naturalHeight;const paint=canvas.getContext('2d');paint.drawImage(fountainArt,0,0);fountainPixels=paint.getImageData(0,0,canvas.width,canvas.height).data;if(!paintingOverlay.hidden)drawPainting();});
   const paintingParts=[[500,445,222,126],[258,445,224,126],[16,447,180,123]],paintingOutline=[];
@@ -2062,8 +2063,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     c.setTransform(paintingScale,0,0,paintingScale,paintingLeft,paintingTop);c.imageSmoothingEnabled=false;
     const frame=assets[fountainFrames[Math.floor(performance.now()*6/1000)%fountainFrames.length]];
     c.drawImage(frame,520,105,300,354);
-    if(!fountainSplash)c.drawImage(fountainArt,159,314,39,34,fountainCoin.x-19.5,fountainCoin.y-17,39,34);
-    if(fountainSplash){const t=(performance.now()-fountainSplash.at)/650;c.save();c.globalAlpha=Math.max(0,1-t);c.drawImage(fountainArt,152,180,47,82,fountainSplash.x-24,fountainSplash.y-65,48,82);c.restore();}
+    if(!fountainSplash&&fountainEffects.complete)c.drawImage(fountainEffects,159,314,39,34,fountainCoin.x-19.5,fountainCoin.y-17,39,34);
+    if(fountainSplash&&fountainEffects.complete){const t=(performance.now()-fountainSplash.at)/650;c.save();c.globalAlpha=Math.max(0,1-t);c.drawImage(fountainEffects,152,180,47,82,fountainSplash.x-24,fountainSplash.y-65,48,82);c.restore();}
     c.fillStyle='#fff';c.font='bold 24px system-ui';c.textAlign='center';c.fillText('분수대에 동전 던지기',450,58);
   }
   function fountainPixel(x,y){
