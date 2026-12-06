@@ -1789,7 +1789,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const paintingRemoved=new Set(),paintingOverlay=document.getElementById('paintingOverlay'),paintingCanvas=document.getElementById('paintingCanvas'),paintingCtx=paintingCanvas.getContext('2d');
   const paintingBoard=new Image();paintingBoard.src='/mission-board.png';
   const canvasArt=new Image();canvasArt.src='/mission-canvas.png';
-  const fountainArt=assets.MissionFountain,waterSound=new Audio('/small-water-drop.mp3');
+  const fountainFrames=['custom_F1','custom_F2_2','custom_F3_2','custom_F2_3'],waterSound=new Audio('/small-water-drop.mp3');
+  const fountainArt=assets.custom_F1;
   let fountainPixels;
   fountainArt.decode().then(()=>{const canvas=document.createElement('canvas');canvas.width=fountainArt.naturalWidth;canvas.height=fountainArt.naturalHeight;const paint=canvas.getContext('2d');paint.drawImage(fountainArt,0,0);fountainPixels=paint.getImageData(0,0,canvas.width,canvas.height).data;if(!paintingOverlay.hidden)drawPainting();});
   const paintingParts=[[500,445,222,126],[258,445,224,126],[16,447,180,123]],paintingOutline=[];
@@ -1894,12 +1895,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   let binOutline,easelOutline,fountainOutline, tasks=[], done=new Set(), mission=null, requested=null, drops=0, drag=null, waiting=false, trashOrder=[];
   let paintingId=-1,paintingStage=1,paintingDrag=null,paintingX=450,paintingY=190,paintingPull=0,paintingScale=1,paintingLeft=0,paintingTop=0,paintingAngle=0,paintingLast=0,paintingFrame=0,paintingBagAt=0,paintingFromX=450,paintingFromY=190,drawingMode=false,drawingPercent=0,drawingColor='#e62735',drawingStart=null,drawingLast=null,drawingCanvas=null,drawingMask=null,drawingCount=0,slideArt=null,slideAt=0,artCanvases=[];
   let fountainMode=false,fountainCoin={x:180,y:360,vx:0,vy:0},fountainDrag=null,fountainFly=false,fountainSplash=null;
-  for(const [img,kind,part] of [[assets.recycleTrashCan,'bin'],[assets.MissionEasel,'easel'],[fountainArt,'fountain',[530,84,294,347]]])img.decode().then(()=>{
+  for(const [img,kind] of [[assets.recycleTrashCan,'bin'],[assets.MissionEasel,'easel'],[fountainArt,'fountain']])img.decode().then(()=>{
     const mask=document.createElement('canvas'),ring=document.createElement('canvas');
-    const [sx,sy,sw,sh]=part||[0,0,img.naturalWidth,img.naturalHeight];
+    const sw=img.naturalWidth,sh=img.naturalHeight;
     mask.width=sw;mask.height=sh;
     const paint=mask.getContext('2d');
-    paint.drawImage(img,sx,sy,sw,sh,0,0,sw,sh);
+    paint.drawImage(img,0,0);
     paint.globalCompositeOperation='source-in';
     paint.fillStyle='#ffdf35';paint.fillRect(0,0,mask.width,mask.height);
     ring.width=mask.width+4;ring.height=mask.height+4;
@@ -2059,16 +2060,17 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const c=paintingCtx;
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,paintingCanvas.width,paintingCanvas.height);
     c.setTransform(paintingScale,0,0,paintingScale,paintingLeft,paintingTop);c.imageSmoothingEnabled=false;
-    c.drawImage(fountainArt,530,84,294,347,520,105,300,354);
+    const frame=assets[fountainFrames[Math.floor(performance.now()*6/1000)%fountainFrames.length]];
+    c.drawImage(frame,520,105,300,354);
     if(!fountainSplash)c.drawImage(fountainArt,159,314,39,34,fountainCoin.x-19.5,fountainCoin.y-17,39,34);
     if(fountainSplash){const t=(performance.now()-fountainSplash.at)/650;c.save();c.globalAlpha=Math.max(0,1-t);c.drawImage(fountainArt,152,180,47,82,fountainSplash.x-24,fountainSplash.y-65,48,82);c.restore();}
     c.fillStyle='#fff';c.font='bold 24px system-ui';c.textAlign='center';c.fillText('분수대에 동전 던지기',450,58);
   }
   function fountainPixel(x,y){
     if(!fountainPixels||x<520||x>=820||y<105||y>=459)return 0;
-    const sx=Math.floor(530+(x-520)*294/300),sy=Math.floor(84+(y-105)*347/354),i=(sy*fountainArt.naturalWidth+sx)*4;
-    if(fountainPixels[i]===0&&fountainPixels[i+1]===162&&fountainPixels[i+2]===232)return 1;
-    return fountainPixels[i]===82&&fountainPixels[i+1]===82&&fountainPixels[i+2]===82?2:0;
+    const sx=Math.floor((x-520)*fountainArt.naturalWidth/300),sy=Math.floor((y-105)*fountainArt.naturalHeight/354),i=(sy*fountainArt.naturalWidth+sx)*4,r=fountainPixels[i],g=fountainPixels[i+1],b=fountainPixels[i+2];
+    if(b>r+60&&g>r+60&&fountainPixels[i+3]>200)return 1;
+    return Math.abs(r-g)<3&&Math.abs(g-b)<3&&r<110&&fountainPixels[i+3]>200?2:0;
   }
   function studioPoint(event){const r=paintingCanvas.getBoundingClientRect();return {x:((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y:((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale};}
   function finishDrawing(){
