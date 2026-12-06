@@ -868,7 +868,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const row=edge.y/matchTile;
     if(!wallsByRow.has(row))wallsByRow.set(row,[]);
     const order=edge.side==='south'?2:edge.side==='north'?1:1.5;
-    wallsByRow.get(row).push({edge,bounds,y,order,draw:dark=>drawMatchWall(edge,bounds,dark)});
+    wallsByRow.get(row).push({edge,bounds,y,order,upper:edge.side==='north',draw:dark=>drawMatchWall(edge,bounds,dark)});
   }
   const visionBoxes=[],visionKeys=new Set();
   for(const row of wallsByRow.values())for(const {edge,bounds} of row){
@@ -1791,13 +1791,13 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const paintingRemoved=new Set(),paintingOverlay=document.getElementById('paintingOverlay'),paintingCanvas=document.getElementById('paintingCanvas'),paintingCtx=paintingCanvas.getContext('2d');
   const paintingBoard=new Image();paintingBoard.src='/mission-board.png';
   const canvasArt=new Image();canvasArt.src='/mission-canvas.png';
-  const fountainFrames=['custom_F1','custom_F2_2','custom_F3_2','custom_F2_3'],waterSound=new Audio('/small-water-drop.mp3');
+  const waterSound=new Audio('/small-water-drop.mp3');
   const wiringArt=new Image();wiringArt.src='/mission-wiring.png';
   const wiringSound=new Audio('/electric-shock.mp3');
   const fountainArt=assets.custom_F1;
   const fountainEffects=new Image();fountainEffects.src='/mission-fountain-effects.png';
-  let fountainPixels;
-  fountainArt.decode().then(()=>{const canvas=document.createElement('canvas');canvas.width=fountainArt.naturalWidth;canvas.height=fountainArt.naturalHeight;const paint=canvas.getContext('2d');paint.drawImage(fountainArt,0,0);fountainPixels=paint.getImageData(0,0,canvas.width,canvas.height).data;if(!paintingOverlay.hidden)drawPainting();});
+  let fountainMissionPixels;
+  fountainEffects.decode().then(()=>{const canvas=document.createElement('canvas');canvas.width=fountainEffects.naturalWidth;canvas.height=fountainEffects.naturalHeight;const paint=canvas.getContext('2d');paint.drawImage(fountainEffects,0,0);fountainMissionPixels=paint.getImageData(0,0,canvas.width,canvas.height).data;if(!paintingOverlay.hidden)drawPainting();});
   const paintingParts=[[500,445,222,126],[258,445,224,126],[16,447,180,123]],paintingOutline=[];
   paintingBoard.addEventListener('load',()=>{
     for(let i=0;i<paintingParts.length;i++){
@@ -2073,12 +2073,11 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     c.fillStyle='#fff';c.font='bold 22px system-ui';c.textAlign='center';c.fillText('그림을 바꿔치기하세요 ('+(paintingId+1)+'/3)',450,34);
   }
   function drawFountain(){
-    if(paintingOverlay.hidden||!fountainArt.complete||!fountainArt.naturalWidth)return;
+    if(paintingOverlay.hidden||!fountainEffects.complete||!fountainEffects.naturalWidth)return;
     const c=paintingCtx;
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,paintingCanvas.width,paintingCanvas.height);
     c.setTransform(paintingScale,0,0,paintingScale,paintingLeft,paintingTop);c.imageSmoothingEnabled=false;
-    const frame=assets[fountainFrames[Math.floor(performance.now()*6/1000)%fountainFrames.length]];
-    c.drawImage(frame,520,105,300,354);
+    c.drawImage(fountainEffects,530,84,294,347,520,105,300,354);
     if(!fountainSplash&&fountainEffects.complete)c.drawImage(fountainEffects,159,314,39,34,fountainCoin.x-19.5,fountainCoin.y-17,39,34);
     if(fountainSplash&&fountainEffects.complete){const t=(performance.now()-fountainSplash.at)/650;c.save();c.globalAlpha=Math.max(0,1-t);c.drawImage(fountainEffects,152,180,47,82,fountainSplash.x-24,fountainSplash.y-65,48,82);c.restore();}
     c.fillStyle='#fff';c.font='bold 24px system-ui';c.textAlign='center';c.fillText('분수대에 동전 던지기',450,58);
@@ -2110,10 +2109,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     c.putImageData(image,0,0);wiringScreen=canvas;
   }
   function fountainPixel(x,y){
-    if(!fountainPixels||x<520||x>=820||y<105||y>=459)return 0;
-    const sx=Math.floor((x-520)*fountainArt.naturalWidth/300),sy=Math.floor((y-105)*fountainArt.naturalHeight/354),i=(sy*fountainArt.naturalWidth+sx)*4,r=fountainPixels[i],g=fountainPixels[i+1],b=fountainPixels[i+2];
-    if(b>r+60&&g>r+60&&fountainPixels[i+3]>200)return 1;
-    return Math.abs(r-g)<3&&Math.abs(g-b)<3&&r<110&&fountainPixels[i+3]>200?2:0;
+    if(!fountainMissionPixels||x<520||x>=820||y<105||y>=459)return 0;
+    const sx=Math.floor(530+(x-520)*294/300),sy=Math.floor(84+(y-105)*347/354),i=(sy*fountainEffects.naturalWidth+sx)*4,r=fountainMissionPixels[i],g=fountainMissionPixels[i+1],b=fountainMissionPixels[i+2];
+    if(r===0&&g===162&&b===232&&fountainMissionPixels[i+3]>200)return 1;
+    return r===82&&g===82&&b===82&&fountainMissionPixels[i+3]>200?2:0;
   }
   wiringArt.addEventListener('load',()=>{if(wiringMode){colorWiring();drawPainting();}});
   function studioPoint(event){const r=paintingCanvas.getBoundingClientRect();return {x:((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y:((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale};}
@@ -3358,7 +3357,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       items.push({y:peer.renderY,order:.5,sight:true,draw:()=>drawPeer(peer,peer===target,!sight||visibleBody(sight,peer))});
       followPet(items,peer.id,peer.pet,peer.renderX,peer.renderY,peer.facing,dt,now);
     }
-    items.sort((a,b)=>(b.back||0)-(a.back||0)||a.y-b.y||(a.order||0)-(b.order||0));
+    items.sort((a,b)=>(a.upper?0:a.back?1:2)-(b.upper?0:b.back?1:2)||a.y-b.y||(a.order||0)-(b.order||0));
     if(sight){
       ctx.save();ctx.fillStyle='rgba(0,0,0,.58)';ctx.fill(sight.shadow,'evenodd');ctx.restore();
     }
