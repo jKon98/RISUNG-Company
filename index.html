@@ -1933,8 +1933,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const paintDone=pictures.filter(id=>done.has(id)).length;
     const lines=[];
     if(bins.length)lines.push({text:'재활용 쓰레기 버리기',count:bins.filter(id=>done.has(id)).length,total:bins.length,done:bins.every(id=>done.has(id))});
-    if(tasks.includes(missionBins.length))lines.push({text:'가짜 그림 그리기',count:artCanvases.length,total:3,done:done.has(missionBins.length)});
-    if(pictures.length&&done.has(missionBins.length))lines.push({text:'그림 바꿔치기',count:paintDone,total:pictures.length,done:paintDone===pictures.length});
+    if(tasks.includes(missionBins.length)){
+      const drawn=done.has(missionBins.length),swap=drawn&&pictures.length>0;
+      lines.push({text:swap?'그림 바꿔치기':'가짜 그림 그리기',count:swap?paintDone:artCanvases.length,total:swap?pictures.length:3,done:drawn&&paintDone===pictures.length});
+    }
     missionList.innerHTML=lines.map(line=>'<span style="color:'+(line.done?'#ffe24a':'#fff')+'">'+line.text+' ('+(line.done?'완료':line.count+'/'+line.total)+')</span>').join('<br>');
   }
   function showTrash(){
@@ -2059,7 +2061,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(paintingId<0||waiting||paintingDrag||event.button!==0)return;
     const {x,y}=studioPoint(event);
     if(drawingMode){
-      if(x>=638&&x<=740&&y>=210&&y<=500){const i=Math.max(0,Math.min(5,Math.floor((y-210)/48)));drawingColor=['#f1253b','#a30030','#ff7620','#f5e600','#13b66d','#21a9e4'][i];return;}
+      if(x>=638&&x<=730&&y>=245&&y<=479){const py=(y-69)*236/438,i=py<120?0:py<140?1:py<160?2:py<182?3:py<205?4:5;drawingColor=['#f1253b','#a30030','#ff7620','#f5e600','#13b66d','#21a9e4'][i];return;}
       if(slideArt||x<222||x>619||y<210||y>465)return;
       drawingStart={id:event.pointerId};drawingLast={x:x-222,y:y-210};event.preventDefault();paintingCanvas.setPointerCapture(event.pointerId);paintStroke(drawingLast.x,drawingLast.y,drawingLast.x,drawingLast.y);drawPainting();return;
     }
