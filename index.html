@@ -1901,7 +1901,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const filledBins=new Set();
   let binOutline,easelOutline,fountainOutline,wiringOutline,mopOutline, tasks=[], done=new Set(), mission=null, requested=null, drops=0, drag=null, waiting=false, trashOrder=[];
   let paintingId=-1,paintingStage=1,paintingDrag=null,paintingX=450,paintingY=190,paintingPull=0,paintingScale=1,paintingLeft=0,paintingTop=0,paintingAngle=0,paintingLast=0,paintingFrame=0,paintingBagAt=0,paintingFromX=450,paintingFromY=190,drawingMode=false,drawingPercent=0,drawingColor='#e62735',drawingStart=null,drawingLast=null,drawingCanvas=null,drawingMask=null,drawingCount=0,slideArt=null,slideAt=0,artCanvases=[];
-  let fountainMode=false,fountainCoin={x:180,y:360,vx:0,vy:0},fountainDrag=null,fountainFly=false,fountainSplash=null,wiringMode=false,wiringColors=[],wiringRightColors=[],wiringLinks=[],wiringDrag=null,wiringScreen=null,mopMode=false,mopWet=false,mopDrag=null,mopX=425,mopY=255,mopStain=1,mopDrops=[];
+  let fountainMode=false,fountainCoin={x:180,y:360,vx:0,vy:0},fountainDrag=null,fountainFly=false,fountainSplash=null,wiringMode=false,wiringColors=[],wiringRightColors=[],wiringLinks=[],wiringDrag=null,wiringScreen=null,mopMode=false,mopWet=false,mopFloor=false,mopDrag=null,mopX=425,mopY=255,mopStain=1,mopDrops=[];
   for(const [img,kind] of [[assets.recycleTrashCan,'bin'],[assets.MissionEasel,'easel'],[fountainArt,'fountain'],[assets.new_power,'wiring'],[assets.MopStation,'mop']])img.decode().then(()=>{
     const mask=document.createElement('canvas'),ring=document.createElement('canvas');
     const sw=img.naturalWidth,sh=img.naturalHeight;
@@ -1997,7 +1997,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(paintingId>=0&&!done.has(paintingBase+paintingId))paintingRemoved.delete(paintingId);
     missionTrash.getAnimations().forEach(anim=>anim.cancel());
     mission=null;requested=null;drops=0;drag=null;waiting=false;
-    paintingId=-1;paintingDrag=null;drawingMode=false;slideArt=null;fountainMode=false;fountainDrag=null;fountainFly=false;fountainSplash=null;wiringMode=false;wiringDrag=null;mopMode=false;mopWet=false;mopDrag=null;mopDrops=[];missionOverlay.hidden=true;paintingOverlay.hidden=true;
+    paintingId=-1;paintingDrag=null;drawingMode=false;slideArt=null;fountainMode=false;fountainDrag=null;fountainFly=false;fountainSplash=null;wiringMode=false;wiringDrag=null;mopMode=false;mopWet=false;mopFloor=false;mopDrag=null;mopDrops=[];missionOverlay.hidden=true;paintingOverlay.hidden=true;
   }
   document.getElementById('closeMission').addEventListener('click',()=>closeMission());
   missionTrash.addEventListener('pointerdown',event=>{
@@ -2038,8 +2038,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     c.globalAlpha=mopStain;c.drawImage(img,145,373,409,89,480,488,340,74);c.globalAlpha=1;
     if(mopMode){
       const pos=mopDrag?{x:mopDrag.x-mopDrag.holdX,y:mopDrag.y-mopDrag.holdY}:{x:mopX,y:mopY};
-      const sx=mopWet?347:216,sy=20,sw=106,sh=307,w=72,h=208;
-      if(mopWet&&!mopDrag&&pos.x<240&&pos.y<355){c.save();c.beginPath();c.rect(108,354,132,108);c.clip();c.drawImage(img,sx+2,230,sw-4,77,pos.x,pos.y+44,w,54);c.restore();c.save();c.beginPath();c.rect(0,0,900,354);c.clip();c.drawImage(img,sx,sy,sw,sh,pos.x,pos.y,w,h);c.restore();c.fillStyle='#00a2e8';c.fillRect(104,350,139,9);}
+      const sx=mopFloor?347:216,sy=20,sw=106,sh=307,w=72,h=208;
+      if(mopWet&&!mopFloor&&!mopDrag&&pos.x<240&&pos.y<355){c.save();c.beginPath();c.rect(0,0,900,354);c.clip();c.drawImage(img,sx,sy,sw,sh,pos.x,pos.y,w,h);c.restore();c.save();c.beginPath();c.rect(108,354,132,108);c.clip();c.drawImage(img,sx,sy,sw,sh,pos.x,pos.y,w,h);c.fillStyle='rgba(0,0,0,.28)';c.fillRect(pos.x+8,pos.y+175,56,28);c.restore();c.fillStyle='#00a2e8';c.fillRect(104,350,139,9);}
       else c.drawImage(img,sx,sy,sw,sh,pos.x,pos.y,w,h);
       for(const drop of mopDrops){c.globalAlpha=Math.max(0,1-drop.t);c.drawImage(img,64,137,17,29,drop.x,drop.y,14,23);}c.globalAlpha=1;
     }
@@ -2197,6 +2197,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   paintingCanvas.addEventListener('pointermove',event=>{
     if(mopMode&&mopDrag?.id===event.pointerId){
       const p=studioPoint(event),x=Math.max(0,Math.min(828,p.x-mopDrag.holdX)),y=Math.max(40,Math.min(312,p.y-mopDrag.holdY)),dx=Math.hypot(x-mopDrag.lastX,y-mopDrag.lastY);
+      if(mopWet&&y+208>=510)mopFloor=true;
       if(mopWet&&x+60>480&&x+10<820&&y+207>488&&y+180<562)mopStain=Math.max(0,mopStain-dx/620);
       mopDrag.x=p.x;mopDrag.y=p.y;mopDrag.lastX=x;mopDrag.lastY=y;mopX=x;mopY=y;drawPainting();return;
     }
@@ -2213,7 +2214,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   paintingCanvas.addEventListener('pointerup',event=>{
     if(mopMode&&mopDrag?.id===event.pointerId){
       const d=mopDrag,x=d.x-d.holdX,y=d.y-d.holdY;mopDrag=null;mopX=x;mopY=y;
-      if(!mopWet&&x+36>=100&&x+36<=246&&y+175>=350&&y+175<=485){mopWet=true;mopX=145;mopY=310;}
+      if(!mopWet&&x+36>=100&&x+36<=246&&y+175>=350&&y+175<=485){mopWet=true;mopX=145;mopY=260;}
       else if(mopWet&&!(x<240&&y<355)){
         mopDrops=Array.from({length:4},(_,i)=>({x:x+34+i*4,y:y+186,vx:(Math.random()-.5)*42,vy:0,t:0}));
         for(let i=0;i<4;i++)setTimeout(()=>{waterSound.volume=personalSettings.sfx/100;playSound(waterSound);},i*110);
@@ -2558,7 +2559,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           stopJoy();keys.clear();paintingOverlay.hidden=false;fitPainting();paintingLast=performance.now();paintingFrame=requestAnimationFrame(tickPainting);return;
         }
         if(mission===mopId){
-          mopMode=true;mopWet=false;mopDrag=null;mopX=425;mopY=255;mopStain=1;mopDrops=[];
+          mopMode=true;mopWet=false;mopFloor=false;mopDrag=null;mopX=425;mopY=255;mopStain=1;mopDrops=[];
           stopJoy();keys.clear();paintingOverlay.hidden=false;fitPainting();paintingLast=performance.now();paintingFrame=requestAnimationFrame(tickPainting);return;
         }
         if(mission===missionBins.length){
