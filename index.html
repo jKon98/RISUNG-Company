@@ -1899,7 +1899,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const filledBins=new Set();
   let binOutline,easelOutline,fountainOutline,wiringOutline, tasks=[], done=new Set(), mission=null, requested=null, drops=0, drag=null, waiting=false, trashOrder=[];
   let paintingId=-1,paintingStage=1,paintingDrag=null,paintingX=450,paintingY=190,paintingPull=0,paintingScale=1,paintingLeft=0,paintingTop=0,paintingAngle=0,paintingLast=0,paintingFrame=0,paintingBagAt=0,paintingFromX=450,paintingFromY=190,drawingMode=false,drawingPercent=0,drawingColor='#e62735',drawingStart=null,drawingLast=null,drawingCanvas=null,drawingMask=null,drawingCount=0,slideArt=null,slideAt=0,artCanvases=[];
-  let fountainMode=false,fountainCoin={x:180,y:360,vx:0,vy:0},fountainDrag=null,fountainFly=false,fountainSplash=null,wiringMode=false,wiringPanel=-1,wiringColors=[],wiringRightColors=[],wiringLinks=[],wiringDrag=null;
+  let fountainMode=false,fountainCoin={x:180,y:360,vx:0,vy:0},fountainDrag=null,fountainFly=false,fountainSplash=null,wiringMode=false,wiringColors=[],wiringRightColors=[],wiringLinks=[],wiringDrag=null,wiringScreen=null;
   for(const [img,kind] of [[assets.recycleTrashCan,'bin'],[assets.MissionEasel,'easel'],[fountainArt,'fountain'],[assets.new_power,'wiring']])img.decode().then(()=>{
     const mask=document.createElement('canvas'),ring=document.createElement('canvas');
     const sw=img.naturalWidth,sh=img.naturalHeight;
@@ -2085,17 +2085,29 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   }
   function drawWiring(){
     if(paintingOverlay.hidden||!wiringArt.complete||!wiringArt.naturalWidth)return;
-    const c=paintingCtx,left=[132,222,333,423],right=[118,214,327,421];
+    const c=paintingCtx,left=[132,226,334,427],right=[118,225,339,442];
     c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,paintingCanvas.width,paintingCanvas.height);
-    c.setTransform(paintingScale,0,0,paintingScale,paintingLeft,paintingTop);c.imageSmoothingEnabled=false;c.drawImage(wiringArt,0,0,900,600);
-    c.lineWidth=8;c.lineCap='round';
+    c.setTransform(paintingScale,0,0,paintingScale,paintingLeft,paintingTop);c.imageSmoothingEnabled=false;c.drawImage(wiringScreen||wiringArt,0,0,900,600);
+    c.lineWidth=13;c.lineCap='round';c.lineJoin='round';
     for(let i=0;i<4;i++){
       const color=wiringColors[i];
-      c.fillStyle=color;c.fillRect(125,left[i]-27,30,55);c.fillRect(470,right[i]-27,30,55);
-      if(wiringLinks[i]>=0){c.strokeStyle=color;c.beginPath();c.moveTo(140,left[i]);c.bezierCurveTo(250,left[i],370,right[wiringLinks[i]],485,right[wiringLinks[i]]);c.stroke();}
+      if(wiringLinks[i]>=0){c.strokeStyle=color;c.beginPath();c.moveTo(143,left[i]);c.bezierCurveTo(260,left[i],365,right[wiringLinks[i]],477,right[wiringLinks[i]]);c.stroke();}
     }
-    if(wiringDrag){c.strokeStyle=wiringColors[wiringDrag.i];c.beginPath();c.moveTo(140,left[wiringDrag.i]);c.lineTo(wiringDrag.x,wiringDrag.y);c.stroke();}
+    if(wiringDrag){c.strokeStyle=wiringColors[wiringDrag.i];c.beginPath();c.moveTo(143,left[wiringDrag.i]);c.lineTo(wiringDrag.x,wiringDrag.y);c.stroke();}
     c.fillStyle='#fff';c.font='bold 24px system-ui';c.textAlign='center';c.fillText('배선 연결하기 ('+Math.min(4,wiringLinks.filter(i=>i>=0).length+1)+'/4)',450,35);
+  }
+  function colorWiring(){
+    if(!wiringArt.complete||!wiringArt.naturalWidth)return;
+    const canvas=document.createElement('canvas'),w=wiringArt.naturalWidth,h=wiringArt.naturalHeight;canvas.width=w;canvas.height=h;
+    const c=canvas.getContext('2d');c.drawImage(wiringArt,0,0);const image=c.getImageData(0,0,w,h),data=image.data,left=[99,184,289,376],right=[90,179,288,384];
+    const rgb=color=>[parseInt(color.slice(1,3),16),parseInt(color.slice(3,5),16),parseInt(color.slice(5,7),16)];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=(y*w+x)*4;if(data[i+3]<180||data[i]<235||data[i+1]<235||data[i+2]<235)continue;
+      const side=x<170?0:x>400?1:-1;if(side<0)continue;
+      const rows=side===0?left:right,row=rows.findIndex(top=>y>=top&&y<top+58);if(row<0)continue;
+      const [r,g,b]=rgb(side===0?wiringColors[row]:wiringRightColors[row]);data[i]=r;data[i+1]=g;data[i+2]=b;
+    }
+    c.putImageData(image,0,0);wiringScreen=canvas;
   }
   function fountainPixel(x,y){
     if(!fountainPixels||x<520||x>=820||y<105||y>=459)return 0;
@@ -2103,6 +2115,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(b>r+60&&g>r+60&&fountainPixels[i+3]>200)return 1;
     return Math.abs(r-g)<3&&Math.abs(g-b)<3&&r<110&&fountainPixels[i+3]>200?2:0;
   }
+  wiringArt.addEventListener('load',()=>{if(wiringMode){colorWiring();drawPainting();}});
   function studioPoint(event){const r=paintingCanvas.getBoundingClientRect();return {x:((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y:((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale};}
   function finishDrawing(){
     slideArt=drawingCanvas;slideAt=performance.now();drawingCanvas=null;drawingStart=null;drawingLast=null;
@@ -2128,7 +2141,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   paintingCanvas.addEventListener('pointerdown',event=>{
     if(wiringMode){
       if(waiting||wiringDrag||event.button!==0)return;
-      const p=studioPoint(event),rows=[132,222,333,423],i=rows.findIndex(y=>Math.hypot(p.x-140,p.y-y)<38);
+      const p=studioPoint(event),rows=[132,226,334,427],i=rows.findIndex(y=>Math.abs(p.x-143)<30&&Math.abs(p.y-y)<35);
       if(i<0||wiringLinks[i]>=0)return;
       wiringDrag={id:event.pointerId,i,x:p.x,y:p.y};event.preventDefault();paintingCanvas.setPointerCapture(event.pointerId);drawPainting();return;
     }
@@ -2163,7 +2176,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   });
   paintingCanvas.addEventListener('pointerup',event=>{
     if(wiringMode&&wiringDrag?.id===event.pointerId){
-      const p=studioPoint(event),rows=[118,214,327,421],target=rows.findIndex(y=>Math.hypot(p.x-485,p.y-y)<38),i=wiringDrag.i;
+      const p=studioPoint(event),rows=[118,225,339,442],target=rows.findIndex(y=>Math.abs(p.x-477)<35&&Math.abs(p.y-y)<38),i=wiringDrag.i;
       if(target>=0&&wiringLinks[i]<0&&wiringColors[i]===wiringRightColors[target]){wiringLinks[i]=target;wiringSound.volume=personalSettings.sfx/100;playSound(wiringSound);if(wiringLinks.every(n=>n>=0)&&multiplayer.socket?.readyState===WebSocket.OPEN){waiting=true;multiplayer.socket.send(JSON.stringify({type:'missionDrop',id:mission}));}}
       wiringDrag=null;drawPainting();return;
     }
@@ -2484,10 +2497,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         if(message.id===null)return;
         mission=message.id;drops=0;waiting=false;
         if(mission>=wiringBase){
-          wiringMode=true;wiringPanel=mission-wiringBase;wiringColors=['#f12b37','#238aff','#ffe025','#42df56'];
+          wiringMode=true;wiringColors=['#f12b37','#238aff','#ffe025','#42df56'];
           for(let i=wiringColors.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[wiringColors[i],wiringColors[j]]=[wiringColors[j],wiringColors[i]];}
           wiringRightColors=[...wiringColors];for(let i=wiringRightColors.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[wiringRightColors[i],wiringRightColors[j]]=[wiringRightColors[j],wiringRightColors[i]];}
-          wiringLinks=[-1,-1,-1,-1];wiringDrag=null;stopJoy();keys.clear();paintingOverlay.hidden=false;fitPainting();paintingLast=performance.now();paintingFrame=requestAnimationFrame(tickPainting);return;
+          wiringLinks=[-1,-1,-1,-1];wiringDrag=null;colorWiring();stopJoy();keys.clear();paintingOverlay.hidden=false;fitPainting();paintingLast=performance.now();paintingFrame=requestAnimationFrame(tickPainting);return;
         }
         if(mission===fountainId){
           fountainMode=true;paintingId=-1;fountainCoin={x:180,y:360,vx:0,vy:0};fountainDrag=null;fountainFly=false;fountainSplash=null;
