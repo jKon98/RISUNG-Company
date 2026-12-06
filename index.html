@@ -2002,8 +2002,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         paintingPull=Math.hypot(x-450,y-135)>125?paintingPull+dt:Math.max(0,paintingPull-dt*2);
         if(paintingPull>.28){
           paintingStage=2;paintingRemoved.add(paintingId);
-          const h=180*paintingParts[paintingId][3]/paintingParts[paintingId][2],dx=paintingDrag.x-450,dy=paintingDrag.y-135,cos=Math.cos(paintingAngle),sin=Math.sin(paintingAngle);
-          paintingDrag.holdX=dx*cos+dy*sin;paintingDrag.holdY=-dx*sin+dy*cos-h/2;
+          const cos=Math.cos(paintingAngle),sin=Math.sin(paintingAngle);
           paintingX=paintingDrag.x-(paintingDrag.holdX*cos-paintingDrag.holdY*sin);paintingY=paintingDrag.y-(paintingDrag.holdX*sin+paintingDrag.holdY*cos);
         }
       }else paintingPull=Math.max(0,paintingPull-dt*2);
@@ -2026,7 +2025,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const r=paintingCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y=((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale;
     if(paintingStage===1){
       if(x<350||x>550||y<130||y>270)return;
-      paintingDrag={id:event.pointerId,x,y,dx:0,dy:0};
+      const h=180*paintingParts[paintingId][3]/paintingParts[paintingId][2];
+      paintingDrag={id:event.pointerId,x,y,holdX:x-450,holdY:y-(135+h/2)};
     }else if(paintingStage===2){
       if(Math.abs(x-paintingX)>95||Math.abs(y-paintingY)>60)return;
       const dx=x-paintingX,dy=y-paintingY,cos=Math.cos(paintingAngle),sin=Math.sin(paintingAngle);
