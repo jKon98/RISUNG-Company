@@ -2583,7 +2583,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const step=Math.min(1,dt*8);
     track.x+=dx*step;track.y+=dy*step;
     const hop=(.5-.5*Math.cos(now/43))*Math.min(9,Math.hypot(dx,dy));
-    items.push({y:track.y,sight:true,draw:()=>drawPet(item.img,track.x,track.y,hop)});
+    items.push({y:track.y,sight:true,local:key===multiplayer.id,draw:()=>drawPet(item.img,track.x,track.y,hop)});
   }
   const voteHud=document.getElementById('voteHud'),voteFill=document.getElementById('voteFill'),voteLabel=document.getElementById('voteLabel');
   const voteScene=document.getElementById('voteScene'),voteRoom=document.getElementById('voteRoom');
@@ -2878,7 +2878,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         while(list.length&&time-list[0].at>6000)list.shift();
       }
     }
-    const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,draw:()=>drawLocal(frame)}];
+    const items=dead||meeting?.seats?[]:[{y:player.y,sight:true,local:true,draw:()=>drawLocal(frame)}];
     if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){const time=performance.now();for(const [id,list] of tracks)if(id!==multiplayer.id)for(const point of list){const alpha=Math.max(0,1-(time-point.at)/6000);items.push({y:point.y,order:-2,sight:true,draw:()=>{ctx.save();ctx.globalAlpha=alpha*.75;ctx.fillStyle='#f4e7a3';ctx.beginPath();ctx.ellipse(point.x-5,point.y-2,3,6,-.3,0,Math.PI*2);ctx.ellipse(point.x+5,point.y+3,3,6,.3,0,Math.PI*2);ctx.fill();ctx.restore();}});}}
     if(phase==='match'&&!bodies.has(multiplayer.id)&&playerJob==='detective'&&!meeting?.seats){
       for(const clue of clues){
@@ -2963,13 +2963,6 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       ctx.rect(sight.left,sight.top,sight.right-sight.left,sight.bottom-sight.top);
       if(sight.points.length){ctx.moveTo(sight.points[0].x,sight.points[0].y);for(const p of sight.points.slice(1))ctx.lineTo(p.x,p.y);ctx.closePath();}
       ctx.fill('evenodd');ctx.restore();
-      for(const item of items){
-        if(item.edge&&wallVisible(item.edge.line))item.draw();
-        else if(item.window){
-          const p=item.window,m=p.mount,t=matchTile,line=m.side==='north'||m.side==='south'?[m.x,m.y+(m.side==='south'?t:0),m.x+t,m.y+(m.side==='south'?t:0)]:[m.x+(m.side==='east'?t:0),m.y,m.x+(m.side==='east'?t:0),m.y+t];
-          if(wallVisible(line))item.draw();
-        }
-      }
       ctx.save();ctx.clip(sight.path);
       ctx.translate(player.x,player.y-spriteHeight/2);
       ctx.scale(width/(2*zoom)*1.25,height/(2*zoom)*1.25);
@@ -2977,7 +2970,11 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(.35,'rgba(0,0,0,.01)');shade.addColorStop(1,'rgba(0,0,0,.16)');
       ctx.fillStyle=shade;ctx.fillRect(-2,-2,4,4);ctx.restore();
       for(const item of items){
-        if(item.litDoor)item.draw();
+        if(item.edge){if(wallVisible(item.edge.line))item.draw();}
+        else if(item.window){
+          const p=item.window,m=p.mount,t=matchTile,line=m.side==='north'||m.side==='south'?[m.x,m.y+(m.side==='south'?t:0),m.x+t,m.y+(m.side==='south'?t:0)]:[m.x+(m.side==='east'?t:0),m.y,m.x+(m.side==='east'?t:0),m.y+t];
+          if(wallVisible(line))item.draw();
+        }else if(item.litDoor||item.local)item.draw();
         else if(item.sight){ctx.save();ctx.clip(sight.path);item.draw();ctx.restore();}
       }
     }
