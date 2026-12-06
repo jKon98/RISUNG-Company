@@ -2209,7 +2209,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
       mop.floor=mop.wet&&!water&&y+250>=535;
       if(mop.floor&&x+74>470&&x+14<820){
-        mop.stain=Math.max(0,mop.stain-Math.min(30,Math.abs(x-mop.x))/3000);
+        mop.stain=Math.max(0,mop.stain-Math.min(30,Math.abs(x-mop.x))/6000);
         if(mop.stain===0&&!waiting&&multiplayer.socket?.readyState===WebSocket.OPEN){waiting=true;multiplayer.socket.send(JSON.stringify({type:'missionDrop',id:mission}));}
       }
       mop.x=x;mop.y=y;mop.water=water;drawPainting();return;
