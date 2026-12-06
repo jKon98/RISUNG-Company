@@ -2049,7 +2049,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       c.save();c.beginPath();c.rect(116,water,136,120);c.clip();draw();c.restore();
       c.fillStyle='#00a2e8';c.fillRect(115,water-4,139,7);
     }else draw();
-    for(const drop of m.drops){c.globalAlpha=Math.max(0,1-drop.age/.65);c.drawImage(img,65,138,17,28,drop.x,drop.y,13,22);}c.globalAlpha=1;
+    for(const drop of m.drops)if(drop.age>=0){c.globalAlpha=Math.max(0,1-drop.age/.65);c.drawImage(img,65,138,17,28,drop.x,drop.y,13,22);}c.globalAlpha=1;
     c.fillStyle='#fff';c.font='bold 24px system-ui';c.textAlign='center';c.fillText('걸레로 바닥 청소하기',450,42);
   }
   function drawPainting(){
@@ -2207,12 +2207,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       const water=x+44>116&&x+44<252&&y+187<475&&y+250>355;
       if(water)mop.wet=true;
       if(mop.water&&!water&&mop.wet){
-        mop.drops=Array.from({length:4},(_,i)=>({x:x+25+i*12,y:y+226,vy:0,age:-i*.08}));
+        mop.drops=Array.from({length:4},(_,i)=>({x:x+41,y:y+238,vy:0,age:-i*.22}));
         waterSound.volume=personalSettings.sfx/100;playSound(waterSound);
       }
-      if(mop.wet&&!water&&y+250>=535)mop.floor=true;
-      if(mop.floor&&y+250>=532&&x+74>470&&x+14<820){
-        mop.stain=Math.max(0,mop.stain-Math.min(30,Math.abs(x-mop.x))/500);
+      mop.floor=mop.wet&&!water&&y+250>=535;
+      if(mop.floor&&x+74>470&&x+14<820){
+        mop.stain=Math.max(0,mop.stain-Math.min(30,Math.abs(x-mop.x))/1200);
         if(mop.stain===0&&!waiting&&multiplayer.socket?.readyState===WebSocket.OPEN){waiting=true;multiplayer.socket.send(JSON.stringify({type:'missionDrop',id:mission}));}
       }
       mop.x=x;mop.y=y;mop.water=water;drawPainting();return;
@@ -2253,7 +2253,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(paintingOverlay.hidden)return;
     const dt=Math.min(.033,(now-paintingLast)/1000||.016);paintingLast=now;
     if(mopMode){
-      for(const drop of mop.drops){drop.age+=dt;if(drop.age>0){drop.vy+=680*dt;drop.y+=drop.vy*dt;}}
+      for(const drop of mop.drops){const age=drop.age;drop.age+=dt;if(age<0&&drop.age>=0){drop.x=mop.x+41;drop.y=mop.y+238;waterSound.volume=personalSettings.sfx/100;playSound(waterSound);}if(drop.age>0){drop.vy+=680*dt;drop.y+=drop.vy*dt;}}
       mop.drops=mop.drops.filter(drop=>drop.age<.65&&drop.y<535);
       drawPainting();paintingFrame=requestAnimationFrame(tickPainting);return;
     }
