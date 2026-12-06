@@ -218,6 +218,9 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
 #missionMouth{position:absolute;left:5%;right:5%;top:0;height:48%;pointer-events:none}
 #missionTrash{position:absolute;left:50%;top:84%;translate:-50% -50%;width:min(14vw,13vh,90px);height:min(14vw,13vh,90px);object-fit:contain;image-rendering:pixelated;cursor:grab;touch-action:none}
 #missionTrash:active{cursor:grabbing}
+#paintingOverlay{position:fixed;z-index:50;inset:0;background:rgba(0,0,0,.86);touch-action:none;user-select:none}
+#paintingCanvas{width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
+#closePainting{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:1;border:0;background:none;color:#fff;font:42px/1 system-ui;cursor:pointer}
 #caseTab{--tabH:min(240px,60vh);--tabW:min(100px,25vh);position:fixed;z-index:76;left:calc(var(--tabW) * -0.55);top:40%;width:var(--tabW);height:var(--tabH);overflow:hidden;border:0;background:transparent;cursor:pointer;padding:0}
 #caseTab.open{visibility:hidden}
 #caseTab img{position:absolute;left:var(--tabW);top:0;width:var(--tabH);height:auto;transform:rotate(90deg);transform-origin:top left;image-rendering:pixelated}
@@ -366,6 +369,10 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   <button id="closeMission" type="button" aria-label="미션 닫기">×</button>
   <div id="missionCan"><img alt="재활용 쓰레기통"><div id="missionMouth"></div></div>
   <img id="missionTrash" alt="버릴 쓰레기" draggable="false">
+</div>
+<div id="paintingOverlay" hidden>
+  <button id="closePainting" type="button" aria-label="그림 미션 닫기">×</button>
+  <canvas id="paintingCanvas"></canvas>
 </div>
 <div id="emergencyPanel" hidden>
   <button id="closeEmergency" type="button" aria-label="닫기">×</button>
@@ -735,6 +742,10 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     return canvas;
   }
   function drawMatchProp(obj,dark=false){
+    if(obj.painting!==undefined&&(done.has(missionBins.length+obj.painting)||paintingRemoved.has(obj.painting))){
+      ctx.save();ctx.fillStyle=dark?'rgba(0,0,0,.35)':'rgba(25,19,14,.42)';ctx.fillRect(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h);ctx.restore();
+      return;
+    }
     const frame=obj.frames?.length>1?obj.frames[Math.floor(performance.now()*(obj.fps||4)/1000)%obj.frames.length]:obj.image;
     const src=assets[filledBins.has(obj.bin)?'filledBin':frame];
     if(!src?.complete||!src.naturalWidth)return;
@@ -1059,7 +1070,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   let mafia=false,playerJob='citizen',skillId=null,allies=[],killAt=0,stepId=0,clueSeq=0,activeClue=null;
   const skillCooldown=12000;
   function inputLocked(){
-    return !gameActive||!!meeting||!!pendingMatch||!!resultScreen||matchStartFadeAt>=0||deathAt!==null||requested!==null||!voteScene.hidden||!voteWinner.hidden||!paintOverlay.hidden||!missionOverlay.hidden||!inspectOverlay.hidden||!caseOverlay.hidden||!emergencyPanel.hidden||!emergencyAlert.hidden||emergencyTimer!==null||!fitPanel.hidden||settingsOverlay.classList.contains('open')||wardrobeOverlay.classList.contains('open')||rewardOverlay.classList.contains('open')||tableOverlay.classList.contains('open');
+    return !gameActive||!!meeting||!!pendingMatch||!!resultScreen||matchStartFadeAt>=0||deathAt!==null||requested!==null||!voteScene.hidden||!voteWinner.hidden||!paintOverlay.hidden||!missionOverlay.hidden||!paintingOverlay.hidden||!inspectOverlay.hidden||!caseOverlay.hidden||!emergencyPanel.hidden||!emergencyAlert.hidden||emergencyTimer!==null||!fitPanel.hidden||settingsOverlay.classList.contains('open')||wardrobeOverlay.classList.contains('open')||rewardOverlay.classList.contains('open')||tableOverlay.classList.contains('open');
   }
   function nearestClue(){
     if(inputLocked())return;
@@ -1278,7 +1289,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   function interactionTarget(){
     if(inputLocked())return;
-    if(phase==='match')return activeBin()?'재활용 쓰레기 버리기':nearEmergency()?'긴급소집':'';
+    if(phase==='match')return activeBin()?'재활용 쓰레기 버리기':activePainting()?'그림 떼어내기':nearEmergency()?'긴급소집':'';
     if(phase!=='lobby')return '';
     const a=Math.hypot(player.x-closet.x,player.y-(closet.y+closet.height/2-20)),b=Math.hypot(player.x-table.x,player.y-table.y),range=interactionRange*roomSettings.interaction;
     const c=Math.hypot(player.x-paint.x,player.y-paint.y),d=Math.hypot(player.x-kennel.x,player.y-kennel.y);
@@ -1766,6 +1777,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   document.querySelector('#missionMeter img').src=missionArt.missionMeter;
   missionFill.src=missionArt.missionFill;
   const missionBins=matchProps.filter(obj=>obj.bin!==undefined);
+  const missionPaintings=matchProps.filter(obj=>obj.painting!==undefined);
+  const missionSites=[...missionBins,...missionPaintings];
+  const paintingRemoved=new Set(),paintingOverlay=document.getElementById('paintingOverlay'),paintingCanvas=document.getElementById('paintingCanvas'),paintingCtx=paintingCanvas.getContext('2d');
+  const paintingBoard=new Image();paintingBoard.src='/mission-board.png';
+  paintingBoard.addEventListener('load',()=>{if(!paintingOverlay.hidden)drawPainting();});
+  assets.HallPainting.addEventListener('load',()=>{if(!paintingOverlay.hidden)drawPainting();});
   const missionArrow=new Image();
   missionArrow.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAA3CAYAAABO8hkCAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAIySURBVGhD7ZZLTsNADIa7KkIVEgdgyR6Jcgr2HIreggsgzgIn6IoVeySkFnuwLefP5NFMMs2gfNInaMbx2HUeXS0sLCz8K7bkUf4WDTehFt2Mb4QtFmyELXIysUbY4og1wd6TRWHFM/4zWVQzVrjij5E57hd9BSTttyM1yU560c/q1Iy2nyVR6P9Kg+RU8OVr+4uDsSQef5wc+37xlxM6GEuC+DVyjGbaGmCT7slKcsSvkUkbEZgPTcaSxfDr5JBmapNQ4HgyliyGXxdPacY/OIIKHE+ddqDyjcXw62IXtSmwChwf9WGyJyubIboutn2DsceqZPkD1kZHE+9lvxouho2BTdiLVoH1US4pxDZowseQWkTrZYRA3CREf7IgLoY9qQkGYifDNmnCx8RsA2InuayUIVMJdkExuX7DGb2K6xun+HgyCweyV4F9YhTNKWbhmjypyD5oTpLfWdnQTQ9SRxKUx164ZFZ0UyklDZ+PzIo9YR4vNy9fN7fHn/cPKasdjvPxmkd8ILMTNuei1K5mtAmVzn/WPGSWR26McF37wti2ZjCWz3eelePd+qJWYAycBp/H54uTvsX7EArBZnAq2ASr54pnh2/OUAwW6sG1uU1DCfdK01Q6Lil2VoSituuLT1/09+tbpQlWY8XZTEOx4rBwL0xjlti9gpdYQxOzm4TH3vYdTbCzJxTqp/K0ucImZj0NBYtGi2iC4UJjDbDFNKE0NVMk2Exx01hYWFiYitXqF4i0wqcNl5avAAAAAElFTkSuQmCC';
   const emergencyTable=matchProps.find(obj=>obj.image==='MusterTable');
@@ -1807,7 +1824,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     meeting={stage:'alert'};
     caseTab.hidden=true;caseTab.classList.remove('open');tracks.clear();
     for(const body of bodies.values())body.removed=true;
-    if(!missionOverlay.hidden)closeMission(false);
+    if(!missionOverlay.hidden||!paintingOverlay.hidden)closeMission(false);
     closeInspect();caseOverlay.hidden=true;
     keys.clear();stopJoy();
     emergencyHand.src=handImage;
@@ -1854,6 +1871,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   }
   const filledBins=new Set();
   let binOutline, tasks=[], done=new Set(), mission=null, requested=null, drops=0, drag=null, waiting=false, trashOrder=[];
+  let paintingId=-1,paintingStage=0,paintingOrder=[0,1,2],paintingDrag=null,paintingX=450,paintingY=230,paintingAngle=0,paintingPull=0,paintingScale=1,paintingLeft=0,paintingTop=0;
+  const paintingParts=[[500,445,222,126],[258,445,224,126],[16,447,180,123]];
   const binImage=assets.recycleTrashCan;
   binImage.decode().then(()=>{
     const mask=document.createElement('canvas'),ring=document.createElement('canvas');
@@ -1878,9 +1897,20 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     return best;
   }
+  function activePainting(){
+    if(inputLocked()||phase!=='match'||mafia||deathAt!==null)return;
+    let best,range=interactionRange*roomSettings.interaction;
+    for(const obj of missionPaintings){
+      if(!tasks.includes(missionBins.length+obj.painting)||done.has(missionBins.length+obj.painting))continue;
+      const y=obj.mount.y+14,dist=Math.hypot(player.x-obj.x,player.y-y);
+      if(dist<=range&&(bodies.has(multiplayer.id)||!wallBetween(player.x,player.y,obj.x,y))){best=obj;range=dist;}
+    }
+    return best;
+  }
   function missionHudUpdate(value){
     missionFill.style.clipPath='inset(0 '+(100-value*100)+'% 0 0)';
-    missionList.textContent=tasks.length?'재활용 쓰레기 버리기 ('+done.size+'/'+tasks.length+')':'';
+    const bins=tasks.filter(id=>id<missionBins.length),pictures=tasks.filter(id=>id>=missionBins.length);
+    missionList.textContent=[bins.length?'재활용 쓰레기 버리기 ('+bins.filter(id=>done.has(id)).length+'/'+bins.length+')':'',pictures.length?'그림 떼어내기 ('+pictures.filter(id=>done.has(id)).length+'/'+pictures.length+')':''].filter(Boolean).join('\n');
     missionList.style.color=tasks.length&&done.size===tasks.length?'#ffe24a':'#fff';
   }
   function showTrash(){
@@ -1894,9 +1924,11 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       multiplayer.socket.send(JSON.stringify({type:'missionClose'}));
     }
     if(drag&&missionTrash.hasPointerCapture(drag.id))missionTrash.releasePointerCapture(drag.id);
+    if(paintingDrag&&paintingCanvas.hasPointerCapture(paintingDrag.id))paintingCanvas.releasePointerCapture(paintingDrag.id);
+    if(paintingId>=0&&!done.has(missionBins.length+paintingId))paintingRemoved.delete(paintingId);
     missionTrash.getAnimations().forEach(anim=>anim.cancel());
     mission=null;requested=null;drops=0;drag=null;waiting=false;
-    missionOverlay.hidden=true;
+    paintingId=-1;paintingDrag=null;missionOverlay.hidden=true;paintingOverlay.hidden=true;
   }
   document.getElementById('closeMission').addEventListener('click',()=>closeMission());
   missionTrash.addEventListener('pointerdown',event=>{
@@ -1927,6 +1959,77 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(event.pointerId!==drag?.id)return;
     drag=null;missionTrash.style.left='';missionTrash.style.top='';
   });
+  function drawPainting(){
+    if(paintingOverlay.hidden||!paintingBoard.complete||!paintingBoard.naturalWidth)return;
+    const c=paintingCtx,board=paintingBoard,part=paintingParts[paintingId];
+    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,paintingCanvas.width,paintingCanvas.height);
+    c.setTransform(paintingScale,0,0,paintingScale,paintingLeft,paintingTop);c.imageSmoothingEnabled=false;
+    c.drawImage(board,14,7,592,340,150,45,600,340);
+    c.drawImage(board,645,208,230,170,700,392,175,145);
+    c.fillStyle='rgba(20,20,20,.4)';c.fillRect(360,135,180,110);
+    if(paintingStage===1){
+      c.save();c.translate(450,135);c.rotate(paintingAngle);c.drawImage(board,...part,-90,0,180,110);c.restore();
+      c.fillStyle='#262626';c.beginPath();c.arc(450,135,4,0,Math.PI*2);c.fill();
+    }
+    if(paintingStage===2)c.drawImage(board,...part,paintingX-90,paintingY-55,180,110);
+    if(paintingStage===0){
+      for(let i=0;i<3;i++)if(paintingDrag?.item!==i)c.drawImage(board,...paintingParts[paintingOrder[i]],120+i*190,458,150,91);
+      if(paintingDrag)c.drawImage(board,...paintingParts[paintingOrder[paintingDrag.item]],paintingX-75,paintingY-46,150,91);
+    }
+    c.fillStyle='#fff';c.font='bold 22px system-ui';c.textAlign='center';
+    c.fillText(paintingStage===0?'벽에 걸린 그림과 같은 그림을 끌어 놓으세요':paintingStage===1?'그림을 잡고 계속 당겨 뜯으세요':'뜯은 그림을 오른쪽 보따리에 넣으세요',450,34);
+  }
+  function fitPainting(){
+    paintingCanvas.width=window.innerWidth;paintingCanvas.height=window.innerHeight;
+    paintingScale=Math.min(paintingCanvas.width/900,paintingCanvas.height/600);
+    paintingLeft=(paintingCanvas.width-900*paintingScale)/2;paintingTop=(paintingCanvas.height-600*paintingScale)/2;
+    drawPainting();
+  }
+  window.addEventListener('resize',()=>{if(!paintingOverlay.hidden)fitPainting();});
+  document.getElementById('closePainting').addEventListener('click',()=>closeMission());
+  paintingCanvas.addEventListener('pointerdown',event=>{
+    if(paintingId<0||waiting||paintingDrag||event.button!==0)return;
+    const r=paintingCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y=((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale;
+    if(paintingStage===0){
+      const i=Math.floor((x-120)/190);
+      if(i<0||i>2||x>270+i*190||y<458||y>549)return;
+      paintingDrag={id:event.pointerId,item:i};paintingX=x;paintingY=y;
+    }else if(paintingStage===1){
+      if(x<350||x>550||y<130||y>270)return;
+      paintingDrag={id:event.pointerId,lastX:x,lastY:y};
+    }else{
+      if(Math.abs(x-paintingX)>95||Math.abs(y-paintingY)>60)return;
+      paintingDrag={id:event.pointerId};paintingX=x;paintingY=y;
+    }
+    event.preventDefault();paintingCanvas.setPointerCapture(event.pointerId);drawPainting();
+  });
+  paintingCanvas.addEventListener('pointermove',event=>{
+    if(event.pointerId!==paintingDrag?.id)return;
+    const r=paintingCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y=((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale;
+    if(paintingStage===0||paintingStage===2){paintingX=x;paintingY=y;}
+    else{
+      paintingPull+=Math.max(0,y-paintingDrag.lastY)+Math.abs(x-paintingDrag.lastX)*.3;
+      paintingAngle=Math.max(-.65,Math.min(.65,(x-450)/200+paintingPull/430));
+      paintingDrag.lastX=x;paintingDrag.lastY=y;
+      if(paintingPull>=140){paintingStage=2;paintingRemoved.add(paintingId);paintingX=x;paintingY=y;}
+    }
+    drawPainting();
+  });
+  paintingCanvas.addEventListener('pointerup',event=>{
+    if(event.pointerId!==paintingDrag?.id)return;
+    const r=paintingCanvas.getBoundingClientRect(),x=((event.clientX-r.left)*paintingCanvas.width/r.width-paintingLeft)/paintingScale,y=((event.clientY-r.top)*paintingCanvas.height/r.height-paintingTop)/paintingScale;
+    if(paintingStage===0&&x>=350&&x<=550&&y>=115&&y<=265){
+      if(paintingOrder[paintingDrag.item]===paintingId){paintingStage=1;paintingAngle=0;playSound(dingSound);}
+      else playSound(wrongSound);
+    }else if(paintingStage===2){
+      paintingX=x;paintingY=y;
+      if(x>=700&&x<=875&&y>=392&&y<=550&&multiplayer.socket?.readyState===WebSocket.OPEN){
+        waiting=true;multiplayer.socket.send(JSON.stringify({type:'missionDrop',id:mission}));
+      }
+    }
+    paintingDrag=null;drawPainting();
+  });
+  paintingCanvas.addEventListener('pointercancel',event=>{if(event.pointerId===paintingDrag?.id){paintingDrag=null;drawPainting();}});
   const roleCard=document.getElementById('roleCard');
   const portrait=document.getElementById('rolePortrait').getContext('2d');
   const roleCount=document.getElementById('roleCount');
@@ -1940,7 +2043,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     playSound(mafiaSound);
     allies=message.allies||[];
     tasks=message.tasks||[];
-    done.clear();filledBins.clear();
+    done.clear();filledBins.clear();paintingRemoved.clear();
     missionHudUpdate(0);
     roleCard.classList.toggle('mafia',mafia);
     document.getElementById('roleName').textContent=mafia?'마피아':({doctor:'의사',detective:'탐정',sheriff:'보안관'}[playerJob]||'시민');
@@ -2071,7 +2174,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     emergencyAlert.hidden=true;closeEmergency();
     emergencySound.pause();reportSound.pause();
     closeMission(false);missionHud.hidden=true;caseTab.hidden=true;caseTab.classList.remove('open');caseOverlay.hidden=true;closeInspect();clues.length=0;clueLast.clear();caseProgress.clear();casePlayers.length=0;tracks.clear();conanReady=0;conanUsed=0;
-    tasks=[];done.clear();filledBins.clear();
+    tasks=[];done.clear();filledBins.clear();paintingRemoved.clear();
     bodies.clear();mafia=false;allies=[];killAt=0;stepId=0;killId=null;
     pendingMatch=null;resultScreen=null;matchStartFadeAt=-1;fade.style.opacity='0';fade.style.pointerEvents='none';
     closeReward();closeSettings();closeTable();closeWardrobe();
@@ -2149,6 +2252,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         requested=null;
         if(message.id===null)return;
         mission=message.id;drops=0;waiting=false;
+        if(mission>=missionBins.length){
+          paintingId=mission-missionBins.length;paintingStage=0;paintingPull=0;paintingAngle=0;paintingDrag=null;paintingX=450;paintingY=230;
+          paintingOrder=[0,1,2];
+          for(let i=paintingOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[paintingOrder[i],paintingOrder[j]]=[paintingOrder[j],paintingOrder[i]];}
+          stopJoy();keys.clear();paintingOverlay.hidden=false;fitPainting();return;
+        }
         trashOrder=[...missionArt.missionItems];
         for(let i=trashOrder.length-1;i>0;i--){
           const j=Math.floor(Math.random()*(i+1));
@@ -2159,6 +2268,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       } else if(message.type==='missionDrop'){
         if(mission!==message.id)return;
         if(message.count===null){closeMission(false);return;}
+        if(paintingId>=0){
+          if(message.count===1){const id=mission;setTimeout(()=>{if(mission===id)closeMission(false);},350);}
+          return;
+        }
         playSound(trashSound);
         const anim=missionTrash.animate([{transform:'scale(1)',opacity:1},{transform:'scale(0)',opacity:0}],{duration:140,easing:'ease-in'});
         anim.onfinish=()=>{
@@ -2170,10 +2283,11 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           }
         };
       } else if(message.type==='missionProgress'){
-        filledBins.add(message.id);
+        if(message.id<missionBins.length)filledBins.add(message.id);
         if(message.player===multiplayer.id){
           playSound(successSound);
           done.add(message.id);
+          if(message.id>=missionBins.length)paintingRemoved.add(message.id-missionBins.length);
         }
         missionHudUpdate(message.value);
       } else if(message.type==='investigationResult'){
@@ -2295,7 +2409,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   document.getElementById('leaveRoomButton').addEventListener('click', leaveRoom);
   document.getElementById('closeWardrobe').addEventListener('click',closeWardrobe);
 
-  window.addEventListener('keydown',event=>{if(event.key==='Escape'){if(!caseOverlay.hidden){closeCase();return;}if(!inspectOverlay.hidden){closeInspect();return;}if(!fitPanel.hidden){closeShirtFit();openFit.focus();return;}if(!paintOverlay.hidden){paintOverlay.hidden=true;return;}if(!emergencyAlert.hidden||emergencyTimer!==null)return;if(!emergencyPanel.hidden){if(!emergencyCall.disabled)closeEmergency();return;}if(!missionOverlay.hidden){closeMission();return;}if(tableOverlay.classList.contains('open')){closeTable();return;}if(settingsOverlay.classList.contains('open')){closeSettings(); return;} if(wardrobeOverlay.classList.contains('open'))closeWardrobe();}});
+  window.addEventListener('keydown',event=>{if(event.key==='Escape'){if(!caseOverlay.hidden){closeCase();return;}if(!inspectOverlay.hidden){closeInspect();return;}if(!fitPanel.hidden){closeShirtFit();openFit.focus();return;}if(!paintOverlay.hidden){paintOverlay.hidden=true;return;}if(!emergencyAlert.hidden||emergencyTimer!==null)return;if(!emergencyPanel.hidden){if(!emergencyCall.disabled)closeEmergency();return;}if(!missionOverlay.hidden||!paintingOverlay.hidden){closeMission();return;}if(tableOverlay.classList.contains('open')){closeTable();return;}if(settingsOverlay.classList.contains('open')){closeSettings(); return;} if(wardrobeOverlay.classList.contains('open'))closeWardrobe();}});
   applyRoomSettings(defaultRoomSettings);
   loadPersonalSettings();
   applyPersonalSettings();
@@ -2309,7 +2423,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         emergencyCall.focus();
         return;
       }
-      requested=activeBin().bin;
+      requested=target==='그림 떼어내기'?missionBins.length+activePainting().painting:activeBin().bin;
       stopJoy();keys.clear();
       multiplayer.socket.send(JSON.stringify({type:'missionOpen',id:requested}));
     }else if(target==='옷장')openWardrobe();else if(target==='페인트통')openPaint();else if(target==='개집')openWardrobe(true);else openTable();} }
@@ -3026,8 +3140,9 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     ctx.restore();
     if(phase==='match'&&!meeting&&missionArrow.complete&&missionArrow.naturalWidth){
       const zoom=cameraZoom();
-      for(const obj of missionBins){
-        if(!tasks.includes(obj.bin)||done.has(obj.bin))continue;
+      for(const obj of missionSites){
+        const id=obj.bin!==undefined?obj.bin:missionBins.length+obj.painting;
+        if(!tasks.includes(id)||done.has(id))continue;
         const x=width/2+(obj.x-player.x)*zoom;
         const y=height/2+(obj.y-obj.h/2-player.y+spriteHeight/2)*zoom;
         const inside=x>=40&&x<=width-40&&y>=60&&y<=height-40;
