@@ -2165,10 +2165,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   paintingCanvas.addEventListener('pointermove',event=>{
     if(wiringMode&&wiringDrag?.id===event.pointerId){Object.assign(wiringDrag,studioPoint(event));drawPainting();return;}
     if(fountainMode&&fountainDrag?.id===event.pointerId){
-      const p=studioPoint(event),now=performance.now(),dt=Math.max(.016,(now-fountainDrag.t)/1000);
-      fountainDrag.vx=(p.x-fountainDrag.x)/dt;fountainDrag.vy=(p.y-fountainDrag.y)/dt;
-      fountainDrag.x=p.x;fountainDrag.y=p.y;fountainDrag.t=now;
-      fountainCoin.x=p.x-fountainDrag.holdX;fountainCoin.y=p.y-fountainDrag.holdY;drawPainting();return;
+      const p=studioPoint(event),now=performance.now(),dt=Math.max(.016,(now-fountainDrag.t)/1000),x=Math.max(45,Math.min(340,p.x-fountainDrag.holdX)),y=Math.max(80,Math.min(520,p.y-fountainDrag.holdY));
+      fountainDrag.vx=(x-fountainDrag.x)/dt;fountainDrag.vy=(y-fountainDrag.y)/dt;
+      fountainDrag.x=x;fountainDrag.y=y;fountainDrag.t=now;
+      fountainCoin.x=x;fountainCoin.y=y;drawPainting();return;
     }
     if(drawingMode&&drawingStart?.id===event.pointerId&&drawingCanvas){const p=studioPoint(event),x=Math.max(0,Math.min(397,p.x-222)),y=Math.max(0,Math.min(255,p.y-210));paintStroke(x,y,drawingLast.x,drawingLast.y);drawingLast={x,y};drawPainting();return;}
     if(paintingStage===5&&paintingDrag?.id===event.pointerId){Object.assign(paintingDrag,studioPoint(event));drawPainting();}
@@ -2181,7 +2181,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     if(fountainMode&&fountainDrag?.id===event.pointerId){
       const p=studioPoint(event),age=performance.now()-fountainDrag.t,hold=fountainDrag;
-      fountainCoin.x=p.x-hold.holdX;fountainCoin.y=p.y-hold.holdY;
+      fountainCoin.x=Math.max(45,Math.min(340,p.x-hold.holdX));fountainCoin.y=Math.max(80,Math.min(520,p.y-hold.holdY));
       fountainCoin.vx=Math.max(-1250,Math.min(1250,hold.vx*Math.max(0,1-age/140)));
       fountainCoin.vy=Math.max(-1250,Math.min(1250,hold.vy*Math.max(0,1-age/140)));
       fountainCoin.at=performance.now();fountainFly=Math.hypot(fountainCoin.vx,fountainCoin.vy)>260;
