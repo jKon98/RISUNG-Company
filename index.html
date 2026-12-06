@@ -776,6 +776,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
         ctx.drawImage(emergencyOutline,obj.x-obj.w/2-px,obj.y-obj.h-py,obj.w+2*px,obj.h+2*py);
       }
       if(obj.bin!==undefined&&binOutline&&obj===activeBin())ctx.drawImage(binOutline,obj.x-obj.w/2-2,obj.y-obj.h-2,obj.w+4,obj.h+4);
+      if(obj.paintingStation&&easelOutline&&obj===activeEasel())ctx.drawImage(easelOutline,obj.x-obj.w/2-2,obj.y-obj.h-2,obj.w+4,obj.h+4);
       if(obj.painting!==undefined&&paintingOutline[obj.painting]&&obj===activePainting())ctx.drawImage(paintingOutline[obj.painting],obj.x-obj.w/2-2,obj.y-obj.h-2,obj.w+4,obj.h+4);
       draw(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h);
     }
@@ -1885,20 +1886,19 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     return Math.hypot(player.x-x,player.y-y)<=interactionRange*roomSettings.interaction&&!wallBetween(player.x,player.y,x,y);
   }
   const filledBins=new Set();
-  let binOutline, tasks=[], done=new Set(), mission=null, requested=null, drops=0, drag=null, waiting=false, trashOrder=[];
+  let binOutline,easelOutline, tasks=[], done=new Set(), mission=null, requested=null, drops=0, drag=null, waiting=false, trashOrder=[];
   let paintingId=-1,paintingStage=1,paintingDrag=null,paintingX=450,paintingY=190,paintingPull=0,paintingScale=1,paintingLeft=0,paintingTop=0,paintingAngle=0,paintingLast=0,paintingFrame=0,paintingBagAt=0,paintingFromX=450,paintingFromY=190,drawingMode=false,drawingPercent=0,drawingColor='#e62735',drawingStart=null,drawingLast=null,drawingCanvas=null,drawingMask=null,drawingCount=0,slideArt=null,slideAt=0,artCanvases=[];
-  const binImage=assets.recycleTrashCan;
-  binImage.decode().then(()=>{
+  for(const [img,kind] of [[assets.recycleTrashCan,'bin'],[assets.MissionEasel,'easel']])img.decode().then(()=>{
     const mask=document.createElement('canvas'),ring=document.createElement('canvas');
-    mask.width=binImage.naturalWidth;mask.height=binImage.naturalHeight;
+    mask.width=img.naturalWidth;mask.height=img.naturalHeight;
     const paint=mask.getContext('2d');
-    paint.drawImage(binImage,0,0);
+    paint.drawImage(img,0,0);
     paint.globalCompositeOperation='source-in';
     paint.fillStyle='#ffdf35';paint.fillRect(0,0,mask.width,mask.height);
     ring.width=mask.width+4;ring.height=mask.height+4;
     const border=ring.getContext('2d');
     for(const x of [0,2,4])for(const y of [0,2,4])if(x!==2||y!==2)border.drawImage(mask,x,y);
-    binOutline=ring;
+    if(kind==='bin')binOutline=ring;else easelOutline=ring;
   });
   function activeBin(){
     if(inputLocked())return;
