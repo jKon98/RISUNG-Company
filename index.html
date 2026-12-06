@@ -920,18 +920,19 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const x=(line[0]+line[2])/2,y=(line[1]+line[3])/2,dx=player.x-x,dy=player.y-y,len=Math.hypot(dx,dy)||1;
     return !wallBetween(player.x,player.y,x+dx/len*4,y+dy/len*4);
   }
+  function pointVisible(sight,x,y){
+    const points=sight.points;let inside=false;
+    for(let i=0,j=points.length-1;i<points.length;j=i++){
+      const a=points[i],b=points[j];
+      if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+    }
+    return inside;
+  }
   function visibleBody(sight,peer){
     const x=Number.isFinite(peer.renderX)?peer.renderX:peer.x,y=Number.isFinite(peer.renderY)?peer.renderY:peer.y;
     const left=x-spriteWidth/2,right=x+spriteWidth/2,top=y-spriteHeight,bottom=y,points=sight.points;
     if(points.some(p=>p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom))return true;
-    for(const [px,py] of [[left,top],[right,top],[right,bottom],[left,bottom]]){
-      let inside=false;
-      for(let i=0,j=points.length-1;i<points.length;j=i++){
-        const a=points[i],b=points[j];
-        if((a.y>py)!==(b.y>py)&&px<(b.x-a.x)*(py-a.y)/(b.y-a.y)+a.x)inside=!inside;
-      }
-      if(inside)return true;
-    }
+    for(const [px,py] of [[left,top],[right,top],[right,bottom],[left,bottom]])if(pointVisible(sight,px,py))return true;
     for(let i=0;i<points.length;i++){
       const a=points[i],b=points[(i+1)%points.length];
       if(wallCross(a.x,a.y,b.x,b.y,[left,top,right,top])||wallCross(a.x,a.y,b.x,b.y,[right,top,right,bottom])||wallCross(a.x,a.y,b.x,b.y,[left,bottom,right,bottom])||wallCross(a.x,a.y,b.x,b.y,[left,top,left,bottom]))return true;
@@ -2918,7 +2919,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
       for(const obj of matchProps)if(!obj.ground&&!obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view)){
         const line=obj.door?(obj.doorSide==='v'?[obj.x,obj.y-obj.h/2-obj.w/2,obj.x,obj.y-obj.h/2+obj.w/2]:[obj.x-obj.w/2,obj.y,obj.x+obj.w/2,obj.y]):null;
-        items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,litDoor:!!sight&&!!line&&wallVisible(line),draw:()=>drawMatchProp(obj)});
+        items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,lit:!!sight&&(line?wallVisible(line):pointVisible(sight,obj.x,obj.y)),draw:()=>drawMatchProp(obj)});
       }
       for(const obj of matchProps)if(obj.image==='LobbyWindow'&&obj.mount&&matchVisible(obj.x-obj.w/2,obj.y-obj.h,obj.w,obj.h,view))items.push({y:obj.mount.y+(obj.mount.side==='north'?0:matchTile),order:2.5,window:obj,draw:()=>drawMatchProp(obj)});
       const first=Math.max(0,Math.floor(view.top/matchTile)-1);
@@ -2957,26 +2958,31 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       followPet(items,peer.id,peer.pet,peer.renderX,peer.renderY,peer.facing,dt,now);
     }
     items.sort((a,b)=>a.y-b.y||(a.order||0)-(b.order||0));
-    for(const item of items)if(!sight||!item.sight&&!item.litDoor)item.draw();
     if(sight){
       ctx.save();ctx.fillStyle='rgba(0,0,0,.58)';ctx.beginPath();
       ctx.rect(sight.left,sight.top,sight.right-sight.left,sight.bottom-sight.top);
       if(sight.points.length){ctx.moveTo(sight.points[0].x,sight.points[0].y);for(const p of sight.points.slice(1))ctx.lineTo(p.x,p.y);ctx.closePath();}
       ctx.fill('evenodd');ctx.restore();
+    }
+    for(const item of items){
+      if(!sight||item.local){item.draw();continue;}
+      if(item.sight){ctx.save();ctx.clip(sight.path);item.draw();ctx.restore();continue;}
+      let lit=item.lit;
+      if(item.edge)lit=wallVisible(item.edge.line);
+      else if(item.window){
+        const p=item.window,m=p.mount,t=matchTile,line=m.side==='north'||m.side==='south'?[m.x,m.y+(m.side==='south'?t:0),m.x+t,m.y+(m.side==='south'?t:0)]:[m.x+(m.side==='east'?t:0),m.y,m.x+(m.side==='east'?t:0),m.y+t];
+        lit=wallVisible(line);
+      }
+      if(lit)item.draw();
+      else{ctx.save();ctx.filter='brightness(0.42)';item.draw();ctx.restore();}
+    }
+    if(sight){
       ctx.save();ctx.clip(sight.path);
       ctx.translate(player.x,player.y-spriteHeight/2);
       ctx.scale(width/(2*zoom)*1.25,height/(2*zoom)*1.25);
       const shade=ctx.createRadialGradient(0,0,0,0,0,1);
       shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(.35,'rgba(0,0,0,.01)');shade.addColorStop(1,'rgba(0,0,0,.16)');
       ctx.fillStyle=shade;ctx.fillRect(-2,-2,4,4);ctx.restore();
-      for(const item of items){
-        if(item.edge){if(wallVisible(item.edge.line))item.draw();}
-        else if(item.window){
-          const p=item.window,m=p.mount,t=matchTile,line=m.side==='north'||m.side==='south'?[m.x,m.y+(m.side==='south'?t:0),m.x+t,m.y+(m.side==='south'?t:0)]:[m.x+(m.side==='east'?t:0),m.y,m.x+(m.side==='east'?t:0),m.y+t];
-          if(wallVisible(line))item.draw();
-        }else if(item.litDoor||item.local)item.draw();
-        else if(item.sight){ctx.save();ctx.clip(sight.path);item.draw();ctx.restore();}
-      }
     }
     if(meeting?.stage==='reveal')drawVotes(now);
     if(dead&&deathAt===null&&!meeting?.seats){
