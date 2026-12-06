@@ -1920,7 +1920,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function missionHudUpdate(value){
     missionFill.style.clipPath='inset(0 '+(100-value*100)+'% 0 0)';
     const bins=tasks.filter(id=>id<missionBins.length),pictures=tasks.filter(id=>id>=missionBins.length);
-    missionList.textContent=[bins.length?'재활용 쓰레기 버리기 ('+bins.filter(id=>done.has(id)).length+'/'+bins.length+')':'',pictures.length?'그림을 훔치세요':''].filter(Boolean).join('\n');
+    missionList.textContent=[bins.length?'재활용 쓰레기 버리기 ('+bins.filter(id=>done.has(id)).length+'/'+bins.length+')':'',pictures.length?'그림을 훔치세요 ('+pictures.filter(id=>done.has(id)).length+'/'+pictures.length+')':''].filter(Boolean).join('\n');
     missionList.style.color=tasks.length&&done.size===tasks.length?'#ffe24a':'#fff';
   }
   function showTrash(){
@@ -2002,8 +2002,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         paintingPull=Math.hypot(x-450,y-135)>125?paintingPull+dt:Math.max(0,paintingPull-dt*2);
         if(paintingPull>.28){
           paintingStage=2;paintingRemoved.add(paintingId);
-          const h=180*paintingParts[paintingId][3]/paintingParts[paintingId][2],dx=paintingDrag.x-450,dy=paintingDrag.y-(135+h/2),cos=Math.cos(paintingAngle),sin=Math.sin(paintingAngle);
-          paintingDrag.holdX=dx*cos+dy*sin;paintingDrag.holdY=-dx*sin+dy*cos;
+          const h=180*paintingParts[paintingId][3]/paintingParts[paintingId][2],dx=paintingDrag.x-450,dy=paintingDrag.y-135,cos=Math.cos(paintingAngle),sin=Math.sin(paintingAngle);
+          paintingDrag.holdX=dx*cos+dy*sin;paintingDrag.holdY=-dx*sin+dy*cos-h/2;
           paintingX=paintingDrag.x-(paintingDrag.holdX*cos-paintingDrag.holdY*sin);paintingY=paintingDrag.y-(paintingDrag.holdX*sin+paintingDrag.holdY*cos);
         }
       }else paintingPull=Math.max(0,paintingPull-dt*2);
