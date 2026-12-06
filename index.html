@@ -1796,6 +1796,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const waterSound=new Audio('/small-water-drop.mp3');
   const wiringArt=new Image();wiringArt.src='/mission-wiring.png';
   const wiringSound=new Audio('/electric-shock.mp3');
+  const skeleton=new Image();skeleton.src='/electro-skeleton.png';
+  const ash=new Image();ash.src='/electro-ash.png';
   const fountainArt=assets.custom_F1;
   const fountainEffects=new Image();fountainEffects.src='/mission-fountain-effects.png';
   let fountainMissionPixels;
@@ -2658,6 +2660,16 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         showEmergency(message);
       } else if(message.type==='emergencyRejected'){
         emergencyCall.disabled=false;emergencyClose.disabled=false;
+      } else if(message.type==='electro'){
+        const now=performance.now(),{id,x,y}=message;
+        bodies.set(id,{id,x,y,color:message.color,pet:message.pet,frame:message.frame,facing:message.facing,hatIndex:message.hatIndex,ash:true,shockAt:now,ghostAt:now+1500});
+        petTracks.delete(id);
+        wiringSound.volume=personalSettings.sfx/100;playSound(wiringSound);
+        if(id===multiplayer.id){
+          closeMission(false);closeSettings();keys.clear();stopJoy();
+          player.x=x;player.y=y;player.distance=0;
+          deathAt=now-deathEnd+1500;deathOverlay.hidden=true;
+        }
       } else if(message.type==='killed'){
         const {id,killer,x,y}=message;
         const now=performance.now();
@@ -3356,6 +3368,15 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       if(deathSprite.complete&&deathSprite.naturalWidth){
         for(const body of bodies.values()){
           if(body.removed||meeting?.seats)continue;
+          if(body.ash){
+            items.push({y:body.y,order:-1,sight:true,draw:()=>{
+              const frame=Math.floor((now-body.shockAt)/120);
+              const img=now-body.shockAt>=1500?ash:skeleton;
+              if(now-body.shockAt<1500&&frame%2===0)drawAvatar(ctx,body.x,body.y,body.frame,body.facing,hatParts[body.hatIndex]||null,body.color,defaultShirtFit);
+              else if(img.complete&&img.naturalWidth){ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(img,body.x-spriteWidth/2,body.y-spriteHeight,spriteWidth,spriteHeight);ctx.restore();}
+            }});
+            continue;
+          }
           const pet=pets[body.pet];
           if(pet)items.push({y:body.y+4,sight:true,draw:()=>drawPet(pet.sit,body.x-52,body.y+4,0)});
           if(body.start===null)body.start=now;
