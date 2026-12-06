@@ -2952,8 +2952,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         let lit=false;
         if(sight){
           if(line)lit=wallVisible(line);
-          else if(obj.x>=sight.left&&obj.x<=sight.right&&obj.y>=sight.top&&obj.y<=sight.bottom)lit=pointVisible(sight,obj.x,obj.y-1);
-          else lit=rectView(sight,obj.x-obj.w/2,obj.y-obj.h,obj.x+obj.w/2,obj.y)>0;
+          else lit=pointVisible(sight,obj.x,obj.y-1)||rectView(sight,obj.x-obj.w/2,obj.y-obj.h,obj.x+obj.w/2,obj.y)>0;
         }
         items.push({y:obj.group?groupY.get(obj.group):obj.y,order:obj.group?obj.layer||0:0,lit,draw:dark=>drawMatchProp(obj,dark)});
       }
