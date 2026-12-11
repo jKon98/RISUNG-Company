@@ -164,8 +164,15 @@ body:not(.game-active) #settingsOverlay{z-index:32}
 .petGrid .accessoryCard.locked{cursor:pointer}
 #voteAddBot{position:absolute;right:8%;bottom:24%;border:1px solid #6a5745;background:#f4e7cb;color:#211a13;padding:4px 9px;font:700 clamp(11px,2.3vmin,16px) system-ui;cursor:pointer}
 #settingsWindow:has(#voteAddBot:not([hidden])) #openShirtFit{left:11%;transform:none}
+#settingsWindow{width:min(474px,94vw);height:min(650px,94dvh);aspect-ratio:auto;display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:96px 40px 20px;overflow-y:auto}
+#settingsWindow>*{flex-shrink:0}
+#settingsFields{position:static;gap:24px}
+#voteAddBot:not([hidden]){position:static;align-self:center;min-height:36px}
+#settingsWindow #openShirtFit,#testMapButton{position:static;left:auto;bottom:auto;transform:none;align-self:center;width:100%;min-height:40px;padding:8px 10px;font-size:16px}
+#leaveRoomButton{position:static;left:auto;bottom:auto;transform:none;align-self:center;width:min(200px,80%);margin-top:auto}
+#leaveRoomButton:hover{transform:translateY(-2px)}
 @media (pointer:coarse){
-  #settingsWindow{height:min(540px,88dvh);aspect-ratio:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:52px 12% 12px;overflow-y:auto}
+  #settingsWindow{height:min(540px,88dvh);aspect-ratio:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:52px 28px 12px;overflow-y:auto}
   #settingsFields{position:static;flex:none;gap:10px}
   #voteAddBot:not([hidden]){position:static;align-self:center}
   #openShirtFit,#testMapButton{position:static;left:auto;bottom:auto;transform:none;align-self:center;width:100%;min-height:36px;padding:7px 10px;font-size:clamp(15px,3vmin,18px)}
@@ -173,7 +180,7 @@ body:not(.game-active) #settingsOverlay{z-index:32}
   #leaveRoomButton:hover{transform:translateY(-2px)}
 }
 @media (pointer:coarse) and (orientation:landscape){
-  #settingsWindow{width:min(380px,92vw);height:88dvh;padding:40px 12% 10px;gap:4px}
+  #settingsWindow{width:min(380px,92vw);height:88dvh;padding:40px 28px 10px;gap:4px}
   #settingsFields{gap:6px}
   .settingRow{gap:3px}
   #leaveRoomButton{width:min(190px,70%)}
@@ -1002,9 +1009,20 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
     const vertex=points.some(p=>p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom);
     return corners===4&&!cross&&!vertex?2:corners||cross||vertex?1:0;
   }
-  function visibleBody(sight,peer){
+  function bodyView(sight,peer){
     const x=Number.isFinite(peer.renderX)?peer.renderX:peer.x,y=Number.isFinite(peer.renderY)?peer.renderY:peer.y;
-    return rectView(sight,x-spriteWidth/2,y-spriteHeight,x+spriteWidth/2,y)>0;
+    const cuts=[],points=sight.points,path=new Path2D();
+    for(let i=0,j=points.length-1;i<points.length;j=i++){
+      const a=points[i],b=points[j];
+      if((a.y>y-1)!==(b.y>y-1))cuts.push(a.x+(y-1-a.y)*(b.x-a.x)/(b.y-a.y));
+    }
+    cuts.sort((a,b)=>a-b);
+    let visible=false;
+    for(let i=0;i+1<cuts.length;i+=2){
+      const left=Math.max(x-spriteWidth/2-4,cuts[i]),right=Math.min(x+spriteWidth/2+4,cuts[i+1]);
+      if(right>left){path.rect(left,y-spriteHeight-64,right-left,spriteHeight+80);visible=true;}
+    }
+    return visible?path:null;
   }
   function drawMatchWall(edge,bounds,dark=false){
     const {x,y,side,name}=edge,t=matchTile,kind=matchWalls[name],src=assets[kind],img=dark?darkImage(src):src,outdoor=kind==='WhiteFence';
@@ -1327,7 +1345,7 @@ body.game-active #readyButton:not([hidden]){display:block}#readyButton:disabled{
   }
   const footR = 13;
   function blocked(x,y){
-    if(testMode)return x<32||y<32||x>980||y>970;
+    if(testMode)return x<32||y<32||x>980||y>618;
     if(phase==='match')return bodies.has(multiplayer.id)?x<0||y<0||x>matchWidth||y>matchHeight:matchBlocked(x,y);
     const objects=[{x:closet.x,y:closet.y+closet.height/2+5,solid:closet.width*.78,depth:44},{x:decor.bear.x,y:decor.bear.ySort,solid:30,depth:13},...furniture];
     return objects.some(obj=>{
@@ -1810,10 +1828,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const wiringSites=matchEdges.flatMap(edge=>edge.decor||[]).filter(obj=>obj.wiring!==undefined),wiringBase=fountainId+1;
   const mopId=wiringBase+wiringSites.length,missionMop=matchProps.find(obj=>obj.mopStation);
   const missionSites=[...missionBins,missionEasel,...missionPaintings,...missionFountains,...wiringSites,missionMop];
-  const testSites=missionSites.map(obj=>({
+  const testSites=[missionBins.find(obj=>obj.bin===0),missionEasel,missionPaintings.find(obj=>obj.painting===0),missionFountains[0],wiringSites.find(obj=>obj.wiring===0),missionMop].map((obj,i)=>({
     id:obj.bin!==undefined?obj.bin:obj.paintingStation?missionBins.length:obj.painting!==undefined?paintingBase+obj.painting:obj.fountain!==undefined?fountainId:obj.wiring!==undefined?wiringBase+obj.wiring:mopId,
-    obj,name:obj.bin!==undefined?'재활용 쓰레기 버리기':obj.paintingStation?'가짜 그림 그리기':obj.painting!==undefined?'그림 바꿔치기':obj.fountain!==undefined?'분수대에 동전 던지기':obj.wiring!==undefined?'배선 연결하기':'걸레로 바닥 청소하기'
-  })).sort((a,b)=>a.id-b.id).map((site,i)=>({...site,x:220+i%3*280,y:200+Math.floor(i/3)*225}));
+    obj,x:220+i%3*280,y:200+Math.floor(i/3)*225,name:obj.bin!==undefined?'재활용 쓰레기 버리기':obj.paintingStation?'가짜 그림 그리기':obj.painting!==undefined?'그림 바꿔치기':obj.fountain!==undefined?'분수대에 동전 던지기':obj.wiring!==undefined?'배선 연결하기':'걸레로 바닥 청소하기'
+  }));
   function testNearest(){
     let hit,range=interactionRange*roomSettings.interaction;
     for(const site of testSites){const dist=Math.hypot(player.x-site.x,player.y-site.y);if(dist<range){hit=site;range=dist;}}
@@ -2029,7 +2047,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(paintingId>=0&&!done.has(paintingBase+paintingId))paintingRemoved.delete(paintingId);
     missionTrash.getAnimations().forEach(anim=>anim.cancel());
     mission=null;requested=null;drops=0;drag=null;waiting=false;
-    paintingId=-1;paintingDrag=null;drawingMode=false;slideArt=null;fountainMode=false;fountainDrag=null;fountainFly=false;fountainSplash=null;wiringMode=false;wiringDrag=null;mopMode=false;mop=null;missionOverlay.hidden=true;paintingOverlay.hidden=true;
+    paintingId=-1;paintingStage=0;paintingDrag=null;drawingMode=false;slideArt=null;fountainMode=false;fountainDrag=null;fountainFly=false;fountainSplash=null;wiringMode=false;wiringDrag=null;mopMode=false;mop=null;missionOverlay.hidden=true;paintingOverlay.hidden=true;
   }
   document.getElementById('closeMission').addEventListener('click',()=>closeMission());
   missionTrash.addEventListener('pointerdown',event=>{
@@ -3348,8 +3366,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const view=meeting?.seats?{left:voteCenter.x-450,right:voteCenter.x+450,top:voteCenter.y-420,bottom:voteCenter.y+420}:phase==='match'?matchView():null;
     let sight=null;
     if(testMode){
-      ctx.fillStyle=floorPattern||'#b98550';ctx.fillRect(0,0,1012,1002);
-      ctx.strokeStyle='#594630';ctx.lineWidth=8;ctx.strokeRect(8,8,996,986);
+      ctx.fillStyle=floorPattern||'#b98550';ctx.fillRect(0,0,1012,650);
+      ctx.strokeStyle='#594630';ctx.lineWidth=8;ctx.strokeRect(8,8,996,634);
     }else if(phase==='match')drawMatchBack(view);
     else{
     ctx.fillStyle = floorPattern || '#b98550';
@@ -3428,8 +3446,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(testMode){
       const near=testNearest();
       for(const site of testSites)items.push({y:site.y-10,back:true,draw:()=>{
-        const scale=Math.min(2,120/Math.max(site.obj.w,site.obj.h));
-        const obj={...site.obj,x:site.x,y:site.y,w:site.obj.w*scale,h:site.obj.h*scale};
+        const obj={...site.obj,x:site.x,y:site.y};
         if(near===site){ctx.strokeStyle='#ffe348';ctx.lineWidth=3;ctx.strokeRect(site.x-obj.w/2-5,site.y-obj.h-5,obj.w+10,obj.h+10);}
         drawMatchProp(obj);
         ctx.font='bold 15px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.lineWidth=4;ctx.strokeStyle='#302419';ctx.fillStyle='#fff';
@@ -3509,7 +3526,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     for(const peer of remotePlayers.values()){
       if(meeting?.seats||bodies.has(peer.id))continue;
-      items.push({y:peer.renderY,order:.5,sight:true,draw:()=>drawPeer(peer,peer===target,!sight||visibleBody(sight,peer))});
+      items.push({y:peer.renderY,order:.5,peer,sight:true,draw:()=>drawPeer(peer,peer===target,!sight)});
       followPet(items,peer.id,peer.pet,peer.renderX,peer.renderY,peer.facing,dt,now);
     }
     items.sort((a,b)=>(a.upper?0:a.back?1:2)-(b.upper?0:b.back?1:2)||a.y-b.y||(a.order||0)-(b.order||0));
@@ -3518,6 +3535,15 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
     for(const item of items){
       if(!sight||item.local){item.draw();continue;}
+      if(item.peer){
+        const path=bodyView(sight,item.peer);
+        if(path){
+          ctx.save();ctx.clip(path);item.draw();ctx.restore();
+          const peer=item.peer;
+          drawName(peer.nickname||peer.id,peer.renderX,peer.renderY-spriteHeight-10,nameColor(peer.id,peer.ready),peer.id,peer.ready);
+        }
+        continue;
+      }
       if(item.sight){ctx.save();ctx.clip(sight.path);item.draw();ctx.restore();continue;}
       let lit=item.lit;
       if(item.edge)lit=wallVisible(item.edge.line);
