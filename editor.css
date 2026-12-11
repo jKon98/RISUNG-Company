@@ -96,16 +96,38 @@ summary { cursor: pointer; font-weight: 650; margin-bottom: 6px; }
 .missionBar button,.stageBar button { white-space: nowrap; }
 #missionStages { display: flex; flex: 1; gap: 5px; min-width: 0; overflow: auto; padding: 2px; }
 .workPane { display: grid; min-width: 0; min-height: 0; }
-#scenePane { grid-template-columns: minmax(0,1fr) 250px; }
-.sceneStage { display: grid; grid-template-rows: auto minmax(0,1fr); min-height: 0; padding: 12px; }
+#scenePane { grid-template-columns: minmax(0,1fr) 294px; grid-template-rows: minmax(0,1fr); overflow: hidden; }
+.sceneStage { display: grid; grid-template-rows: auto minmax(0,1fr); min-height: 0; min-width: 0; padding: 12px; }
 .sceneBar { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
 #stageLinks { font-size: 12px; color: var(--muted); padding-bottom: 8px; }
 #stageFields .field:first-child { width: 170px; }
-.stageSurface { display: grid; place-items: center; min-height: 0; overflow: auto; background: #0b1219; border: 1px solid var(--line); border-radius: 8px; }
-#stageCanvas { display: block; width: min(100%,calc((100dvh - 240px)*1.5)); height: auto; touch-action: none; }
+.stageSurface { display: grid; place-items: center; min-height: 0; container-type: size; overflow: hidden; background: #0b1219; border: 1px solid var(--line); border-radius: 8px; }
+#stageCanvas { display: block; width: min(100cqw,calc(100cqh * 1.5)); height: auto; touch-action: none; }
 #sceneFields { margin-top: 10px; }
+.sceneToolbar { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; }
+.sceneToolbar .row { flex-wrap: wrap; }
+#sceneNotice { color: var(--muted); font-size: 12px; }
+.sceneInspector { display: grid; grid-template-rows: auto minmax(0,1fr); overflow: hidden; }
+#sceneScroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 2px 6px 12px 2px; }
+#sceneObjects { max-height: 124px; overflow: auto; }
+.stageSurface:has(canvas.dropTarget) { outline: 2px dashed var(--accent); outline-offset: -4px; }
+.mediaTools { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
+.frameRows { display: grid; gap: 4px; max-height: 180px; overflow: auto; }
+.frameRows .row { min-height: 37px; gap: 4px; }
+.frameRows button { min-height: 28px; padding: 3px 6px; }
+.frameThumb { flex: 0 0 36px; width: 36px; height: 30px; background: #0f171f; image-rendering: pixelated; }
+.frameName { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.clipPreview { display: block; width: 100%; height: 88px; margin-top: 7px; background: #0e1720; border-radius: 5px; image-rendering: pixelated; }
+#spriteSheet { width: min(670px,96vw); max-height: 94dvh; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+#spriteSheet::backdrop { background: #0b1017ce; }
+.sheetSurface { display: grid; place-items: center; background: #0c131b; margin-bottom: 8px; }
+#sheetCanvas { width: min(100%,520px); height: auto; touch-action: none; }
+#sheetControls .fields { margin-top: 5px; }
+#sheetRegion { grid-template-columns: repeat(4,minmax(0,1fr)); }
+#sheetActions { flex-wrap: wrap; }
+
 #blocksPane { grid-template-columns: 185px minmax(0,1fr); }
-.scriptList { overflow: auto; min-width: 0; padding: 12px; }
+.scriptList { overflow: auto; min-width: 0; min-height: 0; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 12px; }
 .eventHead,.blockHead { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
 .eventHead strong,.blockHead strong { flex: 1; min-width: 0; }
 .blockHead strong { cursor: grab; }
@@ -113,6 +135,7 @@ summary { cursor: pointer; font-weight: 650; margin-bottom: 6px; }
 .block[data-kind="흐름"] { border-color: #e3b764; }
 .block[data-kind="변수"] { border-color: #ca9cf4; }
 .block[data-kind="물체"] { border-color: #79bced; }
+.block[data-kind="애니메이션"] { border-color: #e18fb8; }
 .block[data-kind="미션"] { border-color: #84e4cf; }
 .blockList .blockList { margin: 8px 0; padding: 7px 7px 7px 10px; border: 1px dashed var(--line); border-radius: 6px; }
 .branchLabel { color: #e3c589; font-size: 12px; margin-bottom: 6px; }
@@ -151,9 +174,12 @@ select.addBlock { width: auto; max-width: 100%; color: var(--accent); }
   .missionBar,.stageBar { padding: 4px; flex-wrap: wrap; gap: 4px; }
   #missionName { flex: 1; }
   .workTabs { width: 100%; justify-content: end; }
-  #scenePane { display: block; overflow: auto; }
+  #scenePane { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,48%) minmax(0,1fr); }
+  .sceneInspector { border-left: 0; border-top: 1px solid var(--line); padding: 8px; }
+  .sceneToolbar { gap: 2px; }
+  .sceneToolbar button { min-height: 27px; padding: 3px 7px; }
+  #stageLinks { display: none; }
   .sceneStage { padding: 6px; }
-  #stageCanvas { width: 100%; }
   #blocksPane { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
   .eventPanel { max-height: 116px; padding: 5px; }
   #eventList { display: flex; overflow: auto; }

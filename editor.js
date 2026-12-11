@@ -1,4 +1,5 @@
 import {missionEditor} from './editor-missions.js';
+import {stockImages} from './missions/blocks.js';
 
 (() => {
   const canvas=document.getElementById('mapCanvas'),ctx=canvas.getContext('2d'),view=document.getElementById('view');
@@ -27,7 +28,7 @@ import {missionEditor} from './editor-missions.js';
   let tool='select',tile='hall',sprite=null,selected=-1,selectedWall=-1,drag=null,space=false,pinch=null;
   let zoom=1,camX=data.grid[0].length*data.tile/2,camY=data.grid.length*data.tile/2;
   const pointers=new Map(),undoStack=[],redoStack=[],assets={};
-  const paths={...mapImages,RichDecor:'/rich-decor.png',MedicalDecor:'/medical-decor.png',...data.images};
+  const paths={...mapImages,...stockImages,RichDecor:'/rich-decor.png',MedicalDecor:'/medical-decor.png',...data.images};
   const wallTypes=Object.keys(data.walls).filter((key,i,all)=>all.findIndex(other=>data.walls[other]===data.walls[key])===i);
   const wallLabels={concreteWall:'콘크리트',WallHouse1:'실내 벽',BricksWall:'벽돌',WhiteFence:'울타리'};
   const names=[...new Set([...Object.keys(paths).filter(name=>name!=='LobbyWindowMask'),...data.props.map(p=>p.image)])];
@@ -81,21 +82,26 @@ import {missionEditor} from './editor-missions.js';
   function snapshot(){
     return {body:JSON.stringify({grid:data.grid,props:data.props,edges:data.edges,tiles:data.tiles,walls:data.walls,missions:data.missions||{}}),images:data.images};
   }
-  async function addFiles(files){
-    const added=[];
-    for(const file of files){
+  async function readImages(files){
+    return Promise.all(files.map(async file=>{
       const src=await new Promise((resolve,reject)=>{
         const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);
       });
+      const img=new Image();img.src=src;await img.decode();
+      return {file,src,img};
+    }));
+  }
+  function addImages(images){
+    return images.map(({file,src,img})=>{
       const base=file.name.replace(/\.[^.]+$/,'').replace(/[^\w가-힣-]+/g,'_').slice(0,35)||'image';
       let name=`custom_${base}`,n=2;
       while(paths[name])name=`custom_${base}_${n++}`;
-      data.images={...data.images,[name]:src};paths[name]=src;loadAsset(name,src);
-      if(!templates.some(obj=>obj.image===name))templates.push({image:name});
-      added.push(name);
-    }
-    return added;
+      data.images={...data.images,[name]:src};paths[name]=src;assets[name]=img;
+      templates.push({image:name});
+      return name;
+    });
   }
+  async function addFiles(files){return addImages(await readImages(files));}
   function syncAssets(){
     data.images={...start.images,...data.images};
     data.props=data.props.filter(p=>typeof p.door!=='string');
@@ -114,7 +120,7 @@ import {missionEditor} from './editor-missions.js';
       const wall=wallAt(p.x,p.y-p.h/2,data.tile*2);
       if(wall){p.mount={x:wall.edge.x,y:wall.edge.y,side:wall.edge.side};p.ground=false;}
     }
-    for(const name of Object.keys(paths))if(!(name in mapImages)&&!['RichDecor','MedicalDecor'].includes(name)&&!data.images[name]){delete paths[name];delete assets[name];}
+    for(const name of Object.keys(paths))if(!(name in mapImages)&&!(name in stockImages)&&!['RichDecor','MedicalDecor'].includes(name)&&!data.images[name]){delete paths[name];delete assets[name];}
     for(const [name,src] of Object.entries(data.images)){
       if(paths[name]!==src){paths[name]=src;loadAsset(name,src);}
       if(!templates.some(obj=>obj.image===name))templates.push({image:name});
@@ -864,8 +870,11 @@ import {missionEditor} from './editor-missions.js';
     edit(fn){history();fn(data);save();},
     undo:()=>restore(undoStack,redoStack),redo:()=>restore(redoStack,undoStack),
     history:()=>[undoStack.length,redoStack.length],
-    async upload(file,apply){
-      history();const [name]=await addFiles([file]);apply(name);save();sprites();
+    async upload(files,apply){
+      try{
+        const images=await readImages(files);
+        history();apply(addImages(images));save();sprites();return true;
+      }catch{status.textContent='이미지를 열 수 없습니다. PNG, JPEG, WebP 파일을 확인해 주세요.';return false;}
     }
   });
   for(const button of document.querySelectorAll('[data-drawer]')){

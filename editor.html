@@ -145,32 +145,48 @@
     <div class="stageBar"><div id="missionStages" aria-label="미션 단계"></div><button id="addStage" type="button">+ 단계</button><button id="removeStage" type="button">단계 삭제</button></div>
     <section id="scenePane" class="workPane">
       <section class="sceneStage">
-        <div class="sceneBar"><div id="stageFields" class="row"></div><span id="stageLinks"></span></div>
+        <div class="sceneToolbar">
+          <div class="sceneBar"><div id="stageFields" class="row"></div><span id="stageLinks"></span></div>
+          <div class="row">
+            <span id="sceneNotice" role="status"></span>
+            <button id="addImages" class="primary" type="button">+ 이미지 추가</button>
+            <button id="imageLibrary" type="button">이미지 라이브러리</button>
+            <input id="sceneFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+          </div>
+        </div>
         <div class="stageSurface"><canvas id="stageCanvas" width="900" height="600" aria-label="미션 화면 배치"></canvas></div>
       </section>
-      <aside class="sceneInspector">
-        <h2>물체</h2>
+      <aside class="sceneInspector" aria-label="미션 물체 속성">
+        <h2>물체 속성</h2>
+        <div id="sceneScroll" tabindex="0">
         <select id="newObject" aria-label="물체 추가">
-          <option value="">+ 물체 추가</option><option value="sprite">이미지</option><option value="rect">사각형</option><option value="text">텍스트</option><option value="zone">감지 영역</option><option value="ink">그림판</option>
+          <option value="">+ 물체 추가</option><option value="sprite">이미지</option><option value="rect">사각형</option><option value="text">텍스트</option><option value="zone">감지 영역</option><option value="ink">그림판</option><option value="line">선</option>
         </select>
         <div id="sceneObjects" class="recordList"></div>
         <div id="sceneFields"></div>
-        <label class="file" id="objectFileLabel" hidden>이미지 가져오기<input id="objectFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
         <div id="objectActions" class="actions"><button id="copyObject" type="button">복제</button><button id="removeObject" type="button">삭제</button></div>
+        </div>
       </aside>
     </section>
     <section id="blocksPane" class="workPane" hidden>
       <aside class="eventPanel">
         <h2>이벤트</h2>
         <select id="addEvent" aria-label="이벤트 추가">
-          <option value="">+ 이벤트 추가</option><option value="open">열렸을 때</option><option value="down">눌렀을 때</option><option value="drag">드래그할 때</option><option value="up">놓았을 때</option><option value="enter">영역에 들어갔을 때</option><option value="leave">영역에서 나갔을 때</option><option value="tick">매 프레임</option><option value="signal">신호를 받았을 때</option>
+          <option value="">+ 이벤트 추가</option><option value="open">열렸을 때</option><option value="down">눌렀을 때</option><option value="drag">드래그할 때</option><option value="up">놓았을 때</option><option value="enter">영역에 들어갔을 때</option><option value="leave">영역에서 나갔을 때</option><option value="tick">매 프레임</option><option value="physics">이동 계산 직후</option><option value="cancel">입력이 취소됐을 때</option><option value="animationEnd">애니메이션이 끝났을 때</option><option value="signal">신호를 받았을 때</option>
         </select>
         <div id="eventList" class="recordList"></div>
       </aside>
-      <div id="scriptList" class="scriptList"></div>
+      <div id="scriptList" class="scriptList" tabindex="0" aria-label="블록 작업 공간"></div>
     </section>
   </section>
 </main>
+<dialog id="spriteSheet" aria-label="스프라이트 이미지 편집">
+  <div class="previewBar"><strong id="sheetTitle">이미지 라이브러리</strong><button id="closeSheet" type="button">닫기</button></div>
+  <div id="sheetControls"></div>
+  <div class="sheetSurface"><canvas id="sheetCanvas" width="600" height="360" aria-label="이미지에서 영역 자르기"></canvas></div>
+  <div id="sheetRegion" class="fields"></div>
+  <div id="sheetActions" class="row"></div>
+</dialog>
 <dialog id="missionPreview" aria-label="미션 미리보기">
   <div class="previewBar"><strong id="previewState"></strong><button id="previewNext" type="button">지정된 단계 열기</button><button id="previewReset" type="button">초기화</button><button id="previewClose" type="button">닫기</button></div>
   <canvas id="previewCanvas" width="900" height="600" aria-label="미션 미리보기 화면"></canvas>

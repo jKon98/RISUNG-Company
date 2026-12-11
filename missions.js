@@ -1,4 +1,4 @@
-import {createBlocks,sounds as blockSounds} from './missions/blocks.js';
+import {createBlocks,stockImages,sounds as blockSounds} from './missions/blocks.js';
 import {missionArt,arrowSrc} from './mission-art.js';
 import {createBin} from './missions/bin.js';
 import {createPaint} from './missions/paint.js';
@@ -11,6 +11,7 @@ export function createMissions(env){
   const binOverlay=document.getElementById('missionOverlay'),overlay=document.getElementById('paintingOverlay'),canvas=document.getElementById('paintingCanvas'),paint=canvas.getContext('2d');
   const images={},sounds={wire:new Audio('/wire-connect.mp3'),water:new Audio('/small-water-drop.mp3'),trash:document.getElementById('trashSound'),success:document.getElementById('successSound')};
   for(const [key,path] of Object.entries({board:'/mission-board.png',canvas:'/mission-canvas.png',wire:'/mission-wiring.png',fountain:'/mission-fountain-effects.png'})){images[key]=new Image();images[key].src=path;}
+  for(const [key,path] of Object.entries(stockImages)){assets[key]=new Image();assets[key].src=path;}
   assets.filledBin=new Image();assets.filledBin.src=missionArt.filledBin;
   document.querySelector('#missionMeter img').src=missionArt.missionMeter;fill.src=missionArt.missionFill;
   const arrow=new Image();arrow.src=arrowSrc;
