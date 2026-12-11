@@ -81,11 +81,11 @@ summary { cursor: pointer; font-weight: 650; margin-bottom: 6px; }
 #hint { left: 10px; color: var(--muted); pointer-events: none; font-size: 12px; }
 #zoom { right: 10px; display: flex; gap: 4px; }
 #paletteToggle,#inspectorToggle,.drawerClose { display: none; }
-#missionMode { display: grid; grid-template-columns: 205px minmax(0,1fr); min-height: 0; }
+#missionMode { display: grid; grid-template-columns: 205px minmax(0,1fr); grid-template-rows: minmax(0,1fr); min-height: 0; }
 .missionSidebar h2,.sceneInspector h2,.eventPanel h2 { margin-bottom: 8px; }
 .missionSidebar .row { flex-wrap: wrap; }
 #missionHistory { margin-top: 12px; }
-#missionWork { display: grid; grid-template-rows: auto auto minmax(0,1fr); min-width: 0; }
+#missionWork { display: grid; grid-template-rows: auto auto minmax(0,1fr); min-width: 0; min-height: 0; overflow: hidden; }
 .emptyWork { align-content: center; justify-items: center; text-align: center; padding: 18px; }
 .emptyWork p { color: var(--muted); padding-top: 6px; }
 .missionBar,.stageBar { padding: 6px 12px; border-bottom: 1px solid var(--line); min-width: 0; }
