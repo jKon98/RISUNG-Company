@@ -1,3 +1,4 @@
+import {createBlocks,sounds as blockSounds} from './missions/blocks.js';
 import {missionArt,arrowSrc} from './mission-art.js';
 import {createBin} from './missions/bin.js';
 import {createPaint} from './missions/paint.js';
@@ -5,7 +6,7 @@ import {createWire} from './missions/wire.js';
 import {createFountain} from './missions/fountain.js';
 import {createMop} from './missions/mop.js';
 export function createMissions(env){
-  const data=missionData,assets=env.assets,done=new Set(),filled=new Set(),removed=new Set(),gallery=[],rings=new Map();
+  const data=missionData,assets=env.assets,done=new Set(),filled=new Set(),removed=new Set(),gallery=[],rings=new Map(),states=new Map();
   const hud=document.getElementById('missionHud'),fill=document.getElementById('missionFill'),list=document.getElementById('missionList');
   const binOverlay=document.getElementById('missionOverlay'),overlay=document.getElementById('paintingOverlay'),canvas=document.getElementById('paintingCanvas'),paint=canvas.getContext('2d');
   const images={},sounds={wire:new Audio('/wire-connect.mp3'),water:new Audio('/small-water-drop.mp3'),trash:document.getElementById('trashSound'),success:document.getElementById('successSound')};
@@ -13,24 +14,34 @@ export function createMissions(env){
   assets.filledBin=new Image();assets.filledBin.src=missionArt.filledBin;
   document.querySelector('#missionMeter img').src=missionArt.missionMeter;fill.src=missionArt.missionFill;
   const arrow=new Image();arrow.src=arrowSrc;
+  for(const [key,path] of Object.entries(blockSounds))sounds['blocks:'+key]=new Audio(path);
   const views={bin:createBin,draw:createPaint,swap:createPaint,wire:createWire,fountain:createFountain,mop:createMop};
-  let tasks=[],current=null,view=null,pending=false,sending=false,count=0,frame=0,last=0,timer=null,scale=1,left=0,top=0,pointer=null;
+  let tasks=[],current=null,view=null,pending=false,sending=false,count=0,frame=0,last=0,timer=null,scale=1,left=0,top=0,pointer=null,pendingSite=null;
   function sound(key){env.sound(sounds[key]);}
+  function available(site){
+    const item=data.list[site.id];
+    if(item.type!=='blocks')return true;
+    const first=item.def.stages[0].id;
+    if(env.state().practice&&done.has(site.id))return site.stage===first;
+    return site.stage===(states.get(site.id)?.stage??first);
+  }
   function target(){
     const state=env.state();
     if(!state.usable)return null;
-    let best=null,range=state.range;
+    let best=null,range=Infinity;
     for(const site of state.practice?data.testSites:data.sites){
       if(!state.practice){
         if(!tasks.includes(site.id)||done.has(site.id))continue;
         if(site.type==='swap'&&gallery.length<3||site.type==='draw'&&gallery.length>=3)continue;
       }
+      if(!available(site))continue;
       const dist=Math.hypot(state.player.x-site.x,state.player.y-site.y);
-      if(dist<=range&&(state.practice||state.ghost||!env.wallBetween(state.player.x,state.player.y,site.x,site.y))){best=site;range=dist;}
+      if(dist<=range&&dist<=state.range*(site.range??116)/116&&(state.practice||state.ghost||!env.wallBetween(state.player.x,state.player.y,site.x,site.y))){best=site;range=dist;}
     }
     return best;
   }
   function update(value=0){
+    progressValue=value;
     fill.style.clipPath='inset(0 '+(100-value*100)+'% 0 0)';
     const rows=[],ids=type=>tasks.filter(id=>data.list[id].type===type);
     const bins=ids('bin'),pictures=ids('swap'),wires=ids('wire'),paintDone=pictures.filter(id=>done.has(id)).length;
@@ -43,7 +54,19 @@ export function createMissions(env){
       const items=ids(type);
       if(items.length)rows.push({text:data.types[type].name,count:items.filter(id=>done.has(id)).length,total:items.length,done:items.every(id=>done.has(id))});
     }
-    list.innerHTML=rows.map(row=>'<span style="color:'+(row.done?'#ffe24a':'#fff')+'">'+row.text+' ('+(row.done?'완료':row.count+'/'+row.total)+')</span>').join('<br>');
+    for(const id of ids('blocks')){
+      const item=data.list[id],stage=states.get(id)?.stage??item.def.stages[0].id;
+      const index=item.def.stages.findIndex(step=>step.id===stage);
+      rows.push({text:item.name,count:index+1,total:item.def.stages.length,done:done.has(id)});
+    }
+    list.replaceChildren();
+    for(const [i,row] of rows.entries()){
+      const label=document.createElement('span');
+      label.style.color=row.done?'#ffe24a':'#fff';
+      label.textContent=row.text+' ('+(row.done?'완료':row.count+'/'+row.total)+')';
+      if(i)list.append(document.createElement('br'));
+      list.append(label);
+    }
   }
   function surface(){paint.setTransform(1,0,0,1,0,0);paint.clearRect(0,0,canvas.width,canvas.height);paint.setTransform(scale,0,0,scale,left,top);paint.imageSmoothingEnabled=false;return paint;}
   function point(event){const r=canvas.getBoundingClientRect();return {x:((event.clientX-r.left)*canvas.width/r.width-left)/scale,y:((event.clientY-r.top)*canvas.height/r.height-top)/scale};}
@@ -56,27 +79,30 @@ export function createMissions(env){
     if(view!==active||!view||overlay.hidden)return;
     view.draw(now);frame=requestAnimationFrame(tick);
   }
+  let progressValue=0;
   function close(send=true){
     if(send&&(current||pending)&&!env.state().practice)env.send({type:'missionClose'});
     clearTimeout(timer);timer=null;cancelAnimationFrame(frame);frame=0;
     if(pointer!==null&&canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);
     pointer=null;
-    view?.close?.();view=null;current=null;pending=false;sending=false;count=0;
+    view?.close?.();view=null;current=null;pending=false;sending=false;count=0;pendingSite=null;
     binOverlay.hidden=true;overlay.hidden=true;
   }
-  function reset(ids=[]){close(false);tasks=[...ids];done.clear();filled.clear();removed.clear();gallery.length=0;update();}
+  function reset(ids=[]){close(false);tasks=[...ids];done.clear();filled.clear();removed.clear();gallery.length=0;states.clear();update();}
   function start(id){
     if(!pending)return;
     pending=false;
+    const site=pendingSite;pendingSite=null;
     if(id===null)return;
     current=data.list[id];count=0;sending=false;
     const state=env.state();
     if(state.practice){
+      if(done.has(id))states.delete(id);
       done.delete(id);
       if(current.type==='bin')filled.delete(id);
       if(current.type==='swap')removed.delete(id-data.ids.swap);
       if(current.type==='draw'){
-        for(const item of data.list)if(item.type==='draw'||item.type==='swap')done.delete(item.id);
+        for(const item of data.list)if(item?.type==='draw'||item?.type==='swap')done.delete(item.id);
         removed.clear();
       }
       if(current.type==='swap'&&!gallery[id-data.ids.swap]){
@@ -84,15 +110,29 @@ export function createMissions(env){
       }
     }
     env.stop();
-    view=views[current.type]({id,type:current.type,index:id-data.ids.swap,assets,images,art:missionArt,gallery,done,removed,surface,point,capture,title,sound,submit,update});
+    if(current.type==='blocks'){
+      const item=current,scene=item.def.stages.find(step=>step.id===site?.stage);
+      if(!scene){close();return;}
+      if(!states.has(id))states.set(id,{stage:scene.id,vars:new Map()});
+      const saved=states.get(id);
+      view=createBlocks(scene,{state:saved,assets,draw:surface,point,capture,sound:key=>sound('blocks:'+key),finish:submit,close,
+        stage(key){
+          if(!item.def.stages.some(step=>step.id===key))return false;
+          if(!state.practice&&!env.send({type:'missionStage',id,stage:key}))return false;
+          saved.stage=key;update(progressValue);return true;
+        }});
+    }else view=views[current.type]({id,type:current.type,index:id-data.ids.swap,assets,images,art:missionArt,gallery,done,removed,surface,point,capture,title,sound,submit,update});
     if(current.type==='bin')binOverlay.hidden=false;
-    else{overlay.hidden=false;fit();last=performance.now();frame=requestAnimationFrame(tick);}
+    else{
+      overlay.hidden=false;fit();last=performance.now();frame=requestAnimationFrame(tick);
+      view.start?.();
+    }
   }
-  function open(id){
+  function open(site){
     if(current||pending)return;
-    env.stop();pending=true;
-    if(env.state().practice)start(id);
-    else if(!env.send({type:'missionOpen',id}))pending=false;
+    env.stop();pending=true;pendingSite=site;
+    if(env.state().practice)start(site.id);
+    else if(!env.send({type:'missionOpen',id:site.id,entry:site.entry})){pending=false;pendingSite=null;}
   }
   function drop(message){
     if(current?.id!==message.id)return;
@@ -148,5 +188,5 @@ export function createMissions(env){
   });
   window.addEventListener('resize',()=>{if(!overlay.hidden)fit();});
   document.getElementById('closeMission').addEventListener('click',()=>close());document.getElementById('closePainting').addEventListener('click',()=>close());
-  return {hud,arrow,done,filled,gallery,removed,target,open,start,drop,progress,close,reset,update,outline,painted,get busy(){return pending||current!==null;},get tasks(){return tasks;},get sites(){return env.state().practice?data.testSites:data.sites;}};
+  return {hud,arrow,done,filled,gallery,removed,target,open,start,drop,progress,close,reset,update,outline,painted,available,get busy(){return pending||current!==null;},get tasks(){return tasks;},get sites(){return env.state().practice?data.testSites:data.sites;}};
 }

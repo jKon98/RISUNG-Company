@@ -1,3 +1,5 @@
+import {missionEditor} from './editor-missions.js';
+
 (() => {
   const canvas=document.getElementById('mapCanvas'),ctx=canvas.getContext('2d'),view=document.getElementById('view');
   const status=document.getElementById('status'),fields=document.querySelectorAll('[data-field]');
@@ -16,7 +18,7 @@
         data={...start,...read.result};selected=-1;selectedWall=-1;
         const oldDoors=data.props.some(p=>typeof p.door==='string');
         const legacy=data.edges.some(edge=>edge.name==='glass'||edge.glass)||!!data.walls.glass;
-        syncAssets();placed();fieldsUpdate();fit();
+        syncAssets();placed();fieldsUpdate();fit();studio.render();
         if(legacy||oldDoors)save();
       }else if(edited||saved)draft.result.transaction('maps','readwrite').objectStore('maps').put(data,'map');
     };
@@ -44,7 +46,7 @@
   }
   function loadAsset(name,src){
     const img=new Image();
-    img.addEventListener('load',redraw);
+    img.addEventListener('load',()=>{redraw();studio.schedule();});
     img.src=src;
     assets[name]=img;
   }
@@ -77,7 +79,7 @@
     }
   }
   function snapshot(){
-    return {body:JSON.stringify({grid:data.grid,props:data.props,edges:data.edges,tiles:data.tiles,walls:data.walls}),images:data.images};
+    return {body:JSON.stringify({grid:data.grid,props:data.props,edges:data.edges,tiles:data.tiles,walls:data.walls,missions:data.missions||{}}),images:data.images};
   }
   async function addFiles(files){
     const added=[];
@@ -353,12 +355,13 @@
         else if(selected>i)selected--;
       }else delete p.mount;
     }
-    if(draft.readyState==='done'&&!draft.error){
+    const failed=draft.readyState==='done'&&draft.error;
+    if(draft.readyState==='done'&&!failed){
       const write=draft.result.transaction('maps','readwrite');
       write.objectStore('maps').put(data,'map');
       write.onabort=()=>status.textContent='임시 저장 실패 · 맵 저장으로 파일을 내려받아 주세요';
     }
-    status.textContent=draft.error?'임시 저장 실패 · 맵 저장으로 파일을 내려받아 주세요':'임시 저장됨 · 맵 저장으로 파일 내보내기';
+    status.textContent=failed?'임시 저장 실패 · 맵 내보내기로 저장하세요':'이 브라우저에 저장됨';
     placed();fieldsUpdate();redraw();
   }
   function restore(stack,other){
@@ -382,6 +385,7 @@
       document.getElementById('wallName').textContent=`벽 · ${edge.x}, ${edge.y} · ${edge.side}`;
       document.getElementById('wallKind').value=wallTypes.find(key=>data.walls[key]===data.walls[edge.name]);
     }
+    studio.syncLink();
     if(!p)return;
     document.getElementById('propName').textContent=p.image+' · '+(selected+1);
     for(const input of fields)input.value=p[input.dataset.field]??0;
@@ -446,6 +450,7 @@
     document.getElementById('spritePane').hidden=tool!=='sprite';
     document.getElementById('doorPane').hidden=tool!=='door';
     document.getElementById('wallPane').hidden=tool!=='wall';
+    document.getElementById('placedFolder').open=tool==='select'||tool==='pan';
     view.style.cursor=tool==='pan'?'grab':tool==='sprite'||tool==='door'||tool==='tile'||tool==='wall'?'crosshair':'default';
     redraw();
   }
@@ -810,6 +815,7 @@
     if(selected<0)return;
     const prop={...data.props[selected],x:data.props[selected].x+24,y:data.props[selected].y+24};
     delete prop.bin;
+    if(prop.mission)prop.mission={...prop.mission};
     history();data.props.push(prop);selected=data.props.length-1;selectedWall=-1;save();
   });
   document.getElementById('remove').addEventListener('click',remove);
@@ -817,23 +823,34 @@
     const file=new Blob(['var mapData='+JSON.stringify(data)+';\nif(typeof module!==\'undefined\')module.exports=mapData;\n'],{type:'application/javascript'});
     const url=URL.createObjectURL(file),link=document.createElement('a');
     link.href=url;link.download='map-data.js';link.click();URL.revokeObjectURL(url);
-    status.textContent='map-data.js 파일을 프로젝트에 넣으면 게임에 반영됩니다';
+    status.textContent='맵과 미션을 map-data.js로 내보냈습니다';
   });
   document.getElementById('import').addEventListener('click',()=>document.getElementById('importFile').click());
   document.getElementById('importFile').addEventListener('change',async event=>{
     const file=event.target.files[0];
     if(!file)return;
-    const text=await file.text(),value=text.trim().startsWith('{')?JSON.parse(text):JSON.parse(text.slice(text.indexOf('=')+1,text.indexOf(';\nif(')));
-    if(!Array.isArray(value.grid)||!Array.isArray(value.props)||!Array.isArray(value.edges))return;
-    history();data={...start,...value};selected=-1;selectedWall=-1;syncAssets();save();fit();event.target.value='';
+    try{
+      const text=(await file.text()).trim();
+      const value=JSON.parse(text.startsWith('{')?text:text.slice(text.indexOf('=')+1,text.lastIndexOf(';\nif(')));
+      if(!Array.isArray(value.grid)||!Array.isArray(value.props)||!Array.isArray(value.edges))throw Error();
+      history();data={...start,...value};selected=-1;selectedWall=-1;syncAssets();save();fit();
+    }catch{status.textContent='맵 파일을 읽을 수 없습니다';}
+    event.target.value='';
   });
   document.getElementById('reset').addEventListener('click',()=>{
+    if(!confirm('작업 중인 맵을 배포된 원본으로 복원하시겠습니까?'))return;
     history();data=JSON.parse(JSON.stringify(start));selected=-1;selectedWall=-1;syncAssets();save();fit();
   });
   document.getElementById('paletteToggle').addEventListener('click',()=>{document.body.classList.toggle('left-open');document.body.classList.remove('right-open');});
   document.getElementById('inspectorToggle').addEventListener('click',()=>{document.body.classList.toggle('right-open');document.body.classList.remove('left-open');});
   window.addEventListener('keydown',event=>{
-    if(event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement)return;
+    if(event.target.closest?.('input,select,button,textarea,summary,dialog'))return;
+    if(!document.getElementById('missionMode').hidden){
+      if((event.ctrlKey||event.metaKey)&&['KeyZ','KeyY'].includes(event.code)){
+        event.preventDefault();document.getElementById(event.shiftKey||event.code==='KeyY'?'missionRedo':'missionUndo').click();
+      }
+      return;
+    }
     if(event.code==='Space'){space=true;event.preventDefault();}
     if((event.ctrlKey||event.metaKey)&&event.code==='KeyZ'){event.preventDefault();restore(event.shiftKey?redoStack:undoStack,event.shiftKey?undoStack:redoStack);}
     if((event.ctrlKey||event.metaKey)&&event.code==='KeyY'){event.preventDefault();restore(redoStack,undoStack);}
@@ -842,6 +859,18 @@
   });
   window.addEventListener('keyup',event=>{if(event.code==='Space')space=false;});
   window.addEventListener('blur',()=>space=false);
+  const studio=missionEditor({
+    assets,data:()=>data,prop:()=>data.props[selected],images:()=>Object.keys(paths).sort(),
+    edit(fn){history();fn(data);save();},
+    undo:()=>restore(undoStack,redoStack),redo:()=>restore(redoStack,undoStack),
+    history:()=>[undoStack.length,redoStack.length],
+    async upload(file,apply){
+      history();const [name]=await addFiles([file]);apply(name);save();sprites();
+    }
+  });
+  for(const button of document.querySelectorAll('[data-drawer]')){
+    button.onclick=()=>document.body.classList.remove(button.dataset.drawer+'-open');
+  }
   new ResizeObserver(resize).observe(view);
   syncAssets();placed();fieldsUpdate();buttons();setTool('select');fit();
 })();

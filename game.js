@@ -124,7 +124,7 @@ import {createSettings} from './settings.js';
   const voiceButton=document.getElementById('voiceToggle'),voiceIcon=document.getElementById('voiceIcon'),voiceLevel=document.getElementById('voiceLevel');
   let voiceStream=null,voiceContext=null,voiceAnalyser=null,voiceSamples=null,voiceEnabled=false;
   const keys = new Set();
-  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"discussionTime":14.8,"voteTime":60,"missions":11,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
+  const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"discussionTime":14.8,"voteTime":60,"missions":missionData.list.filter(Boolean).length,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
   let roomSettings = JSON.parse(JSON.stringify(defaultRoomSettings));
   const defaultShirtFit={x:15,y:18,w:29,h:25};
   const shirtFitVersion=1;
@@ -862,7 +862,7 @@ import {createSettings} from './settings.js';
   }
   const footR = 13;
   function blocked(x,y){
-    if(testMode)return x<32||y<32||x>980||y>618;
+    if(testMode)return x<32||y<32||x>980||y>missionData.testHeight-32;
     if(phase==='match')return bodies.has(multiplayer.id)?x<0||y<0||x>matchWidth||y>matchHeight:matchBlocked(x,y);
     const objects=[{x:closet.x,y:closet.y+closet.height/2+5,solid:closet.width*.78,depth:44},{x:decor.bear.x,y:decor.bear.ySort,solid:30,depth:13},...furniture];
     return objects.some(obj=>{
@@ -1490,7 +1490,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   function renderTable(){
     generalTab.classList.toggle('selected',tableTab==='general');modesTab.classList.toggle('selected',tableTab==='mode');modeList.hidden=tableTab!=='mode';
     tableFields.replaceChildren();
-    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['discussionTime','토론 시간',5,120,.1,roomSettings.mafia.discussionTime,'초'],['voteTime','투표 시간',15,120,5,roomSettings.mafia.voteTime,'초'],['missions','미션 개수',1,15,1,roomSettings.mafia.missions,'개']]:[];
+    const fields=tableTab==='general'?[['speed','이동속도',.5,2,.05,roomSettings.speed/175,'×'],['vision','화면 확대',.5,1.25,.05,roomSettings.vision/100,'×'],['interaction','상호작용 거리',.5,2,.05,roomSettings.interaction,'×']]:roomSettings.mode==='mafia'?[['count','마피아 인원',1,15,1,roomSettings.mafia.count,'명'],['cooldown','킬 쿨타임',5,120,5,roomSettings.mafia.cooldown,'초'],['discussionTime','토론 시간',5,120,.1,roomSettings.mafia.discussionTime,'초'],['voteTime','투표 시간',15,120,5,roomSettings.mafia.voteTime,'초'],['missions','미션 개수',1,Math.max(1,missionData.list.filter(Boolean).length),1,roomSettings.mafia.missions,'개']]:[];
     for(const [key,name,min,max,step,value,unit] of fields){
       const label=document.createElement('label'),line=document.createElement('span'),title=document.createElement('span'),number=document.createElement('span'),input=document.createElement('input');
       line.className='valueLine';title.textContent=name;line.append(title,number);input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;input.dataset.key=key;input.dataset.unit=unit;input.disabled=!isRoomOwner;
@@ -1550,7 +1550,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(gameActive)leaveRoom();else clearRound();
     testMode=true;gameActive=true;phase='match';multiplayer.id='test';
     player.x=500;player.y=105;player.distance=0;
-    mafia=false;playerJob='citizen';missions.reset(missionData.testSites.map(site=>site.id));
+    mafia=false;playerJob='citizen';missions.reset([...new Set(missionData.testSites.map(site=>site.id))]);
     missions.hud.hidden=true;mainMenu.classList.add('hidden');document.body.classList.add('game-active');
     settings.practice(true);
     settings.close();keys.clear();stopJoy();mainMusic.pause();mainMusic.currentTime=0;updateRoomHud();
@@ -1752,7 +1752,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     playSound(clickSound);
     if(phase==='match'){
       const site=missions.target();
-      if(site){missions.open(site.id);return;}
+      if(site){missions.open(site);return;}
       if(nearEmergency()){
         stopJoy();keys.clear();emergencyButton.src=raisedButton.src;emergencyPanel.hidden=false;emergencyCall.focus();
       }
@@ -2291,8 +2291,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const view=meeting?.seats?{left:voteCenter.x-450,right:voteCenter.x+450,top:voteCenter.y-420,bottom:voteCenter.y+420}:phase==='match'?matchView():null;
     let sight=null;
     if(testMode){
-      ctx.fillStyle=floorPattern||'#b98550';ctx.fillRect(0,0,1012,650);
-      ctx.strokeStyle='#594630';ctx.lineWidth=8;ctx.strokeRect(8,8,996,634);
+      ctx.fillStyle=floorPattern||'#b98550';ctx.fillRect(0,0,1012,missionData.testHeight);
+      ctx.strokeStyle='#594630';ctx.lineWidth=8;ctx.strokeRect(8,8,996,missionData.testHeight-16);
     }else if(phase==='match')drawMatchBack(view);
     else{
     ctx.fillStyle = floorPattern || '#b98550';
@@ -2479,7 +2479,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       const zoom=cameraZoom();
       for(const site of missions.sites){
         const {id,obj}=site;
-        if(!missions.tasks.includes(id)||missions.done.has(id))continue;
+        if(!missions.tasks.includes(id)||missions.done.has(id)||!missions.available(site))continue;
         const x=width/2+(obj.x-player.x)*zoom;
         const y=height/2+(obj.y-obj.h/2-player.y+spriteHeight/2)*zoom;
         const inside=x>=40&&x<=width-40&&y>=60&&y<=height-40;

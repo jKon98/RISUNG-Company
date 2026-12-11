@@ -1,0 +1,161 @@
+* { box-sizing: border-box; }
+:root {
+  color-scheme: dark;
+  --bg: #111820;
+  --panel: #19222c;
+  --well: #10171f;
+  --line: #33404e;
+  --text: #e8eef6;
+  --muted: #a6b5c3;
+  --accent: #84e4cf;
+}
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { display: grid; grid-template-rows: 56px minmax(0,1fr); background: var(--bg); color: var(--text); font: 14px/1.45 system-ui,sans-serif; }
+[hidden] { display: none !important; }
+button,input,select { font: inherit; }
+button,select,input:not([type=checkbox]) { border: 1px solid var(--line); border-radius: 6px; min-width: 0; color: var(--text); }
+button { cursor: pointer; background: #23303d; padding: 6px 10px; min-height: 34px; }
+button:hover { background: #304352; }
+button:disabled { opacity: .45; cursor: default; }
+button.active { background: #1a413e; border-color: #458e7d; color: #adf1e0; }
+.primary { background: var(--accent); color: #0c2a25; border-color: var(--accent); font-weight: 700; }
+.primary:hover { background: #aaf2e2; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:not([type=checkbox]),select { width: 100%; background: var(--well); padding: 6px 8px; }
+input[type=color] { height: 34px; padding: 3px; }
+input[type=checkbox] { accent-color: var(--accent); }
+a { color: inherit; text-decoration: none; }
+h1,h2,h3,p { margin: 0; }
+h1 { font-size: 26px; }
+h2 { font-size: 14px; }
+h3 { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.topbar,.mapBar,.row,.missionBar,.stageBar,.workTabs,.previewBar,.line,.actions,.panelTitle { display: flex; align-items: center; gap: 8px; }
+.topbar { padding: 0 16px; border-bottom: 1px solid var(--line); min-width: 0; }
+.brand { font-weight: 800; letter-spacing: .05em; white-space: nowrap; }
+.brand span { display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 6px; background: var(--accent); color: #16342f; margin-right: 4px; }
+.brand small { color: var(--muted); font-weight: 500; }
+.modeTabs { display: flex; gap: 4px; margin-left: 12px; }
+.modeTabs button { min-width: 58px; }
+#status { color: var(--muted); margin-left: auto; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#export { flex: 0 0 auto; }
+#mapMode { display: grid; grid-template-rows: auto minmax(0,1fr); min-height: 0; }
+.mapBar { overflow: auto; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+.mapBar > * { flex: 0 0 auto; white-space: nowrap; }
+.mapLayout { position: relative; display: grid; grid-template-columns: 216px minmax(0,1fr) 270px; min-height: 0; }
+aside { background: var(--panel); min-width: 0; min-height: 0; overflow: auto; padding: 12px; }
+#palette,.missionSidebar,.eventPanel { border-right: 1px solid var(--line); }
+#inspector,.sceneInspector { border-left: 1px solid var(--line); }
+.panelTitle { justify-content: space-between; margin-bottom: 12px; }
+.tools { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+.tools button { padding: 6px 2px; }
+#palette section { margin-top: 12px; }
+.palette { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+.palette button,#placedList button,.recordList button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+#spriteList { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; max-height: 34vh; overflow: auto; margin-top: 6px; }
+#spriteList .spriteItem { display: grid; gap: 3px; min-width: 0; }
+#spriteList .pick { display: grid; justify-items: center; width: 100%; min-width: 0; padding: 4px; }
+#spriteList canvas { max-width: 100%; height: 48px; pointer-events: none; }
+#spriteList span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+#spriteList .download { font-size: 11px; min-height: 28px; padding: 3px; }
+#placedList,#frameList,.recordList { display: grid; gap: 4px; margin-top: 6px; }
+#placedList { max-height: 40vh; overflow: auto; }
+#frameList { max-height: 170px; overflow: auto; }
+#frameList .line { min-height: 36px; }
+#frameList img { width: 28px; height: 28px; object-fit: contain; }
+#frameList span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details { border-top: 1px solid var(--line); margin-top: 10px; padding: 8px 0 2px; }
+summary { cursor: pointer; font-weight: 650; margin-bottom: 6px; }
+#propName { display: block; overflow-wrap: anywhere; }
+#propPanel label,.field { display: grid; min-width: 0; gap: 3px; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+#propPanel label.line,.field:has(input[type=checkbox]) { display: flex; align-items: center; }
+.fields { display: grid; gap: 4px 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.checks { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+#propPanel .checks label { display: flex; align-items: center; white-space: nowrap; }
+.actions { margin-top: 8px; }
+.actions button { flex: 1; }
+.file { display: block; margin: 7px 0; padding: 6px; border-radius: 6px; border: 1px dashed #516777; text-align: center; cursor: pointer; }
+.note { color: var(--muted); font-size: 12px; padding: 5px 0; }
+#view { position: relative; min-height: 0; min-width: 0; overflow: hidden; background: #0c1218; }
+#mapCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+#hint,#zoom { position: absolute; bottom: 10px; padding: 5px; border-radius: 7px; background: #101820dd; }
+#hint { left: 10px; color: var(--muted); pointer-events: none; font-size: 12px; }
+#zoom { right: 10px; display: flex; gap: 4px; }
+#paletteToggle,#inspectorToggle,.drawerClose { display: none; }
+#missionMode { display: grid; grid-template-columns: 205px minmax(0,1fr); min-height: 0; }
+.missionSidebar h2,.sceneInspector h2,.eventPanel h2 { margin-bottom: 8px; }
+.missionSidebar .row { flex-wrap: wrap; }
+#missionHistory { margin-top: 12px; }
+#missionWork { display: grid; grid-template-rows: auto auto minmax(0,1fr); min-width: 0; }
+.emptyWork { align-content: center; justify-items: center; text-align: center; padding: 18px; }
+.emptyWork p { color: var(--muted); padding-top: 6px; }
+.missionBar,.stageBar { padding: 6px 12px; border-bottom: 1px solid var(--line); min-width: 0; }
+#missionName { flex: 0 1 220px; }
+#missionName .field { margin: 0; }
+.missionMeta { display: flex; align-items: end; gap: 8px; color: var(--muted); flex-wrap: wrap; }
+.workTabs { margin-left: auto; }
+.missionBar button,.stageBar button { white-space: nowrap; }
+#missionStages { display: flex; flex: 1; gap: 5px; min-width: 0; overflow: auto; padding: 2px; }
+.workPane { display: grid; min-width: 0; min-height: 0; }
+#scenePane { grid-template-columns: minmax(0,1fr) 250px; }
+.sceneStage { display: grid; grid-template-rows: auto minmax(0,1fr); min-height: 0; padding: 12px; }
+.sceneBar { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+#stageLinks { font-size: 12px; color: var(--muted); padding-bottom: 8px; }
+#stageFields .field:first-child { width: 170px; }
+.stageSurface { display: grid; place-items: center; min-height: 0; overflow: auto; background: #0b1219; border: 1px solid var(--line); border-radius: 8px; }
+#stageCanvas { display: block; width: min(100%,calc((100dvh - 240px)*1.5)); height: auto; touch-action: none; }
+#sceneFields { margin-top: 10px; }
+#blocksPane { grid-template-columns: 185px minmax(0,1fr); }
+.scriptList { overflow: auto; min-width: 0; padding: 12px; }
+.eventHead,.blockHead { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+.eventHead strong,.blockHead strong { flex: 1; min-width: 0; }
+.blockHead strong { cursor: grab; }
+.block { margin: 6px 0; padding: 8px 10px; background: #202f3e; border-radius: 6px; border-left: 4px solid #73afeb; }
+.block[data-kind="흐름"] { border-color: #e3b764; }
+.block[data-kind="변수"] { border-color: #ca9cf4; }
+.block[data-kind="물체"] { border-color: #79bced; }
+.block[data-kind="미션"] { border-color: #84e4cf; }
+.blockList .blockList { margin: 8px 0; padding: 7px 7px 7px 10px; border: 1px dashed var(--line); border-radius: 6px; }
+.branchLabel { color: #e3c589; font-size: 12px; margin-bottom: 6px; }
+select.addBlock { width: auto; max-width: 100%; color: var(--accent); }
+.expr { display: grid; gap: 4px; padding: 5px; border-radius: 6px; border: 1px solid #425464; background: #17232e; }
+.literal { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: 5px; }
+#missionPreview { width: min(960px,96vw); max-height: 96dvh; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 9px; }
+#missionPreview::backdrop { background: #0b1017ce; }
+.previewBar { flex-wrap: wrap; margin-bottom: 8px; }
+.previewBar strong { flex: 1 1 150px; }
+#previewCanvas { display: block; margin: 0 auto; width: min(100%,calc((100dvh - 195px)*1.5)); height: auto; touch-action: none; }
+.previewData { padding: 6px; color: var(--muted); }
+#previewVars { max-height: 70px; overflow: auto; margin: 2px 0; }
+@media (max-width: 880px) {
+  .mapLayout { display: block; }
+  #view { height: 100%; }
+  #palette,#inspector { display: none; position: absolute; inset: 0 auto 0 0; z-index: 3; width: min(285px,82vw); box-shadow: 0 0 24px #0009; }
+  #inspector { inset: 0 0 0 auto; }
+  .left-open #palette,.right-open #inspector,#paletteToggle,#inspectorToggle,.drawerClose { display: block; }
+  .missionMeta small { display: none; }
+}
+@media (max-width: 650px) {
+  .topbar { padding: 0 6px; gap: 5px; }
+  .modeTabs { margin-left: 0; }
+  .modeTabs button { min-width: 45px; }
+  .brand { font-size: 12px; }
+  .brand small,#status,#hint { display: none; }
+  #export { margin-left: auto; }
+  #missionMode { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+  .missionSidebar { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; align-items: center; border-bottom: 1px solid var(--line); }
+  .missionSidebar h2 { display: none; }
+  #missionHistory { margin: 0 0 0 auto; gap: 4px; }
+  .missionSidebar .row { flex: 0 0 auto; }
+  .missionSidebar .recordList { display: flex; overflow: auto; margin: 0; order: 3; }
+  .missionSidebar .recordList button { flex-shrink: 0; }
+  .missionBar,.stageBar { padding: 4px; flex-wrap: wrap; gap: 4px; }
+  #missionName { flex: 1; }
+  .workTabs { width: 100%; justify-content: end; }
+  #scenePane { display: block; overflow: auto; }
+  .sceneStage { padding: 6px; }
+  #stageCanvas { width: 100%; }
+  #blocksPane { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
+  .eventPanel { max-height: 116px; padding: 5px; }
+  #eventList { display: flex; overflow: auto; }
+  #eventList button { flex-shrink: 0; max-width: 170px; }
+}
