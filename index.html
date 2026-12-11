@@ -164,6 +164,20 @@ body:not(.game-active) #settingsOverlay{z-index:32}
 .petGrid .accessoryCard.locked{cursor:pointer}
 #voteAddBot{position:absolute;right:8%;bottom:24%;border:1px solid #6a5745;background:#f4e7cb;color:#211a13;padding:4px 9px;font:700 clamp(11px,2.3vmin,16px) system-ui;cursor:pointer}
 #settingsWindow:has(#voteAddBot:not([hidden])) #openShirtFit{left:11%;transform:none}
+@media (pointer:coarse){
+  #settingsWindow{height:min(540px,86dvh);aspect-ratio:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:52px 13% 12px;overflow-y:auto}
+  #settingsFields{position:static;flex:none;gap:10px}
+  #voteAddBot:not([hidden]){position:static;align-self:center}
+  #openShirtFit,#testMapButton{position:static;left:auto;bottom:auto;transform:none;align-self:center;width:100%;padding:5px 8px;font-size:14px}
+  #leaveRoomButton{position:static;left:auto;bottom:auto;transform:none;align-self:center;width:45%;margin-top:auto}
+  #leaveRoomButton:hover{transform:translateY(-2px)}
+}
+@media (pointer:coarse) and (orientation:landscape){
+  #settingsWindow{padding:36px 12% 8px;gap:4px}
+  #settingsFields{gap:6px}
+  .settingRow{gap:3px}
+  #leaveRoomButton{width:35%}
+}
 #voiceToggle{position:fixed;z-index:17;right:18px;top:50%;transform:translateY(-50%);width:62px;height:78px;padding:0;border:0;background:transparent;cursor:pointer;image-rendering:pixelated}
 #voiceToggle img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
 #voiceGauge{position:absolute;inset:0;overflow:hidden;pointer-events:none;-webkit-mask-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAC8AAABPCAYAAAB705z2AAABB0lEQVR42u3Zyw7DIAxEUabi/395uq0qGgVqHlYuyyglxw4mQGW7ZG2vkriBB/80fA3u73vqUpbM+8c1Z8n8ncDEmA/Ee9K9ZB48ePDgwYM/Dm8yP7ZWcgTem4MYwvugt8BsAx48+Ifh0x596MTMazW8lOsTM3183bwLuGrYRMF9csEyVfbiTeY34ndkX4/MvE4e+6OZn/Vfk6PxWhREdz+1s2i8sJAVhW916IHfOgI9ir/zEF/ce+SSeMvKkoUZePDgwYMHDx48+Bx4ZcNrNnwm3hP3tiHbwNa2r7VP9ay3UIPQdzbl4UHUP7FRQQ8Vd10E7g1MOwuWj1RGfNiJmcg8ePDgQ9obXBYupilMEnkAAAAASUVORK5CYII=);mask-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAC8AAABPCAYAAAB705z2AAABB0lEQVR42u3Zyw7DIAxEUabi/395uq0qGgVqHlYuyyglxw4mQGW7ZG2vkriBB/80fA3u73vqUpbM+8c1Z8n8ncDEmA/Ee9K9ZB48ePDgwYM/Dm8yP7ZWcgTem4MYwvugt8BsAx48+Ifh0x596MTMazW8lOsTM3183bwLuGrYRMF9csEyVfbiTeY34ndkX4/MvE4e+6OZn/Vfk6PxWhREdz+1s2i8sJAVhW916IHfOgI9ir/zEF/ce+SSeMvKkoUZePDgwYMHDx48+Bx4ZcNrNnwm3hP3tiHbwNa2r7VP9ay3UIPQdzbl4UHUP7FRQQ8Vd10E7g1MOwuWj1RGfNiJmcg8ePDgQ9obXBYupilMEnkAAAAASUVORK5CYII=);-webkit-mask-size:auto 100%;mask-size:auto 100%;-webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
