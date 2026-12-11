@@ -817,6 +817,7 @@ import {createSettings} from './settings.js';
     if(meeting||phase!=='match'||matchStartFadeAt>=0||bodies.has(multiplayer.id))return;
     let nearest,range=interactionRange*roomSettings.interaction;
     for(const body of bodies.values()){
+      if(body.ash)continue;
       const dist=Math.hypot(player.x-body.x,player.y-body.y);
       if(dist<=range&&!wallBetween(player.x,player.y,body.x,body.y)){nearest=body;range=dist;}
     }

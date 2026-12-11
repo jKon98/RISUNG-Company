@@ -196,7 +196,7 @@ function revealVotes(room,m){
 function electrocute(room,client){
   const {x,y,color,facing,frame,hatIndex,pet}=client.state;
   client.state.dead=true;client.mission=null;
-  room.bodies.set(client.id,{x,y,color});
+  room.bodies.set(client.id,{x,y,color,ash:true});
   tellRoom(room,{type:'electro',id:client.id,x,y,color,facing,frame,hatIndex,pet});
   broadcast(room);checkWinner(room,1600);
 }
@@ -331,7 +331,7 @@ function handleMessage(client,text){let msg;try{msg=JSON.parse(text);}catch{retu
   }
   if(msg.type==='report'){
     const body=room.bodies?.get(msg.id),now=Date.now();
-    if(room.phase!=='match'||client.state.dead||!body||
+    if(room.phase!=='match'||client.state.dead||!body||body.ash||
       Math.hypot(client.state.x-body.x,client.state.y-body.y)>116*room.settings.interaction||
       wallBetween(client.state.x,client.state.y,body.x,body.y))return;
     room.emergencyUntil=now+1500;
