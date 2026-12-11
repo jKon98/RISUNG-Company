@@ -165,18 +165,18 @@ body:not(.game-active) #settingsOverlay{z-index:32}
 #voteAddBot{position:absolute;right:8%;bottom:24%;border:1px solid #6a5745;background:#f4e7cb;color:#211a13;padding:4px 9px;font:700 clamp(11px,2.3vmin,16px) system-ui;cursor:pointer}
 #settingsWindow:has(#voteAddBot:not([hidden])) #openShirtFit{left:11%;transform:none}
 @media (pointer:coarse){
-  #settingsWindow{height:min(540px,86dvh);aspect-ratio:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:52px 13% 12px;overflow-y:auto}
+  #settingsWindow{height:min(540px,88dvh);aspect-ratio:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:52px 12% 12px;overflow-y:auto}
   #settingsFields{position:static;flex:none;gap:10px}
   #voteAddBot:not([hidden]){position:static;align-self:center}
-  #openShirtFit,#testMapButton{position:static;left:auto;bottom:auto;transform:none;align-self:center;width:100%;padding:5px 8px;font-size:14px}
-  #leaveRoomButton{position:static;left:auto;bottom:auto;transform:none;align-self:center;width:45%;margin-top:auto}
+  #openShirtFit,#testMapButton{position:static;left:auto;bottom:auto;transform:none;align-self:center;width:100%;min-height:36px;padding:7px 10px;font-size:clamp(15px,3vmin,18px)}
+  #leaveRoomButton{position:static;left:auto;bottom:auto;transform:none;align-self:center;width:min(200px,70%);margin-top:auto}
   #leaveRoomButton:hover{transform:translateY(-2px)}
 }
 @media (pointer:coarse) and (orientation:landscape){
-  #settingsWindow{padding:36px 12% 8px;gap:4px}
+  #settingsWindow{width:min(380px,92vw);height:88dvh;padding:40px 12% 10px;gap:4px}
   #settingsFields{gap:6px}
   .settingRow{gap:3px}
-  #leaveRoomButton{width:35%}
+  #leaveRoomButton{width:min(190px,70%)}
 }
 #voiceToggle{position:fixed;z-index:17;right:18px;top:50%;transform:translateY(-50%);width:62px;height:78px;padding:0;border:0;background:transparent;cursor:pointer;image-rendering:pixelated}
 #voiceToggle img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
@@ -1810,7 +1810,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const wiringSites=matchEdges.flatMap(edge=>edge.decor||[]).filter(obj=>obj.wiring!==undefined),wiringBase=fountainId+1;
   const mopId=wiringBase+wiringSites.length,missionMop=matchProps.find(obj=>obj.mopStation);
   const missionSites=[...missionBins,missionEasel,...missionPaintings,...missionFountains,...wiringSites,missionMop];
-  const testSites=missionSites.map((obj,id)=>({id,obj,x:220+id%3*280,y:200+Math.floor(id/3)*225,name:obj.bin!==undefined?'재활용 쓰레기 버리기':obj.paintingStation?'가짜 그림 그리기':obj.painting!==undefined?'그림 바꿔치기':obj.fountain!==undefined?'분수대에 동전 던지기':obj.wiring!==undefined?'배선 연결하기':'걸레로 바닥 청소하기'}));
+  const testSites=missionSites.map(obj=>({
+    id:obj.bin!==undefined?obj.bin:obj.paintingStation?missionBins.length:obj.painting!==undefined?paintingBase+obj.painting:obj.fountain!==undefined?fountainId:obj.wiring!==undefined?wiringBase+obj.wiring:mopId,
+    obj,name:obj.bin!==undefined?'재활용 쓰레기 버리기':obj.paintingStation?'가짜 그림 그리기':obj.painting!==undefined?'그림 바꿔치기':obj.fountain!==undefined?'분수대에 동전 던지기':obj.wiring!==undefined?'배선 연결하기':'걸레로 바닥 청소하기'
+  })).sort((a,b)=>a.id-b.id).map((site,i)=>({...site,x:220+i%3*280,y:200+Math.floor(i/3)*225}));
   function testNearest(){
     let hit,range=interactionRange*roomSettings.interaction;
     for(const site of testSites){const dist=Math.hypot(player.x-site.x,player.y-site.y);if(dist<range){hit=site;range=dist;}}
@@ -2540,7 +2543,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       }
     }};
     player.x=500;player.y=105;player.distance=0;
-    mafia=false;playerJob='citizen';tasks=testSites.map(site=>site.id);done.clear();filledBins.clear();paintingRemoved.clear();artCanvases=[];
+    mafia=false;playerJob='citizen';tasks=[...new Set(testSites.map(site=>site.id))];done.clear();filledBins.clear();paintingRemoved.clear();artCanvases=[];
     missionHud.hidden=true;mainMenu.classList.add('hidden');document.body.classList.add('game-active');
     document.getElementById('testMapButton').textContent='테스트맵 나가기';
     closeSettings();keys.clear();stopJoy();mainMusic.pause();mainMusic.currentTime=0;updateRoomHud();
@@ -3425,7 +3428,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     if(testMode){
       const near=testNearest();
       for(const site of testSites)items.push({y:site.y-10,back:true,draw:()=>{
-        const obj={...site.obj,x:site.x,y:site.y,w:Math.min(site.obj.w,110),h:Math.min(site.obj.h,110)};
+        const scale=Math.min(2,120/Math.max(site.obj.w,site.obj.h));
+        const obj={...site.obj,x:site.x,y:site.y,w:site.obj.w*scale,h:site.obj.h*scale};
         if(near===site){ctx.strokeStyle='#ffe348';ctx.lineWidth=3;ctx.strokeRect(site.x-obj.w/2-5,site.y-obj.h-5,obj.w+10,obj.h+10);}
         drawMatchProp(obj);
         ctx.font='bold 15px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.lineWidth=4;ctx.strokeStyle='#302419';ctx.fillStyle='#fff';
