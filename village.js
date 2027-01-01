@@ -1,14 +1,11 @@
 import {createSquare,palette} from './square.js';
 
-const labels={citizen:'시민',doctor:'의사',impostor:'임포스터'};
-const phases={out:'아침',vote:'투표',verdict:'투표 결과',in:'귀가',night:'밤',dawn:'아침',end:'게임 종료'};
-
 export function createVillage({send,leave}){
   const el=id=>document.getElementById(id);
   const root=el('village'),hall=el('hall'),town=el('town');
   const talk=el('talk'),input=talk.querySelector('input'),lines=el('lines');
-  const notice=el('hallNotice'),clock=el('dayBar').querySelector('time');
-  const square=createSquare(el('square'),send,()=>{if(state?.phase==='lobby')guests();});
+  const notice=el('hallNotice'),clock=el('dayBar');
+  const square=createSquare(el('square'),el('badge'),send,()=>{if(state?.phase==='lobby')guests();});
   let state,code,start,toast,canTalk=false;
   function notify(body){
     notice.textContent=body;
@@ -86,7 +83,7 @@ export function createVillage({send,leave}){
       label.textContent=label.textContent===code?'******':code;
     }
     if(button.id==='copyCode'){
-      try{await navigator.clipboard.writeText(code);notify('로비 코드를 복사했습니다.');}
+      try{await navigator.clipboard.writeText(code);}
       catch{el('secret').textContent=code;}
     }
     if(data.do)send({type:data.do});
@@ -120,7 +117,7 @@ export function createVillage({send,leave}){
     }
     const changed=state?.phase!==msg.phase;
     state=msg;
-    const {phase,players,id,day,role,result}=msg;
+    const {phase,players,id,result}=msg;
     const me=players.find(p=>p.id===id);
     const home=phase==='lobby';
     el('voteAddBot').hidden=!home||id!==msg.ownerId;
@@ -143,18 +140,9 @@ export function createVillage({send,leave}){
     if(home)return lobby();
     start=performance.now()-msg.elapsed;
     toggle.hidden=phase!=='vote';
-    el('dayBar').firstElementChild.textContent=day+'일차 · '+phases[phase];
-    clock.hidden=phase!=='vote'&&phase!=='night';
-    el('badge').firstElementChild.className='symbol '+role;
-    el('badge').lastElementChild.textContent=labels[role]+(me.dead?' · 관전':'');
     const news=el('news');
-    const out=players.find(p=>p.id===result?.id);
-    news.textContent=phase==='end'?result.winner+' 승리':
-      phase==='verdict'?(out?out.nickname+' 님이 추방됩니다.':'추방된 사람이 없습니다.'):
-      phase==='dawn'?(result.victim?result.victim+' 님이 밤사이 사망했습니다.':'모두 무사합니다.'):
-      phase==='night'&&!me.dead?(role==='citizen'?'밤이 지나기를 기다리세요.':msg.action?'':role==='doctor'?'치료할 집을 선택하세요.':'공격할 집을 선택하세요.'):'';
-    news.hidden=!news.textContent;
-    news.classList.toggle('center',phase==='night');
+    news.hidden=phase!=='end';
+    if(!news.hidden)news.textContent=result.winner+' 승리';
     square.update(msg,changed);
   }
   return {
@@ -184,10 +172,8 @@ export function createVillage({send,leave}){
     draw(now){
       if(!state||town.hidden)return;
       const elapsed=now-start;
-      if(!clock.hidden){
-        const time=Math.max(0,Math.ceil((state.span-elapsed)/1000))+'초';
-        if(time!==clock.textContent)clock.textContent=time;
-      }
+      const time=state.day+'일 - '+Math.max(0,Math.ceil((state.span-elapsed)/1000))+'초';
+      if(time!==clock.textContent)clock.textContent=time;
       square.draw(elapsed);
     }
   };
