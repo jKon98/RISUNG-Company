@@ -39,7 +39,7 @@
 #hall .tray,#roster,#lines{min-height:0;overflow:auto;scrollbar-width:thin}
 #hall .tray,#lines{border-radius:1.2vw .82vw 1.13vw .9vw;background:#e2e1e2;padding:.5vw}
 #hall .column>button,#hall .pair button{color:white;font-size:1.2em;margin:0 .22vw;font-weight:500}
-#hall button.lilac{margin:0 1.28vw;background:#bc98e6;color:#493063;font-size:1.55em;font-weight:900}
+#hall button.lilac{margin:0 1.28vw;background:#bc98e6;color:#493063;font-size:1.1em;font-weight:700}
 #hall button.lime{background:#70c966}
 #hall .pair{display:grid;grid-template-columns:1fr 1fr;gap:.45vw}
 #hall #exitHall{background:#934642}
