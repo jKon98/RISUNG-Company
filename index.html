@@ -22,7 +22,7 @@
     <section class="column">
       <h2>플레이어 <b id="guestCount"></b></h2>
       <div id="guests" class="tray"></div>
-      <button class="lilac host" data-do="addBot" aria-label="봇 추가">＋</button>
+      <button class="lilac host" data-do="addBot" aria-label="봇 추가">＋ 봇 추가</button>
     </section>
     <section class="column">
       <h2>모든 역할</h2>
@@ -105,9 +105,20 @@
 </button>
 <div id="settingsOverlay" aria-hidden="true">
   <section id="settingsWindow" role="dialog" aria-modal="true" aria-label="개인 설정">
-    <button id="closeSettings" type="button" aria-label="설정 닫기"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEkAAABJCAYAAABxcwvcAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAGcSURBVHhe7ZhBTsMwEEVzEJbsEEKCC7Bkz1k4BnfggpyhKEhGzs84mbgu8jjvSV9VWzv2PI2tqtMEAAAAAAAAAAAAcCZepmm6ZJnfgyGmlFMJ80rxZih5reVohpClRf3l4/1pMzp+I6FFrbpIRdREnxlZ1kKQFtoihqRwohab1wJbRtfSjfTKzbtIE7Gb/q2L8kTrJpegz7fHy/fd/e+rfndkTEq0bnJJmovPoyKSoBSdbyVKN7nvI5WQi7K+0/lWonTTYqNahMaS8fX6sPpMu6wUXV831wtuQSmWqKMdlGdISXNKorwdlAdJOxFB3d5J7os7pSSoRlSELkq4JVmCGl7cXeOSZAna+gmwJ0oEdXvUEosNazElCZ4xW6IiddHM7r3kLd4SpWMMQd13UWKzm/LiS4KssZYkWetZN9IzTf+VTKIsobJOOHaP3bURQWGOmXIzUSIo1DGzWBSkxdZEn6kLRqTp/aTPinzMlKtF6fzRBCVWoryydM6oghKmqIoMKyinVtYp5OQcEXU6OQAAAAAAAAAAAAAAAP3xA6BLwi9Tot+7AAAAAElFTkSuQmCC" alt="닫기"></button>
-    <div id="settingsTitle">개인 설정</div>
-    <div id="settingsFields">
+    <button id="closeSettings" type="button" aria-label="설정 닫기"></button>
+    <div id="optionTabs">
+      <button id="generalOptions" type="button" aria-label="설정" aria-pressed="true" aria-controls="personal"></button>
+      <button id="soundOptions" type="button" aria-label="소리" aria-pressed="false" aria-controls="settingsFields"></button>
+    </div>
+    <div id="personal">
+      <label for="personalName">닉네임 <input id="personalName" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+      <button id="openShirtFit" type="button">옷 위치·크기 조절</button>
+      <div id="roomOptions">
+        <button id="voteAddBot" type="button" hidden>봇 추가</button>
+        <button id="leaveRoomButton" type="button">나가기</button>
+      </div>
+    </div>
+    <div id="settingsFields" hidden>
       <label class="settingRow" for="effectsVolumeSlider">
         <div class="settingTop"><span>효과음</span><span id="effectsVolumeValue" class="settingValue">70%</span></div>
         <input id="effectsVolumeSlider" class="settingSlider" type="range" min="0" max="100" step="1" value="70">
@@ -117,12 +128,6 @@
         <input id="musicVolumeSlider" class="settingSlider" type="range" min="0" max="100" step="1" value="45">
       </label>
     </div>
-    <button id="voteAddBot" type="button" hidden>테스트 봇 추가</button>
-    <button id="openShirtFit" type="button">옷 위치·크기 조절</button>
-    <button id="testMapButton" type="button">테스트맵 가기</button>
-    <button id="leaveRoomButton" type="button" aria-label="로비 나가기">
-      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJMAAABICAYAAADyHMf5AAADXUlEQVR4nO3dv07jQBAG8PFxBxRBKUChobyaJpF4jvAO9wh5mpTpj+dAshtqyjSHksKCAhJFewUy8uX8Z72e3Zlsvp9kKRIhXpwvMxtniRNjDAFw+CY9AIgHwgRsECZggzABG4QJ+BhjRLfZbGaICJuiLU1T4/JcIiTYWrfFYmEVrqTLeaYsy8xkMrG+P8TDGJO03ee77YP5CtL65if7Y4K7y+Wz8+9aV6YkSexLGCEkMSgHi7UylSEoUAWnBoANwgRsnNocHI7VZkcPL29ERDQdDejq9MTbvlCZIlcEaf+2DwhT5KajQbB9RdHmilLuu4xrGEu5be2r2mfI4xFFZSoOru8ybsPHWFabHc2XOc2XeePjSv/9UVSm2DRVH81EwqSpLdV5zN/p6fWj8T6+xt8WpP39zpc5+xhciISp3AokA9W3Ajy8vNGvmyHjiD5NR4P/xqX5hVcQCVP5YPl6QmxobSVXpydix6QPkTBpeYVVVYDC7cUZ3Q3PK3+mpa1oc9QT8EOtAFpFcWoAdECYgA3CBGyOes7kW9ePPg6dWGW6vTj7uv2YvwfZ53r7+bHEersLsj/NH334IFaZ7obnX2eYn14/at+Gu2qqCr//yJ3bKoT8ND+U6NqczTmg+2v3J3K16VbVYmxndaILU5vpaECXP9yf3HK1a6su0tUvtKjD5LsqaKg4XSulT9GFyWc1CDVxt7Xe6lqqEl2YfKiazEtPoDWOSU2YiolzXWuSWgNV9eq/v+437+JQHlPTeEK2QTVhKrSV7VBLVupOLfSdwPdVNa6m8YRsg6JhaloCElrbQjkN1ahva/PdBkXDtL8ExGblo68D0rRfjdWIqPubDd/TA1VtTnJ9kealsnXtVhtVYZLEEeQQk10tAa+CJSiMfM3/iiqkOUhECBOrcuvhbENF1dQcJCLHb47T9mVfh/B/eFL6HJuu3xwXRZiA3/53W9qECW0OWqVpanU/hAlajcfj1qpEhDABI4QJ2CBMwAZhAjYIE7BBmIANwgRsECZggzABG4QJ2GBxnJA+FwnUyipMWZb9s7QgxgMB/Vm1OVyX93jZrhggIrurh6dpKn4F69g218u9a946XT0coAnezQEbhAnYIEzABmECNggTsEGYgA3CBGwQJmCDMAGbvxyPMlDPbpDyAAAAAElFTkSuQmCC" alt="나가기">
-    </button>
   </section>
 </div>
 <div id="shirtFit" hidden><section id="shirtFitPanel" role="dialog" aria-modal="true" aria-labelledby="shirtFitTitle">

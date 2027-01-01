@@ -1301,15 +1301,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       multiplayer.socket.send(JSON.stringify({type:'endRound'}));
     }
   });
-  const voteAddBot=document.getElementById('voteAddBot');
-  voteAddBot.addEventListener('click',()=>{
-    if(phase==='lobby'&&isRoomOwner&&multiplayer.socket?.readyState===WebSocket.OPEN){
-      multiplayer.socket.send(JSON.stringify({type:'addBot'}));
-    }
-  });
   function updateReady(){
-    voteAddBot.hidden=!isRoomOwner||phase!=='lobby';
-    voteAddBot.disabled=remotePlayers.size>=15;
     tokenHud.hidden=!gameActive||phase!=='lobby';
     tokenCount.textContent=': '+tokens;
     endRound.hidden=!gameActive||!isRoomOwner||phase!=='match';
@@ -1458,7 +1450,13 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   });
   const settings=createSettings({
     fitVersion:shirtFitVersion,fit(){return shirtFit;},setFit(value){shirtFit=value;},
-    canOpen(){return village.active||!gameActive||!inputLocked();},stop(){stopJoy();keys.clear();},closeFit:closeShirtFit,leave:leaveRoom,test:enterTestMap,
+    canOpen(){return village.active||!gameActive||!inputLocked();},stop(){stopJoy();keys.clear();},closeFit:closeShirtFit,leave:leaveRoom,
+    rename(value){
+      nicknameInput.value=value;
+      const nickname=getNickname();
+      if(village.active&&multiplayer.socket?.readyState===WebSocket.OPEN)multiplayer.socket.send(JSON.stringify({type:'nickname',nickname}));
+      return nickname;
+    },
     apply(sfx,music){
       for(const sound of [pencilSound,clickSound,yaySound,walkSound,killSound,successSound,trashSound,buttonClickSound,emergencySound,reportSound,shocked1Sound,conanSound,pageFlipSound,foundSound,dingSound,dripSound,wrongSound,deathSound,mafiaSound,mafiaWinSound,innocentWinSound,grassSound,lockedSound,voteCountdown,voteCrush,voteSound,shockSound])sound.volume=sfx;
       mainMusic.volume=music;
@@ -1539,7 +1537,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     village.close();
     closeVoice();
     clearRound();
-    testMode=false;settings.practice(false);
+    testMode=false;
     gameActive = false; roomCode = null; isRoomOwner = false; phase='lobby';ready=false;ownerId=null;updateReady();
     remotePlayers.clear(); multiplayer.id = null; multiplayer.networkTimer = 0;
     document.body.classList.remove('game-active');
@@ -1553,16 +1551,6 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const socket = multiplayer.socket; multiplayer.socket = null;
     if (socket && socket.readyState < WebSocket.CLOSING) { try { socket.close(); } catch {} }
     resetToMainMenu();
-  }
-  function enterTestMap(){
-    if(testMode){leaveRoom();return;}
-    if(gameActive)leaveRoom();else clearRound();
-    testMode=true;gameActive=true;phase='match';multiplayer.id='test';
-    player.x=500;player.y=105;player.distance=0;
-    mafia=false;playerJob='citizen';missions.reset([...new Set(missionData.testSites.map(site=>site.id))]);
-    missions.hud.hidden=true;mainMenu.classList.add('hidden');document.body.classList.add('game-active');
-    settings.practice(true);
-    settings.close();keys.clear();stopJoy();mainMusic.pause();mainMusic.currentTime=0;updateRoomHud();
   }
   async function roomRequest(path,data) {
     if(location.protocol==='file:') throw new Error('방을 만들려면 start-host.bat을 실행하고 http://localhost:8080에서 접속해 주세요.');
@@ -1759,6 +1747,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   document.getElementById('cancelJoin').addEventListener('click',()=>{joinDialog.classList.remove('open');joinDialog.setAttribute('aria-hidden','true');});
   roomCodeInput.addEventListener('input',()=>{roomCodeInput.value=roomCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
   nicknameInput.addEventListener('blur',getNickname);
+  nicknameInput.addEventListener('change',()=>{getNickname();settings.save();});
   mainMenu.addEventListener('mousemove',event=>{ if(mainMenu.classList.contains('hidden')) return; const rect=mainMenu.getBoundingClientRect(); const mx=((event.clientX-rect.left)/rect.width-.5)*2; const my=((event.clientY-rect.top)/rect.height-.5)*2; mainMenu.style.setProperty('--mx', mx.toFixed(4)); mainMenu.style.setProperty('--my', my.toFixed(4)); });
   mainMenu.addEventListener('mouseleave',()=>{ mainMenu.style.setProperty('--mx','0'); mainMenu.style.setProperty('--my','0'); });
   document.addEventListener('dragstart',event=>{if(event.target instanceof HTMLImageElement)event.preventDefault();});
