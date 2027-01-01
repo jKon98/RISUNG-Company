@@ -55,7 +55,7 @@
 #hall .strip{height:6.4dvh;font-size:1.3em;padding:0 .8vw}
 #hall .card{height:max(40px,10.5dvh);font-size:1.2em;gap:.4vw}
 #hall .enemy{background:#d65f4d}
-#hall .card>i,#badge>i{height:100%;aspect-ratio:1;background:white;border-radius:.85vw;display:grid;place-items:center}
+#hall .card>i{height:100%;aspect-ratio:1;background:white;border-radius:.85vw;display:grid;place-items:center}
 #village .symbol{display:block;background-image:url('/action.webp');background-size:597.44% 350%;background-position:57.22% 21.05%;width:65%;aspect-ratio:39/38}
 #village .impostor{background-size:896.15% 316.67%;background-position:81.64% 19.78%;width:44%;aspect-ratio:26/42}
 #village .citizen{background-image:url('/villager.webp');background-position:3.75% 44.44%;background-size:297.53% 108.41%;width:62%;aspect-ratio:81/107}
@@ -95,17 +95,24 @@ body.inVillage #voiceToggle img{filter:brightness(.14);width:89%;height:89%}
 body.inVillage #voiceToggle[aria-pressed=true]{background:#b1f28a}
 body.inVillage #voiceLevel{display:none}
 #town,#square{position:absolute;inset:0}
-#square{width:100%;height:100%}
-#town :is(#badge,#dayBar,#news,#toggleTalk),#hallNotice{
+#square{width:100%;height:100%;background:white}
+#town #badge{
+  position:absolute;left:1.2vw;top:1.4dvh;max-width:39vw;max-height:7.6dvh;
+  width:auto;height:auto;padding:.55dvh .6dvh;box-sizing:content-box;
+  background:rgba(100,100,100,.48);image-rendering:pixelated;pointer-events:none;
+}
+#dayBar{
+  position:absolute;top:2.2dvh;left:50%;transform:translateX(-50%);white-space:nowrap;
+  font-size:max(15px,3.5dvh);font-weight:700;color:white;font-variant-numeric:tabular-nums;
+  text-shadow:0 .06em .15em #0009;pointer-events:none;
+}
+#town :is(#news,#toggleTalk),#hallNotice{
   position:absolute;top:1.9dvh;display:flex;gap:.52em;align-items:center;
   min-height:max(28px,6.3dvh);padding:.27em .85em;
   border-radius:1em;background:#332738eb;color:#fff;font-weight:650;
   box-shadow:0 .28dvh #2c142b70;border:2px solid #fff6;font-size:max(13px,1.43 * var(--unit));
 }
-#town #badge{left:1.35vw;padding-left:.4em}
-#badge i{height:1.65em}
-#town #dayBar,#town #news,#hallNotice{left:50%;transform:translateX(-50%);white-space:nowrap}
-#town time{font-variant-numeric:tabular-nums;color:#ffdc80}
+#town #news,#hallNotice{left:50%;transform:translateX(-50%);white-space:nowrap}
 #town #news,#hallNotice{top:auto;bottom:3dvh;text-align:center;white-space:normal;width:max-content;max-width:86vw;justify-content:center}
 #town #toggleTalk{top:auto;bottom:2dvh;left:1.6vw;cursor:pointer}
 #town #talkSlot{position:absolute;bottom:max(42px,10dvh);left:1.55vw;width:clamp(210px,24vw,440px);height:46dvh;border-radius:1vw;background:#fffc;padding:.5vw}
@@ -124,9 +131,5 @@ body.inVillage #voiceLevel{display:none}
   #hall .duration{height:6dvh}
 }
 body.inVillage #voiceToggle[hidden]{display:none}
-#village #badge .symbol{width:1.3em}
-#village #badge .impostor{width:1em}
-#village #badge .citizen{width:1.24em}
 #hall .card>i .symbol{border-radius:0}
-#town #news.center{bottom:46%;pointer-events:none}
 #village #hall #roster{grid-row:2 / 4}

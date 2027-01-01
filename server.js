@@ -46,6 +46,7 @@ function publish(room,only){
   }));
   const packet={
     type:'village',phase:room.phase,players,ownerId:room.ownerId,settings:room.settings,
+    roles:lobby?undefined:room.roles,
     day:room.day,elapsed:Date.now()-room.start,span:room.span,result:room.result,
     votes:room.phase==='vote'?tally(living(room),'vote'):room.votes
   };
@@ -220,10 +221,10 @@ function handleMessage(p,text){
     case 'start':{
       const n=players.size;
       const {impostor,doctor,random}=settings;
-      const error=n<3?'플레이어를 3명 이상 모아 주세요. +로 봇을 추가할 수 있습니다.':
-        !impostor?'임포스터의 +를 눌러 무작위 역할을 추가해 주세요.':
-        impostor*2>=n?'임포스터는 전체 인원의 절반보다 적어야 합니다.':
-        doctor+random+impostor>n?'선택한 역할 수가 인원보다 많습니다.':'';
+      const error=n<3?'최소 3명':
+        !impostor?'임포스터 최소 1명':
+        impostor*2>=n?'임포스터 인원 초과':
+        doctor+random+impostor>n?'역할 수 초과':'';
       if(error)return sendObject(p.socket,{type:'notice',body:error});
       room.day=0;
       room.seats=[...players.values()];
@@ -232,6 +233,8 @@ function handleMessage(p,text){
         for(let i=0;i<count;i++)roles.push(pool[crypto.randomInt(pool.length)]);
       }
       while(roles.length<n)roles.push('citizen');
+      const order={citizen:0,doctor:0,impostor:1};
+      room.roles=roles.slice().sort((a,b)=>(order[a]??2)-(order[b]??2));
       for(const seat of room.seats)seat.role=roles.splice(crypto.randomInt(roles.length),1)[0];
       return phase(room,'out',2350);
     }
@@ -242,7 +245,7 @@ function handleMessage(p,text){
 function readFrames(client,chunk){client.buffer=Buffer.concat([client.buffer,chunk]);while(client.buffer.length>=2){const b0=client.buffer[0],b1=client.buffer[1],opcode=b0&15,masked=(b1&128)!==0;let length=b1&127,offset=2;if(length===126){if(client.buffer.length<4)return;length=client.buffer.readUInt16BE(2);offset=4;}else if(length===127){if(client.buffer.length<10)return;const n=client.buffer.readBigUInt64BE(2);if(n>1048576n){client.socket.destroy();return;}length=Number(n);offset=10;}if(!masked){client.socket.destroy();return;}if(client.buffer.length<offset+4+length)return;const mask=client.buffer.subarray(offset,offset+4);offset+=4;const payload=Buffer.from(client.buffer.subarray(offset,offset+length));for(let i=0;i<payload.length;i++)payload[i]^=mask[i%4];client.buffer=client.buffer.subarray(offset+length);if(opcode===8){client.socket.end();removeClient(client);return;}if(opcode===9){sendFrame(client.socket,payload,10);continue;}if(opcode===1)handleMessage(client,payload.toString('utf8'));}}
 function readBody(req,res,callback){let body='';req.on('data',chunk=>{body+=chunk;if(body.length>65536)req.destroy();});req.on('end',()=>{try{callback(body?JSON.parse(body):{});}catch{sendJson(res,400,{error:'요청 형식이 올바르지 않습니다.'});}});}
 const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost');if(req.method==='GET'&&['/MAIN.mp3','/Door.mp3','/Pencil.mp3','/Click.mp3','/WalkHard.mp3','/WalkGrass.mp3','/Kill.mp3','/Success.mp3','/Trash.mp3','/ButtonClick.mp3','/gongseubgyeongbo.mp3','/GTADeath.mp3','/Locked.mp3','/Countdown.mp3','/Crush.mp3','/Vote.mp3','/Shocked.mp3','/Mafia.mp3','/MafiaWin.mp3','/InnocentWin.mp3','/Shocked1.mp3','/Conan.mp3','/PageFlip.mp3','/Found.mp3','/Ding.mp3','/Drip.mp3','/Wrong.mp3','/small-water-drop.mp3','/electric-shock.mp3','/wire-connect.mp3'].includes(url.pathname)){const file=path.join(__dirname,url.pathname.slice(1));fs.stat(file,(err,stat)=>{if(err)return sendJson(res,404,{error:'파일을 찾을 수 없습니다.'});const range=req.headers.range;if(range){const match=/bytes=(\d*)-(\d*)/.exec(range);if(match){const start=match[1]?Number(match[1]):0;const end=match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1;if(start<=end&&end<stat.size){res.writeHead(206,{'Content-Type':'audio/mpeg','Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Content-Length':end-start+1});fs.createReadStream(file,{start,end}).pipe(res);return;}}}res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':stat.size,'Accept-Ranges':'bytes'});fs.createReadStream(file).pipe(res);});return;}if(req.method==='GET'&&['/village.js','/village.css','/square.js','/editor','/editor.html','/editor.js','/editor.css','/editor-missions.js','/missions/blocks.js','/map-data.js','/map-images.js','/mission-data.js','/game.js','/media.js','/mission-art.js','/missions.js','/missions/bin.js','/missions/paint.js','/missions/wire.js','/missions/fountain.js','/missions/mop.js','/world.js','/settings.js','/game.css','/settings.css'].includes(url.pathname)){const name=url.pathname==='/editor'?'editor.html':url.pathname.slice(1);fs.readFile(path.join(__dirname,name),(err,data)=>{if(err)return sendJson(res,404,{error:'파일을 찾을 수 없습니다.'});res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'application/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(data);});return;}if(req.method==='GET'&&url.pathname==='/health')return sendJson(res,200,{ok:true,rooms:rooms.size});if(req.method==='POST'&&url.pathname==='/api/rooms/create')return readBody(req,res,()=>{const code=createCode();rooms.set(code,createRoom(code));sendJson(res,201,{code});});if(req.method==='POST'&&url.pathname==='/api/rooms/join')return readBody(req,res,data=>{const code=String(data.code||'').trim().toUpperCase(),room=rooms.get(code);if(!/^[A-Z0-9]{6}$/.test(code)||!room)return sendJson(res,404,{error:'코드에 맞는 방이 없습니다.'});if(room.phase!=='lobby')return sendJson(res,409,{error:'이미 게임이 시작되었습니다.'});if(room.players.size>=16)return sendJson(res,409,{error:'방 인원이 가득 찼습니다.'});sendJson(res,200,{code});});
-  if(req.method==='GET'&&['/options.webp','/houses.webp','/villager.webp','/action.webp'].includes(url.pathname)){
+  if(req.method==='GET'&&['/roles.webp','/options.webp','/houses.webp','/villager.webp','/action.webp'].includes(url.pathname)){
     res.writeHead(200,{'Content-Type':'image/webp'});
     fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);
     return;
