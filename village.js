@@ -172,7 +172,7 @@ export function createVillage({send,leave}){
     draw(now){
       if(!state||town.hidden)return;
       const elapsed=now-start;
-      const time=state.day+'일 - '+Math.max(0,Math.ceil((state.span-elapsed)/1000))+'초';
+      const time=state.day+' - '+Math.max(0,Math.ceil((state.span-elapsed)/1000));
       if(time!==clock.textContent)clock.textContent=time;
       square.draw(elapsed);
     }
