@@ -1,3 +1,4 @@
+import {createVillage} from './village.js';
 import {segmentDistance,wallCross,pointVisible,rectView,drawItems} from './world.js';
 import {media} from './media.js';
 import {createMissions} from './missions.js';
@@ -630,7 +631,7 @@ import {createSettings} from './settings.js';
   let mafia=false,playerJob='citizen',skillId=null,allies=[],killAt=0,stepId=0,clueSeq=0,activeClue=null;
   const skillCooldown=12000;
   function inputLocked(){
-    return !gameActive||!!meeting||!!pendingMatch||!!resultScreen||matchStartFadeAt>=0||deathAt!==null||!voteScene.hidden||!voteWinner.hidden||!paintOverlay.hidden||missions.busy||!inspectOverlay.hidden||!caseOverlay.hidden||!emergencyPanel.hidden||!emergencyAlert.hidden||emergencyTimer!==null||!fitPanel.hidden||settings.opened||wardrobeOverlay.classList.contains('open')||rewardOverlay.classList.contains('open')||tableOverlay.classList.contains('open');
+    return village.active||!gameActive||!!meeting||!!pendingMatch||!!resultScreen||matchStartFadeAt>=0||deathAt!==null||!voteScene.hidden||!voteWinner.hidden||!paintOverlay.hidden||missions.busy||!inspectOverlay.hidden||!caseOverlay.hidden||!emergencyPanel.hidden||!emergencyAlert.hidden||emergencyTimer!==null||!fitPanel.hidden||settings.opened||wardrobeOverlay.classList.contains('open')||rewardOverlay.classList.contains('open')||tableOverlay.classList.contains('open');
   }
   function nearestClue(){
     if(inputLocked())return;
@@ -961,7 +962,7 @@ import {createSettings} from './settings.js';
     for(const [id,voice] of voicePeers){
       const peer=remotePlayers.get(id);
       const distance=peer?Math.hypot(player.x-peer.x,player.y-peer.y):Infinity;
-      voice.audio.volume=distance<range?Math.max(0,1-distance/range):0;
+      voice.audio.volume=village.active?(village.canTalk?1:0):distance<range?Math.max(0,1-distance/range):0;
     }
   }
   function closeVoice(){
@@ -1449,9 +1450,15 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     fade.style.pointerEvents='auto';
   }
 
+  const village=createVillage({
+    leave:leaveRoom,
+    send(data){
+      if(multiplayer.socket?.readyState===WebSocket.OPEN)multiplayer.socket.send(JSON.stringify(data));
+    }
+  });
   const settings=createSettings({
     fitVersion:shirtFitVersion,fit(){return shirtFit;},setFit(value){shirtFit=value;},
-    canOpen(){return !gameActive||!inputLocked();},stop(){stopJoy();keys.clear();},closeFit:closeShirtFit,leave:leaveRoom,test:enterTestMap,
+    canOpen(){return village.active||!gameActive||!inputLocked();},stop(){stopJoy();keys.clear();},closeFit:closeShirtFit,leave:leaveRoom,test:enterTestMap,
     apply(sfx,music){
       for(const sound of [pencilSound,clickSound,yaySound,walkSound,killSound,successSound,trashSound,buttonClickSound,emergencySound,reportSound,shocked1Sound,conanSound,pageFlipSound,foundSound,dingSound,dripSound,wrongSound,deathSound,mafiaSound,mafiaWinSound,innocentWinSound,grassSound,lockedSound,voteCountdown,voteCrush,voteSound,shockSound])sound.volume=sfx;
       mainMusic.volume=music;
@@ -1529,6 +1536,8 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     closeReward();settings.close();closeTable();closeWardrobe();
   }
   function resetToMainMenu() {
+    village.close();
+    closeVoice();
     clearRound();
     testMode=false;settings.practice(false);
     gameActive = false; roomCode = null; isRoomOwner = false; phase='lobby';ready=false;ownerId=null;updateReady();
@@ -1566,7 +1575,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     phase='lobby';ready=false;ownerId=null;roomCode=String(code).toUpperCase(); gameActive=true; mainMenu.classList.add('hidden');
     mainMusic.pause(); mainMusic.currentTime=0;
     joinDialog.classList.remove('open'); joinDialog.setAttribute('aria-hidden','true');
-    document.body.classList.add('game-active'); applyRoomSettings(defaultRoomSettings); settings.apply(); updateRoomHud(); syncSettingsPermissions(); connectRoom(roomCode);
+    document.body.classList.add('game-active'); applyRoomSettings(defaultRoomSettings); settings.apply(); updateRoomHud(); syncSettingsPermissions(); village.open(roomCode); connectRoom(roomCode);
   }
   function createRoom() {
     menuStatus.textContent='방을 만들고 있습니다...';
@@ -1585,12 +1594,29 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     socket.addEventListener('open',()=>updateRoomHud());
     socket.addEventListener('message',event=>{
       let message; try{message=JSON.parse(event.data)}catch{return;}
-      handleMessage(message);
+      if(socket!==multiplayer.socket)return;
+      if(message.type==='voiceSignal')return receiveVoice(message.from,message.signal);
+      if(message.type==='village'){
+        multiplayer.id=message.id;
+        isRoomOwner=message.ownerId===message.id;
+        const me=message.players.find(p=>p.id===message.id);
+        myColor=me.color;
+        try{localStorage.setItem('risungColor',String(myColor));}catch{}
+        if(typeof RTCPeerConnection!=='undefined'){
+          const audible=message.players.filter(p=>!p.dead).map(p=>p.id);
+          for(const [id,peer] of voicePeers){
+            if(audible.includes(id))continue;
+            peer.pc.close();peer.audio.remove();voicePeers.delete(id);
+          }
+          for(const id of audible)ensureVoicePeer(id);
+        }
+      }
+      village.receive(message);
     });
     socket.addEventListener('close',()=>{
       if(multiplayer.socket===socket){
         multiplayer.socket=null;
-        remotePlayers.clear();closeVoice();
+        remotePlayers.clear();
         if(gameActive) resetToMainMenu();
       }
     });
@@ -2194,6 +2220,12 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   let walkingSound=null;
   function loop(now) {    const dt = Math.min((now - previous) / 1000, 0.04);
     previous = now;
+    if(village.active){
+      updateVoice();
+      village.draw(now);
+      requestAnimationFrame(loop);
+      return;
+    }
     updateDeath(now);
     updateVote(now);
     updateVoice();
