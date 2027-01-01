@@ -174,7 +174,7 @@ export function createVillage({send,leave}){
       const elapsed=now-start;
       const time=state.day+' - '+Math.max(0,Math.ceil((state.span-elapsed)/1000));
       if(time!==clock.textContent)clock.textContent=time;
-      square.draw(elapsed);
+      square.draw(elapsed,now);
     }
   };
 }

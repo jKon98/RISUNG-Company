@@ -17,22 +17,26 @@ function limb(ctx,x,y,mx,my,tx,ty,width){
 function avatar(ctx,skin,x,y,h,pose){
   ctx.save();
   ctx.translate(x,y);
-  ctx.scale(h/107,h/107);
+  ctx.scale((pose?.facing??1)*h/107,h/107);
   ctx.translate(-45,-111);
   if(!pose){
     ctx.drawImage(skin.body,0,0);
     ctx.restore();
     return;
   }
-  const {phase=0,dx=0,dy=0,reach=0,weight=0,jump=0}=pose;
+  const {phase=0,reach=0,weight=0,jump=0,time}=pose;
   const swing=Math.cos(phase*Math.PI);
   const lift=Math.sin(phase*Math.PI);
   const fly=Math.sin(jump*Math.PI);
-  const hip=72+weight*(3-4*lift*lift);
-  const neck=45+weight*dx*4,top=hip-43;
-  const turn=Math.abs(dx)*weight;
+  const rest=(1-weight)*(1-fly);
+  const breath=time*1.73;
+  const sway=rest*(Math.sin(time*1.09)*3.2+Math.sin(time*.63)*1.1);
+  const waist=45+sway;
+  const hip=72+weight*(3-4*lift*lift)+rest*.8*Math.cos(time*2.18);
+  const neck=45+weight*4+sway*.73+rest*Math.sin(breath-.4)*.7;
+  const top=hip-43-rest*1.65*Math.sin(breath);
   ctx.translate(45,hip);
-  ctx.rotate(jump*Math.PI*2);
+  ctx.rotate(jump*Math.PI*2*pose.facing);
   ctx.translate(-45,-hip);
   ctx.lineJoin='round';
   ctx.lineWidth=4.5;
@@ -42,37 +46,41 @@ function avatar(ctx,skin,x,y,h,pose){
     const beat=(phase+(side+1)/2)%2;
     const air=Math.max(0,side*lift);
     const stride=(beat<1?1-2*beat:-side*swing)*reach;
-    const foot=45+side*(30-13*weight-13*turn)+dx*stride*weight;
-    const floor=109-weight*(air*11-dy*stride*.13)-fly*(7-side*5);
-    const root=45+side*(9-4*turn);
+    const foot=45+side*(30-26*weight)+stride*weight;
+    const floor=109-weight*air*11-fly*(7-side*5);
+    const root=waist+side*(9-4*weight);
     const vx=foot-root,vy=floor-hip;
-    const bend=Math.sqrt(Math.max(0,21*21/(vx*vx+vy*vy)-.25))*weight;
-    const knee=bend*(.63*dx+side*(1-Math.abs(dx))*.24);
+    const knee=Math.sqrt(Math.max(0,21*21/(vx*vx+vy*vy)-.25))*weight*.63;
     limb(ctx,root,hip,root+vx*.5+vy*knee,hip+vy*.5-vx*knee,foot,floor,10);
   }
   function arm(side){
-    const wave=swing*weight*(side*dx*.96+(1-Math.abs(dx))*.4);
-    const angle=side*(1.22-weight*.56-turn*.63+fly*.95)+wave;
-    const elbow=angle+weight*(.39*dx+side*.24*lift);
-    const sx=neck+side*(13-turn*13)-dx*weight*2,sy=top+8+side*swing*weight;
+    const wave=rest*.076*Math.sin(breath-.55+side*.22);
+    const angle=side*(.03*weight+.69*rest+2.17*fly+wave+swing*weight*.96)-sway*.019;
+    const elbow=angle+weight*(.39+side*.24*lift)-side*rest*(.23+.08*Math.cos(breath-.8));
+    const sx=neck+side*13*(1-weight)-weight*2,sy=top+8+side*(swing*weight+sway*.24);
     const mx=sx+14*Math.sin(angle),my=sy+14*Math.cos(angle);
     limb(ctx,sx,sy,mx,my,mx+14*Math.sin(elbow),my+14*Math.cos(elbow),6);
   }
   arm(-1);
   ctx.beginPath();
-  ctx.moveTo(26+4*turn,hip);
+  ctx.moveTo(waist-19+4*weight,hip);
   ctx.quadraticCurveTo(neck-16,top+9,neck-13,top-2);
   ctx.lineTo(neck+13,top-2);
-  ctx.quadraticCurveTo(neck+16,top+9,64-4*turn,hip);
+  ctx.quadraticCurveTo(neck+16,top+9,waist+19-4*weight,hip);
   ctx.stroke();
-  ctx.lineTo(45,hip+6);
+  ctx.lineTo(waist,hip+6);
   ctx.fill();
   arm(1);
   ctx.fillRect(neck-13,top-4,26,12);
-  ctx.translate(neck,top);
-  if(dx*weight<-.3)ctx.scale(-1,1);
-  ctx.rotate(weight*(.045*swing-.055*dx));
+  ctx.translate(neck,top+rest*.6*Math.sin(breath+.45));
+  ctx.rotate(weight*(.045*swing-.055)+rest*.038*Math.sin(time*1.09-.5));
   ctx.drawImage(skin.body,24,3,43,26,-21,-25,43,26);
+  const blink=time%4.37;
+  if(rest&&blink<.19){
+    const open=9-8*rest*Math.sin(blink*Math.PI/.19)**2;
+    ctx.fillRect(-11,-18,22,9);
+    ctx.drawImage(skin.body,34,10,22,9,-11,-13.5-open/2,22,open);
+  }
   ctx.restore();
 }
 
@@ -130,14 +138,21 @@ function routes(seats,size,height){
     s.path=[];
     for(let a=end;a;a=a.prev)s.path.unshift({x:a.x,y:a.y,d:a.dist});
     s.path.unshift(door);
+    let facing=Math.sign(s.cx-door.x)||1;
+    for(let i=s.path.length-1;i>0;i--){
+      const dx=s.path[i].x-s.path[i-1].x;
+      if(Math.abs(dx)>.01)facing=Math.sign(dx);
+      s.path[i].facing=facing;
+    }
   }
 }
 
 export function createSquare(canvas,badge,send,ready){
   const ctx=canvas.getContext('2d');
+  const backdrop=document.createElement('canvas');
   const skins=[],homes=new Map();
   const houses=new Image(),sheet=new Image(),actions=new Image(),icons=new Image();
-  let state,me,seats=[],menu,hit,w,h,size,height,font,dpr,dirty=true,loaded=false;
+  let state,me,seats=[],menu,hit,w,h,size,height,font,nameWidth,dpr,dirty=true,loaded=false;
   houses.src='/houses.webp';sheet.src='/villager.webp';actions.src='/action.webp';
   icons.src='/roles.webp';
   Promise.all([houses.decode(),sheet.decode(),actions.decode(),icons.decode()]).then(()=>{
@@ -233,7 +248,14 @@ export function createSquare(canvas,badge,send,ready){
     height*=scale;
     const innerY=Math.min(h*(.134+.073*k),ry-size*.505-height*.5-font*1.12);
     const innerX=Math.min(w*(.152+.045*k),h*(.205+.095*k),rx-size*.58-height*.42);
+    nameWidth=Math.min(size,w*(n>=10?.57:.85)/n);
+    backdrop.x=Math.floor((w*.5-innerX-height*.45)*dpr);
+    backdrop.y=Math.floor((mid-innerY-height*.65)*dpr);
+    backdrop.width=Math.ceil((innerX*2+height*.9)*dpr)+2;
+    backdrop.height=Math.ceil((innerY*2+height*1.3)*dpr)+2;
     for(const s of seats){
+      s.rate=.00094+s.p.color*.000008;
+      s.delay=s.p.color*2.37;
       s.cx=w*.5+innerX*Math.cos(s.angle);
       s.cy=mid+height*.5+font*.36+innerY*Math.sin(s.angle);
       if(s.y>mid&&Math.abs(s.x-s.cx)<size*.56+height*.4)s.cy=Math.min(s.cy,s.y-size*.46);
@@ -338,7 +360,20 @@ export function createSquare(canvas,badge,send,ready){
       ctx.fillText('투표하기',x,y,width*.91);
     }
   }
-  function draw(elapsed){
+  function idle(now){
+    const {x,y,width,height:h}=backdrop;
+    if(dirty)backdrop.getContext('2d').drawImage(canvas,x,y,width,h,0,0,width,h);
+    else{
+      ctx.save();
+      ctx.resetTransform();
+      ctx.drawImage(backdrop,x,y);
+      ctx.restore();
+    }
+    for(const s of seats){
+      if(!s.p.dead)avatar(ctx,skins[s.p.color],s.cx,s.cy,height,{time:now*s.rate+s.delay,facing:s.path.at(-1).facing});
+    }
+  }
+  function draw(elapsed,now=elapsed){
     if(!loaded||!state)return;
     if(w!==canvas.clientWidth||h!==canvas.clientHeight)layout();
     if(!w||!h)return;
@@ -346,8 +381,11 @@ export function createSquare(canvas,badge,send,ready){
     const going=phase==='in',leaving=phase==='out',night=phase==='night';
     const moving=going||leaving;
     const eject=phase==='verdict'&&result.id;
-    if(!dirty&&!moving&&!eject)return;
-    dirty=false;
+    const still=!night&&!moving&&!eject;
+    if(!dirty&&(night||still)){
+      if(still)idle(now);
+      return;
+    }
     const t=clamp(elapsed/span),walk=going?1-t:leaving?t:night?0:1;
     const step=clamp((walk-.17)/.75);
     const door=!moving||walk<.065||walk>.96?0:walk<.14||walk>.89?1:2;
@@ -378,6 +416,8 @@ export function createSquare(canvas,badge,send,ready){
       if(night){
         label(p.nickname,x,y-size*.52,size*1.25);
         if(chosen)ability(x,y-size*.215,Math.max(25,size*.365));
+      }else if(still){
+        label(p.nickname,s.cx,s.cy-height-font*.68,nameWidth);
       }else if(step>0){
         const jump=eject===p.id?clamp((t-.19)/.66):0;
         const path=s.path;
@@ -386,23 +426,17 @@ export function createSquare(canvas,badge,send,ready){
         const i=path.findIndex(point=>point.d>=dist);
         const a=path[i-1],b=path[i];
         const u=(dist-a.d)/(b.d-a.d);
-        let pose;
+        const time=now*s.rate+s.delay;
+        const pose={time,jump,facing:b.facing};
         if(moving&&step<1){
           const length=total*107/height;
           const steps=Math.min(11,Math.max(3,Math.round(length/56)));
-          const phase=(going?1-step:step)*steps;
-          let dx=0,dy=0;
-          for(let j=1;j<path.length;j++){
-            const from=path[j-1],to=path[j];
-            const part=Math.min(to.d,dist+height*.25)-Math.max(from.d,dist-height*.25);
-            if(part<=0)continue;
-            dx+=(to.x-from.x)*part/(to.d-from.d);
-            dy+=(to.y-from.y)*part/(to.d-from.d);
-          }
-          const norm=Math.hypot(dx,dy)*(going?-1:1);
-          const weight=clamp(Math.min(phase,steps-phase)*2);
-          pose={phase,dx:dx/norm,dy:dy/norm,reach:Math.min(28,length/steps/2),weight};
-        }else if(jump)pose={jump};
+          pose.phase=(going?1-step:step)*steps;
+          pose.reach=Math.min(28,length/steps/2);
+          const mix=clamp(Math.min(pose.phase,steps-pose.phase)*2);
+          pose.weight=mix*mix*(3-2*mix);
+          if(going)pose.facing*=-1;
+        }
         actors.push({p,x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,jump,pose});
       }
       if(menu===p.id&&target(p))selection=s;
@@ -412,12 +446,11 @@ export function createSquare(canvas,badge,send,ready){
       const {x,y,jump,p}=a;
       const py=y-h*1.27*jump*jump;
       avatar(ctx,skins[p.color],x,py,height,a.pose);
-      if(step>.77){
-        const width=Math.min(size,w*(seats.length>=10?.57:.85)/seats.length);
-        label(p.nickname,x,py-height-font*.68,width);
-      }
+      if(step>.77)label(p.nickname,x,py-height-font*.68,nameWidth);
     }
     if(selection)panel(selection,night);
+    if(still)idle(now);
+    dirty=false;
   }
   return {
     portrait(tile,color){
