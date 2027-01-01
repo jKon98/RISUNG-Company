@@ -1,12 +1,71 @@
 import {createSquare,palette} from './square.js';
 
-export function createVillage({send,leave}){
+export function createVillage({send,leave,stab}){
   const el=id=>document.getElementById(id);
   const root=el('village'),hall=el('hall'),town=el('town');
   const talk=el('talk'),input=talk.querySelector('input'),lines=el('lines');
   const notice=el('hallNotice'),clock=el('dayBar');
-  const square=createSquare(el('square'),el('badge'),send,()=>{if(state?.phase==='lobby')guests();});
+  const square=createSquare(el('square'),el('badge'),send,()=>{if(state?.phase==='lobby')guests();},stab);
   let state,code,start,toast,canTalk=false;
+  const levels={weasel:.54,builder:.23,crusade:.15,snitch:.25};
+  const tracks=new Map();
+  let audio,bus,current,volume=.45;
+  function unlock(){
+    if(!audio){
+      audio=new (window.AudioContext||window.webkitAudioContext)();
+      bus=audio.createGain();
+      bus.gain.value=volume;
+      bus.connect(audio.destination);
+    }
+    if(audio.state==='suspended')audio.resume();
+    if(current?.player.paused)current.player.play().catch(()=>{});
+  }
+  document.addEventListener('click',unlock);
+  function fade(track,value){
+    clearTimeout(track.stop);
+    const now=audio.currentTime;
+    const gain=track.gain;
+    const start=gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(start,now);
+    gain.linearRampToValueAtTime(value,now+1.4);
+    if(!value)track.stop=setTimeout(()=>{
+      track.player.pause();
+      if(!current)track.player.currentTime=0;
+    },1450);
+  }
+  function music(name){
+    if(name===current?.name)return;
+    if(name&&!tracks.has(name)){
+      if(!audio)unlock();
+      const player=new Audio('/'+name+'.mp3');
+      player.loop=true;
+      const gain=audio.createGain();
+      gain.gain.value=0;
+      audio.createMediaElementSource(player).connect(gain).connect(bus);
+      tracks.set(name,{name,player,gain:gain.gain});
+    }
+    current=tracks.get(name);
+    if(!current){
+      for(const t of tracks.values()){
+        if(t.player.paused)t.player.currentTime=0;
+        else fade(t,0);
+      }
+      return;
+    }
+    const track=current;
+    clearTimeout(track.stop);
+    track.player.onplaying=()=>{
+      if(track!==current)return;
+      track.player.onplaying=null;
+      for(const t of tracks.values()){
+        if(t!==track&&!t.player.paused)fade(t,0);
+      }
+      fade(track,levels[name]);
+    };
+    if(track.player.paused)track.player.play().catch(()=>{});
+    else track.player.onplaying();
+  }
   function notify(body){
     notice.textContent=body;
     notice.hidden=false;
@@ -128,6 +187,14 @@ export function createVillage({send,leave}){
     el('voiceToggle').hidden=!canTalk;
     input.disabled=!canTalk;
     if(changed){
+      if(phase==='out'){
+        const alive=players.filter(p=>!p.dead).length;
+        const late=alive<=Math.max(3,players.length*.4);
+        const middle=alive<=players.length*.7||msg.day>=3;
+        music(msg.day===1?'weasel':late?'crusade':middle?'builder':'weasel');
+      }else if(phase==='in')music('snitch');
+      else if(home)music();
+      clock.hidden=phase==='visit';
       notice.hidden=true;
       hall.hidden=!home;
       town.hidden=home;
@@ -146,6 +213,10 @@ export function createVillage({send,leave}){
     square.update(msg,changed);
   }
   return {
+    volume(value){
+      volume=value;
+      if(bus)bus.gain.value=value;
+    },
     get active(){return !root.hidden;},
     get canTalk(){return canTalk;},
     open(value){
@@ -158,6 +229,14 @@ export function createVillage({send,leave}){
       el('chatSlot').append(talk);
     },
     close(){
+      current=null;
+      for(const track of tracks.values()){
+        clearTimeout(track.stop);
+        track.player.pause();
+        track.player.currentTime=0;
+        track.gain.cancelScheduledValues(audio.currentTime);
+        track.gain.value=0;
+      }
       root.hidden=true;
       el('voteAddBot').hidden=true;
       el('personalName').disabled=false;

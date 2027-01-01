@@ -1442,7 +1442,9 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     fade.style.pointerEvents='auto';
   }
 
+  const stabSound=new Audio('/stab.mp3');
   const village=createVillage({
+    stab:()=>playSound(stabSound),
     leave:leaveRoom,
     send(data){
       if(multiplayer.socket?.readyState===WebSocket.OPEN)multiplayer.socket.send(JSON.stringify(data));
@@ -1458,8 +1460,9 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       return nickname;
     },
     apply(sfx,music){
-      for(const sound of [pencilSound,clickSound,yaySound,walkSound,killSound,successSound,trashSound,buttonClickSound,emergencySound,reportSound,shocked1Sound,conanSound,pageFlipSound,foundSound,dingSound,dripSound,wrongSound,deathSound,mafiaSound,mafiaWinSound,innocentWinSound,grassSound,lockedSound,voteCountdown,voteCrush,voteSound,shockSound])sound.volume=sfx;
+      for(const sound of [pencilSound,clickSound,yaySound,walkSound,killSound,successSound,trashSound,buttonClickSound,emergencySound,reportSound,shocked1Sound,conanSound,pageFlipSound,foundSound,dingSound,dripSound,wrongSound,deathSound,mafiaSound,mafiaWinSound,innocentWinSound,grassSound,lockedSound,voteCountdown,voteCrush,voteSound,shockSound,stabSound])sound.volume=sfx;
       mainMusic.volume=music;
+      village.volume(music);
     }
   });
   function getPlayerCount() { return remotePlayers.size + (gameActive ? 1 : 0); }

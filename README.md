@@ -25,3 +25,12 @@
 - `server.js`: 방, 통신, 게임 진행과 정적 파일 제공
 
 테스트맵은 미션 종류마다 한 곳씩 배치하며 같은 미션 화면을 무제한 다시 열 수 있습니다. 배선 미션을 완료한 순간에만 10% 확률로 감전됩니다. 일반 배선 연결에는 `wire-connect.mp3`, 감전 사망에는 `electric-shock.mp3`를 사용합니다.
+
+## 마을 배경음악
+
+[Kevin MacLeod](https://incompetech.com/)의 다음 곡을 사용합니다. 게임 진행에 맞춰 재생 음량을 조절하고 곡을 교차 전환합니다.
+
+- Scheming Weasel (faster version)
+- The Builder
+- Crusade
+- Sneaky Snitch
