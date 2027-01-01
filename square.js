@@ -93,7 +93,7 @@ const clamp=t=>Math.min(1,Math.max(0,t));
 function routes(seats,size,height,trips=[]){
   const nodes=[];
   const boxes=seats.map(s=>{
-    const l=s.x-size*.45-height*.4,r=s.x+size*.56+height*.4;
+    const l=s.x-size*.43-height*.33,r=s.x+size*.44+height*.33;
     const t=s.y-size*.44,b=s.y+size*.45+height;
     const x=s.x+size*.26;
     const exit={x,y:b},end={x:s.cx,y:s.cy};
@@ -173,12 +173,10 @@ export function createSquare(canvas,badge,send,ready,stab){
   icons.src='/roles.webp';
   const cross=new Image();
   cross.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAXCAYAAAAP6L+eAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAABtSURBVEhL7YyxCcAwAMNyS+/ps72wXUTwIAKGli4RaLM1fuG4znslsx6Lpcx6LJYy67FYyqzHYimzHoulzHosljJz7PCGOzzd4el34RV2SJn1WCxl1mOxlFmPxVJmPRZLmfVYLGXWY7GUmTDGAyW0Yd9+68E3AAAAAElFTkSuQmCC';
-  const card=new Image();
-  card.src='/reveal.webp';
   const knife=new Image(),blood=new Image();
   knife.src='/knife.webp';
   blood.src='/blood.webp';
-  Promise.all([card.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode()]).then(()=>{
+  Promise.all([knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode()]).then(()=>{
     dusk.width=field.width;
     dusk.height=field.height;
     const sky=dusk.getContext('2d');
@@ -255,28 +253,113 @@ export function createSquare(canvas,badge,send,ready,stab){
     });
   }
 
-  function reveal(ms){
-    const job=state.role;
+  function collapse(p,x,y,h,ms){
+    const skin=skins[p.color];
+    const kneel=smooth((ms-710)/530),fall=smooth((ms-1580)/570);
+    const reach=smooth((ms-2110)/590),drop=smooth((ms-2700)/230);
+    const shake=kneel*(1-fall)*Math.sin(ms*.027);
+    const hip=-39+17*kneel+9*fall;
+    const chest=-76+25*kneel+25*fall+11*drop+shake;
+    const head=3*kneel+15*fall+5*reach;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(h/107,h/107);
+    ctx.lineJoin='round';
+    ctx.lineCap='round';
+    ctx.strokeStyle='#0c090a';
+    ctx.lineWidth=4;
+    ctx.fillStyle=skin.color;
+    for(const side of [1,-1]){
+      const knee=side*(18-7*kneel-6*fall)-35*fall;
+      const foot=side*26-(54+20*side)*fall;
+      limb(ctx,side*9-13*fall,hip,knee,-19+16*kneel-(10+10*side)*fall,
+        foot,-2-4*kneel-(11+10*side)*fall,9);
+    }
+    limb(ctx,head-12,chest+4,head-27,chest+20-3*fall,head-25+12*fall,chest+30-8*fall,6);
+    ctx.beginPath();
+    ctx.moveTo(-17-fall*9,hip);
+    ctx.lineTo(head-14,chest-3);
+    ctx.lineTo(head+14,chest-3);
+    ctx.lineTo(17-fall*9,hip+8);
+    ctx.quadraticCurveTo(-12,hip+17,-17-fall*9,hip);
+    ctx.stroke();
+    ctx.fill();
+    const hand=head+26-6*fall+20*reach;
+    const wrist=chest+34-6*fall-28*reach+16*drop;
+    limb(ctx,head+12,chest+5,head+22,wrist*.5+chest*.5+6,hand,wrist,6);
+    ctx.translate(head+4*fall,chest-13+10*fall+2*drop-6*reach*(1-drop));
+    ctx.rotate(.14*kneel+.12*drop);
+    ctx.drawImage(skin.head,-21,-13);
+    ctx.beginPath();
+    ctx.moveTo(-18,8);
+    ctx.quadraticCurveTo(0,17,18,8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth=2.5;
+    ctx.beginPath();
+    for(const side of [-1,1]){
+      const eye=side*9;
+      if(drop>.8){
+        ctx.moveTo(eye-3,-5);
+        ctx.lineTo(eye+3,1);
+        ctx.moveTo(eye+3,-5);
+        ctx.lineTo(eye-3,1);
+      }else{
+        ctx.moveTo(eye-side*3,-4);
+        ctx.lineTo(eye+side*3,-1);
+        ctx.moveTo(eye,0);
+        ctx.lineTo(eye,1);
+      }
+    }
+    ctx.moveTo(-4,6);
+    ctx.quadraticCurveTo(0,drop>.8?6:1,4,6);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function body(s,ms=3500){
+    const x=s.x+size*.26,y=s.y+size*.082+height;
+    if(ms<300)return;
+    const step=clamp((ms-300)/440);
+    const floor=y+(size*.37-height*.31)*step;
+    if(step<1)avatar(ctx,skins[s.p.color],x,floor,height,{time:ms*.001,phase:step*2,weight:Math.sin(step*Math.PI),dy:1,reach:19});
+    else collapse(s.p,x-height*.3*smooth((ms-1580)/570),floor,height,ms);
+  }
+
+  function reveal(p,ms){
+    const job=p.fallen||state.role;
+    const name=job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
     const fly=1-(1-clamp(ms/780))**2;
-    const shrink=1-smooth((ms-2650)/350);
-    const scale=Math.min(w*.9/594,h*.72/470)*fly*shrink;
+    const scale=Math.min(w*.89/532,h*.75/446)*fly*(1-smooth((ms-2650)/350));
     ctx.save();
     ctx.translate(w*(1.35-.85*fly),h*(.22+.28*fly));
     ctx.rotate((fly-1)*Math.PI*8);
     ctx.scale(scale,scale);
-    ctx.drawImage(card,-297,-235);
+    ctx.fillStyle='white';
+    ctx.beginPath();
+    ctx.roundRect(-266,-223,532,446,29);
+    ctx.fill();
     ctx.textAlign='center';
     ctx.textBaseline='middle';
-    ctx.fillStyle='#000';
-    ctx.font='bold 40px system-ui,"Noto Sans CJK KR",sans-serif';
-    ctx.fillText('당신의 역할:',0,-149);
+    ctx.fillStyle='#111';
+    ctx.font='bold 36px system-ui,"Noto Sans CJK KR",sans-serif';
+    ctx.fillText(p.fallen?p.nickname+'의 직업:':'당신의 직업:',0,-164,462);
+    if(p.fallen)collapse(p,0,21,232,3500);
+    else avatar(ctx,skins[p.color],0,73,190,{time:ms*.001});
+    const pop=smooth((ms-770)/250),slide=smooth((ms-1190)/440);
+    const width=42*name.length+17;
+    ctx.translate(-width*.5*slide,143);
+    ctx.scale(pop,pop);
     ctx.imageSmoothingEnabled=false;
-    if(job==='doctor')ctx.drawImage(icons,96,15,41,40,-94,-100,188,184);
-    else if(job==='impostor')ctx.drawImage(icons,96,76,33,35,-88,-102,176,187);
-    else avatar(ctx,skins[0],0,85,190);
-    ctx.fillStyle=job==='impostor'?'#d31826':'#00852c';
-    ctx.font='900 54px system-ui,"Noto Sans CJK KR",sans-serif';
-    ctx.fillText(job==='impostor'?'임포스터':job==='doctor'?'의사':'시민',0,139);
+    if(job==='doctor')ctx.drawImage(icons,96,15,41,40,-36,-35,72,70);
+    else if(job==='impostor')ctx.drawImage(icons,96,76,33,35,-33,-35,66,70);
+    else avatar(ctx,skins[0],0,35,70);
+    if(slide){
+      ctx.globalAlpha=slide;
+      ctx.fillStyle=job==='impostor'?'#d31826':'#00852c';
+      ctx.font='bold 44px system-ui,"Noto Sans CJK KR",sans-serif';
+      ctx.fillText(name,36+width/2+16*(1-slide),0);
+    }
     ctx.restore();
   }
 
@@ -288,37 +371,37 @@ export function createSquare(canvas,badge,send,ready,stab){
     ctx.scale(dpr,dpr);
     if(!w||!h)return;
     const n=state.players.length;
-    const unit=Math.min(h,Math.max(w*.594,w*.96-h*.363));
-    size=unit*.14838;
-    height=Math.min(size*.52,Math.max(h*.048,unit*.06467));
-    font=Math.max(10,Math.min(h*.0246,w*.0173));
-    const rx=Math.min(w*.4,h*.54),ry=h*.30,mid=h*.50;
+    const unit=Math.min(h,w*.68);
+    size=unit*.163;
+    height=unit*.073;
+    font=Math.max(10,unit*.027);
+    const rx=Math.min(w*.4,h*.59),ry=h*.31,mid=h*.5;
     center=mid;
-    const side=n>=13?3:2;
-    const top=Math.ceil(n/2)-side,bottom=n-top-2*side;
-    const offset=n>=9?(top%2?0:.5):n>=6&&n%2===0?.5:0;
+    const side=n>14?3:2;
+    const top=Math.ceil(n/2)-side,bottom=n-top-side*2;
+    const offset=n<6||(n>=11?top:n)%2?0:.5;
     seats=state.players.map((p,i)=>{
       const angle=-Math.PI/2+(i+offset)*Math.PI*2/n;
-      const a=angle+.16*Math.sin(2*angle);
-      let x=Math.cos(a),y=Math.sin(a);
-      if(n>=9){
+      const a=angle+.135*Math.sin(2*angle);
+      let x=rx*Math.cos(a),y=ry*Math.sin(a);
+      if(n>=11){
         const j=(i+Math.floor(top/2))%n;
         if(j<top||j>=top+side&&j<n-side){
           const up=j<top;
-          const t=up?j/(top-1):(n-side-1-j)/(bottom-1);
-          x=(2*t-1)*(!up&&bottom===2?.45:.69);
-          y=(up?-1:1)*(1-.45*x*x);
+          const count=up?top:bottom;
+          const t=up?j:n-side-1-j;
+          x=rx*((t+1)*2/(count+1)-1);
+          y=(up?-1:1)*ry*Math.sqrt(1-(side===3?.78:1.1)*(x/rx)**2);
         }else{
           const right=j<top+side;
-          y=(right?j-top:n-1-j)-(side-1)/2;
-          y*=.68;
-          x=(right?1:-1)*(1-.09*y*y);
+          y=((right?j-top:n-1-j)-(side-1)/2)*ry*.73;
+          x=(right?1:-1)*rx*(1-.045*(y/ry)**2);
         }
       }
-      return {p,x:w/2+rx*x,y:mid+ry*y,angle:a};
+      return {p,x:w/2+x,y:mid+y,angle:a};
     });
-    const innerY=Math.min(h*.142,ry-size*.46-height*.5-font*.92);
-    const innerX=Math.min(w*.198,h*.26,rx-size*.58-height*.42);
+    const innerY=Math.min(h*.146,ry-size*.46-height*.5-font*.92);
+    const innerX=Math.min(w*.198,h*.28,rx-size*.58-height*.42);
     nameWidth=Math.min(size,innerX*3.1/n,w*.57/n);
     backdrop.x=Math.floor((w*.5-innerX-height*.45)*dpr);
     backdrop.y=Math.floor((mid-innerY-height*.65)*dpr);
@@ -334,6 +417,16 @@ export function createSquare(canvas,badge,send,ready,stab){
         s.cx=s.x<w*.5?Math.max(s.cx,s.x+gap):Math.min(s.cx,s.x-gap);
       }
       if(s.y>mid&&Math.abs(s.x-s.cx)<size*.56+height*.4)s.cy=Math.min(s.cy,s.y-size*.46);
+    }
+    for(const s of seats){
+      s.tag=s.cx;
+      const gap=height*.31+nameWidth/2;
+      for(const other of seats){
+        const dy=s.cy-other.cy;
+        if(dy>height*.45&&dy<height+font*1.25&&Math.abs(s.cx-other.cx)<gap){
+          s.tag=other.cx+Math.sign(s.cx-other.cx)*gap;
+        }
+      }
     }
     trips=[];
     let guest;
@@ -445,21 +538,18 @@ export function createSquare(canvas,badge,send,ready,stab){
     dirty=true;
   };
 
-  function label(text,x,y,max,face){
-    ctx.font='bold '+font+'px system-ui,"Noto Sans CJK KR",sans-serif';
+  function label(p,x,y,max,face){
+    const text=p.nickname;
+    ctx.font='400 '+font+'px system-ui,"Noto Sans CJK KR",sans-serif';
     ctx.textAlign='center';
     ctx.textBaseline='middle';
-    ctx.lineJoin='round';
-    ctx.lineWidth=Math.max(2.5,font*.21);
-    ctx.strokeStyle='#332539';
     if(face){
       const width=font*1.65,gap=font*.22;
       max=Math.max(font,max-width-gap);
       x+=(width+gap)/2;
       ctx.drawImage(face,x-Math.min(ctx.measureText(text).width,max)/2-gap-width,y-width*.35,width,width*.7);
     }
-    ctx.strokeText(text,x,y,max);
-    ctx.fillStyle='#fff';
+    ctx.fillStyle=state.mates?.includes(p.id)?'#ff3030':'#fff';
     ctx.fillText(text,x,y,max);
   }
   function ability(x,y,r){
@@ -481,7 +571,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     ctx.beginPath();ctx.roundRect(x-width*.59,y-r*.68,width*1.18,r*1.36,r*.23);ctx.fill();
     if(night)ability(x,y,r);
     else{
-      label(s.p.nickname,x,s.y-size*.54,width);
+      label(s.p,x,s.y-size*.54,width);
       ctx.fillStyle='#fffdf6';
       ctx.beginPath();ctx.roundRect(x-width/2,y-r/2,width,r,r*.15);ctx.fill();
       ctx.textAlign='center';ctx.textBaseline='middle';
@@ -504,7 +594,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     }
   }
   function background(shade){
-    const scale=Math.max(w/field.width,h/field.height,Math.min(h*.00179,w*.0011));
+    const scale=Math.max(w/field.width,h/field.height,Math.min(h*.00192,w*.00119));
     const width=field.width*scale,height=field.height*scale;
     const x=w*.5-width*.481,y=center-height*.453;
     if(shade<1)ctx.drawImage(field,x,y,width,height);
@@ -604,6 +694,12 @@ export function createSquare(canvas,badge,send,ready,stab){
     }
     ctx.restore();
   }
+  function camera(x,y,zoom){
+    const dx=w/(2*zoom),dy=h/(2*zoom);
+    ctx.translate(w/2,h/2);
+    ctx.scale(zoom,zoom);
+    ctx.translate(-Math.max(dx,Math.min(w-dx,x)),-Math.max(dy,Math.min(h-dy,y)));
+  }
   function visits(elapsed,now){
     const trip=trips.find(t=>elapsed<t.start+t.span);
     hit=null;
@@ -621,20 +717,19 @@ export function createSquare(canvas,badge,send,ready,stab){
         actor=walkPath(path,dt/walk,local>span/2,now*.001);
         actor.alpha=from?1:smooth(dt/430);
       }
-      const zoom=1+.72*smooth(leg/480);
+      const close=smooth((leg-trip.enter)/(trip.attack?510:350));
+      const zoom=1+1.12*smooth(leg/480)+1.88*close;
       const focus=actor||(dt<=0?path[0]:path.at(-1));
-      const halfW=w/(2*zoom),halfH=h/(2*zoom);
-      const x=Math.max(halfW,Math.min(w-halfW,focus.x));
-      const y=Math.max(halfH,Math.min(h-halfH,focus.y-height/2));
-      ctx.translate(w/2,h/2);
-      ctx.scale(zoom,zoom);
-      ctx.translate(-x,-y);
+      const x=focus.x*(1-close)+trip.to.x*close;
+      const y=(focus.y-height/2)*(1-close)+trip.to.y*close;
+      camera(x,y,zoom);
     }
     background(1);
     for(const s of seats){
       const {p,x,y}=s;
       const door=s===trip?.from?leaving:s===trip?.to?entering:0;
       ctx.drawImage(home(p,true,null,door),x-size/2,y-size/2,size*352/330,size);
+      if(p.fallen)body(s);
     }
     if(trip?.attack&&inside>=0&&inside<3400)attack(trip,inside);
     if(actor){
@@ -659,7 +754,7 @@ export function createSquare(canvas,badge,send,ready,stab){
       }
     }
     ctx.globalAlpha=1;
-    for(const {p,x,y} of seats)label(p.nickname,x,y-size*.52,size*1.25);
+    for(const {p,x,y} of seats)label(p,x,y-size*.52,size*1.25);
     ctx.restore();
   }
   function draw(elapsed,now=elapsed){
@@ -668,7 +763,13 @@ export function createSquare(canvas,badge,send,ready,stab){
     if(!w||!h)return;
     const {phase,span,action,votes,result}=state;
     const intro=phase==='out'&&state.day===1?3000:0;
-    if(badge.hidden!==(elapsed<intro))badge.hidden=elapsed<intro;
+    const victims=result?.victims;
+    const length=phase==='dawn'&&victims?.length?span/victims.length:0;
+    const index=length?Math.min(victims.length-1,Math.floor(elapsed/length)):0;
+    const scene=length?seats.find(s=>s.p.id===victims[index]):null;
+    const ms=elapsed-index*length;
+    const show=phase==='reveal'||!!scene||elapsed<intro;
+    if(badge.hidden!==show)badge.hidden=show;
     if(dirty){
       if(phase==='visit')duration=trips.length?trips.at(-1).start+trips.at(-1).span:span;
       else if(phase==='in'||phase==='out')duration=intro+300+Math.max(0,...seats.map(s=>s.p.dead?0:s.walk));
@@ -689,13 +790,18 @@ export function createSquare(canvas,badge,send,ready,stab){
     const going=phase==='in',leaving=phase==='out',night=phase==='night';
     const moving=going||leaving;
     const eject=phase==='verdict'&&result.id;
-    const still=!night&&!moving&&!eject;
+    const still=!night&&!moving&&!eject&&!show;
     if(!dirty&&(night||still)){
       if(still)idle(now);
       return;
     }
     const t=clamp(elapsed/(duration||span));
     const shade=night?1:going?t:leaving&&state.day>1?1-t:0;
+    if(scene){
+      ctx.save();
+      const zoom=1+1.72*smooth(ms/640)*(1-smooth((ms-3170)/600));
+      camera(scene.x+size*.26,scene.y+size*.36,zoom);
+    }
     background(shade);
     const actors=[];
     let selection;
@@ -704,7 +810,7 @@ export function createSquare(canvas,badge,send,ready,stab){
       const {p,x,y}=s;
       const travel=going?s.walk-elapsed:elapsed-intro-300;
       const step=moving&&!done?clamp(travel/s.walk):going?0:1;
-      const door=moving&&!p.dead?doorAt(travel):0;
+      const door=s===scene?doorAt(ms-300):moving&&!p.dead?doorAt(travel):0;
       const chosen=night?action===p.id:state.vote===p.id;
       const edge=target(p)?(chosen?'#ff3e47':'#4bff4e'):null;
       if(shade<1)ctx.drawImage(home(p,false,edge,door),x-size/2,y-size/2,size*352/330,size);
@@ -714,9 +820,13 @@ export function createSquare(canvas,badge,send,ready,stab){
         ctx.globalAlpha=1;
       }
       if(p.dead||p.id===eject||night||going&&step===0){
-        label(p.nickname,x,y-size*.52,size*1.25,skins[p.color].face);
+        label(p,x,y-size*.52,size*1.25,skins[p.color].face);
       }
-      if(p.dead)continue;
+      if(p.dead){
+        if(s===scene)body(s,ms);
+        else if(p.fallen&&(!victims||victims.indexOf(p.id)<index))body(s);
+        continue;
+      }
       if(phase==='vote'||phase==='verdict'){
         ctx.save();
         ctx.translate(x-size*.165,y-size*.235);
@@ -729,12 +839,12 @@ export function createSquare(canvas,badge,send,ready,stab){
       if(night){
         if(chosen)ability(x,y-size*.215,Math.max(25,size*.365));
       }else if(still){
-        label(p.nickname,s.cx,s.cy-height-font*.68,nameWidth);
+        label(p,s.tag,s.cy-height-font*.68,nameWidth);
       }else if(step>0){
         const jump=eject===p.id?clamp((t-.19)/.66):0;
         const actor=walkPath(s.path,step,going,now*s.rate+s.delay);
         actor.pose.jump=jump;
-        actors.push({...actor,p,jump,step});
+        actors.push({...actor,p,jump,step,tag:s.tag});
       }
       if(menu===p.id&&target(p))selection=s;
     }
@@ -743,9 +853,13 @@ export function createSquare(canvas,badge,send,ready,stab){
       const {x,y,jump,p,step}=a;
       const py=y-h*1.27*jump*jump;
       avatar(ctx,skins[p.color],x,py,height,a.pose);
-      if(step>.77&&p.id!==eject)label(p.nickname,x,py-height-font*.68,nameWidth);
+      if(step>.77&&p.id!==eject)label(p,step===1?a.tag:x,py-height-font*.68,nameWidth);
     }
-    if(elapsed<intro)reveal(elapsed);
+    if(scene){
+      ctx.restore();
+      if(ms>=3500)reveal(scene.p,ms-3500);
+    }else if(phase==='reveal')reveal(seats.find(s=>s.p.id===result.id).p,elapsed);
+    else if(elapsed<intro)reveal(me,elapsed);
     if(selection)panel(selection,night);
     if(still)idle(now);
     dirty=false;

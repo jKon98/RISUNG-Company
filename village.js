@@ -325,7 +325,8 @@ export function createVillage({send,leave,stab}){
       if(!state||town.hidden)return;
       const elapsed=Math.max(0,now-start);
       square.draw(elapsed,now);
-      if(state.phase==='out'&&state.day===1&&clock.hidden!==badge.hidden)clock.hidden=badge.hidden;
+      const hidden=state.phase==='visit'||!!badge.hidden;
+      if(clock.hidden!==hidden)clock.hidden=hidden;
       const seconds=Math.max(0,Math.ceil(((square.duration??state.span)-elapsed)/1000));
       if(clock.textContent!==String(seconds)){
         clock.textContent=String(seconds);
