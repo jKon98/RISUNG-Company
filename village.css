@@ -90,8 +90,12 @@ body.inVillage :is(#settingsButton,#voiceToggle){
   display:grid;place-items:center;top:calc(5.15dvh - var(--control)/2);right:2.1vw;left:auto;transform:none;
   z-index:22;width:var(--control);height:var(--control);background:#fff;border-radius:50%;box-shadow:0 .27dvh #53443b80;
 }
+#voiceToggle #voiceIcon{
+  position:absolute;left:50%;top:50%;height:100%;width:auto;max-width:none;transform:translate(-50%,-50%);
+}
+#voiceToggle[aria-label="마이크 켜기"] #voiceIcon{transform:translate(-45.3846%,-50%)}
 body.inVillage #voiceToggle{right:calc(2.65vw + var(--control));padding:.28vw}
-body.inVillage #voiceToggle img{filter:brightness(.14);width:89%;height:89%}
+body.inVillage #voiceToggle #voiceIcon{filter:brightness(.14);height:calc(89% - .5vw)}
 body.inVillage #voiceToggle[aria-pressed=true]{background:#b1f28a}
 body.inVillage #voiceLevel{display:none}
 #town,#square{position:absolute;inset:0}

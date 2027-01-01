@@ -51,7 +51,7 @@ function publish(room,only){
     votes:room.phase==='vote'?tally(living(room),'vote'):room.votes
   };
   for(const p of only?[only]:room.players.values()){
-    if(!p.bot)sendObject(p.socket,{...packet,id:p.id,role:p.role,slot:p.slot,vote:p.vote,action:p.action});
+    if(!p.bot)sendObject(p.socket,{...packet,id:p.id,role:p.role,slot:p.slot,vote:p.vote,action:p.action,visit:p.visit});
   }
 }
 
@@ -74,7 +74,7 @@ function phase(room,name,span,result){
   if(name==='lobby'){
     room.seats=null;
     room.day=0;
-    for(const p of room.players.values())Object.assign(p,{dead:false,role:null,slot:null,vote:null,action:null});
+    for(const p of room.players.values())Object.assign(p,{dead:false,role:null,slot:null,vote:null,action:null,visit:undefined});
   }
   if(name==='out')room.day++;
   if(name==='vote'||name==='night'){
@@ -108,12 +108,7 @@ function advance(room){
   switch(room.phase){
     case 'out':{
       if(room.day===1)return vote();
-      const target=leader(tally(alive.filter(p=>p.role==='impostor'),'action'));
-      const hit=alive.find(p=>p.id===target);
-      const saved=alive.some(p=>p.role==='doctor'&&p.action===target);
-      if(hit&&!saved)hit.dead=true;
-      for(const p of room.seats)p.action=null;
-      return phase(room,'dawn',2400,{victim:hit?.dead?hit.nickname:null});
+      return phase(room,'dawn',2400,room.result);
     }
     case 'dawn':return finish(room,vote);
     case 'vote':{
@@ -127,7 +122,27 @@ function advance(room){
       return finish(room,()=>phase(room,'in',2200));
     }
     case 'in':return phase(room,'night',30000);
-    case 'night':return phase(room,'out',2350);
+    case 'night':{
+      const counts=tally(alive,'action');
+      if(!Object.keys(counts).length)return phase(room,'out',2350);
+      const target=leader(tally(alive.filter(p=>p.role==='impostor'),'action'));
+      const saved=target&&alive.some(p=>p.role==='doctor'&&p.action===target);
+      room.hit=saved?null:target;
+      for(const p of alive){
+        const helped=p.role==='doctor'&&p.action===target;
+        p.visit={count:counts[p.id]||0,saved:saved&&(p.id===target||helped)?target:null};
+      }
+      return phase(room,'visit',6400);
+    }
+    case 'visit':{
+      const hit=alive.find(p=>p.id===room.hit);
+      if(hit)hit.dead=true;
+      for(const p of room.seats){
+        p.action=null;
+        p.visit=undefined;
+      }
+      return phase(room,'out',2350,{victim:hit?.nickname??null});
+    }
     case 'end':return phase(room,'lobby',0);
   }
 }
