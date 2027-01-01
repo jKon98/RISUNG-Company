@@ -404,7 +404,6 @@ export function createSquare(canvas,badge,send,ready,stab){
     const name=job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
     const fly=smooth((ms-450)/430);
     const shrink=1-smooth((ms-2650)/350);
-    const zoom=smooth(ms/500)*shrink;
     const scale=Math.min(w*.89/532,h*.75/446);
     ctx.save();
     if(fly&&shrink){
@@ -416,6 +415,11 @@ export function createSquare(canvas,badge,send,ready,stab){
       ctx.beginPath();
       ctx.roundRect(-266,-223,532,446,29);
       ctx.fill();
+      ctx.globalCompositeOperation='destination-out';
+      ctx.beginPath();
+      ctx.roundRect(-116,-98,232,244,16);
+      ctx.fill();
+      ctx.globalCompositeOperation='source-over';
       ctx.textAlign='center';
       ctx.textBaseline='middle';
       ctx.fillStyle='#111';
@@ -437,14 +441,6 @@ export function createSquare(canvas,badge,send,ready,stab){
       }
     }
     ctx.restore();
-    if(p.fallen)body(s,3500,zoom);
-    else{
-      const x=p.dead?s.cx:s.x+size*.26;
-      const y=p.dead?-height:s.y+size*.082+height/2;
-      const h2=(height+(scale*210-height)*smooth(ms/500))*shrink;
-      avatar(ctx,skins[p.color],x+(w/2-x)*zoom,y+(h/2-y)*zoom+h2/2,h2,
-        {time:ms*.001,face:p.dead?skins[p.color].dead:null});
-    }
   }
 
   function layout(){
@@ -853,6 +849,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     const scene=length?seats.find(s=>s.p.id===victims[index]):null;
     const ms=elapsed-index*length;
     const show=phase==='reveal'||!!scene||elapsed<intro;
+    const revealSeat=phase==='reveal'?seats.find(s=>s.p.id===result.id):elapsed<intro?seats.find(s=>s.p===me):null;
     if(badge.hidden!==show)badge.hidden=show;
     if(dirty){
       if(phase==='visit')duration=trips.length?trips.at(-1).start+trips.at(-1).span:span;
@@ -881,10 +878,17 @@ export function createSquare(canvas,badge,send,ready,stab){
     }
     const t=clamp(elapsed/(duration||span));
     const shade=night?1:going?t:leaving&&state.day>1?1-t:0;
-    if(scene){
+    if(scene||revealSeat){
       ctx.save();
-      const zoom=1+1.72*smooth(ms/640)*(1-smooth((ms-4000)/700));
-      camera(scene.x+size*.26,scene.y+size*.36,zoom);
+      const zoom=scene?1+1.72*smooth(ms/640)*(1-smooth((ms-4000)/700)):
+        1+2.64*smooth(elapsed/500);
+      const seat=scene||revealSeat;
+      const actorY=seat.p.fallen?
+        seat.y+size*.51+height*.82-20*height/107:
+        seat.y+size*.082+height*.48;
+      ctx.translate(w/2,h/2);
+      ctx.scale(zoom,zoom);
+      ctx.translate(-(seat.x+size*.26),-actorY);
     }
     background(shade);
     const actors=[];
@@ -903,6 +907,7 @@ export function createSquare(canvas,badge,send,ready,stab){
         ctx.drawImage(home(p,true,edge,door),x-size/2,y-size/2,size*352/330,size);
         ctx.globalAlpha=1;
       }
+      if(elapsed<intro&&s===revealSeat)avatar(ctx,skins[p.color],x+size*.26,y+size*.082+height,height,{time:now*.001});
       if(p.dead||p.id===eject||night||going&&step===0){
         label(p,x,y-size*.52,size*1.25,skins[p.color].face);
       }
@@ -942,8 +947,13 @@ export function createSquare(canvas,badge,send,ready,stab){
     if(scene){
       if(ms>=3500)reveal(scene,ms-3500);
       ctx.restore();
-    }else if(phase==='reveal')reveal(seats.find(s=>s.p.id===result.id),elapsed);
-    else if(elapsed<intro)reveal(seats.find(s=>s.p===me),elapsed);
+    }else if(phase==='reveal'){
+      reveal(revealSeat,elapsed);
+      ctx.restore();
+    }else if(elapsed<intro){
+      reveal(revealSeat,elapsed);
+      ctx.restore();
+    }
     if(selection)panel(selection,night);
     if(still)idle(now);
     dirty=false;
