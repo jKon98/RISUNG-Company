@@ -85,7 +85,7 @@ function avatar(ctx,skin,x,y,h,pose){
 }
 
 const clamp=t=>Math.min(1,Math.max(0,t));
-function routes(seats,size,height){
+function routes(seats,size,height,trips=[]){
   const nodes=[];
   const boxes=seats.map(s=>{
     const l=s.x-size*.45-height*.4,r=s.x+size*.56+height*.4;
@@ -93,8 +93,12 @@ function routes(seats,size,height){
     const x=s.x+size*.26;
     const exit={x,y:b},end={x:s.cx,y:s.cy};
     nodes.push({x:l,y:t},{x:r,y:t},{x:l,y:b},{x:r,y:b},exit,end);
-    return {l,r,t,b,s,exit,end};
+    const door={x,y:s.y+size*.082+height,d:0};
+    return {l,r,t,b,s,exit,end,door};
   });
+  for(const trip of trips){
+    if(!trip.from)nodes.push(trip.center);
+  }
   for(const a of nodes){
     a.links=[];
     for(const b of nodes){
@@ -113,14 +117,13 @@ function routes(seats,size,height){
       }
     }
   }
-  for(const {s,exit,end} of boxes){
+  function route(exit,end,door,arrival){
     for(const node of nodes){
       node.dist=Infinity;
       node.used=false;
       node.prev=null;
     }
-    const door={x:exit.x,y:s.y+size*.082+height,d:0};
-    exit.dist=exit.y-door.y;
+    exit.dist=door?exit.y-door.y:0;
     for(;;){
       let a;
       for(const node of nodes){
@@ -135,15 +138,22 @@ function routes(seats,size,height){
         }
       }
     }
-    s.path=[];
-    for(let a=end;a;a=a.prev)s.path.unshift({x:a.x,y:a.y,d:a.dist});
-    s.path.unshift(door);
-    let facing=Math.sign(s.cx-door.x)||1;
-    for(let i=s.path.length-1;i>0;i--){
-      const dx=s.path[i].x-s.path[i-1].x;
+    const path=[];
+    for(let a=end;a;a=a.prev)path.unshift({x:a.x,y:a.y,d:a.dist});
+    if(door)path.unshift(door);
+    if(arrival)path.push({...arrival,d:end.dist+end.y-arrival.y});
+    let facing=Math.sign(end.x-exit.x)||1;
+    for(let i=path.length-1;i>0;i--){
+      const dx=path[i].x-path[i-1].x;
       if(Math.abs(dx)>.01)facing=Math.sign(dx);
-      s.path[i].facing=facing;
+      path[i].facing=facing;
     }
+    return path;
+  }
+  for(const {s,exit,end,door} of boxes)s.path=route(exit,end,door);
+  for(const trip of trips){
+    const from=boxes.find(b=>b.s===trip.from),to=boxes.find(b=>b.s===trip.to);
+    trip.path=route(from?.exit||trip.center,to.exit,from?.door,to.door);
   }
 }
 
@@ -152,11 +162,13 @@ export function createSquare(canvas,badge,send,ready){
   const backdrop=document.createElement('canvas');
   const skins=[],homes=new Map();
   const houses=new Image(),sheet=new Image(),actions=new Image(),icons=new Image();
-  let state,me,seats=[],menu,hit,w,h,size,height,font,nameWidth,dpr,dirty=true,loaded=false;
+  let state,me,seats=[],trips=[],menu,hit,w,h,size,height,font,nameWidth,dpr,dirty=true,loaded=false;
   houses.src='/houses.webp';sheet.src='/villager.webp';actions.src='/action.webp';
   icons.src='/roles.webp';
-  Promise.all([houses.decode(),sheet.decode(),actions.decode(),icons.decode()]).then(()=>{
-    for(const color of palette){
+  const cross=new Image();
+  cross.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAXCAYAAAAP6L+eAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAABtSURBVEhL7YyxCcAwAMNyS+/ps72wXUTwIAKGli4RaLM1fuG4znslsx6Lpcx6LJYy67FYyqzHYimzHoulzHosljJz7PCGOzzd4el34RV2SJn1WCxl1mOxlFmPxVJmPRZLmfVYLGXWY7GUmTDGAyW0Yd9+68E3AAAAAElFTkSuQmCC';
+  Promise.all([houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode()]).then(()=>{
+    for(const color of [...palette,'#858585']){
       const skin=document.createElement('canvas');
       skin.width=90;skin.height=116;
       const brush=skin.getContext('2d');
@@ -260,7 +272,14 @@ export function createSquare(canvas,badge,send,ready){
       s.cy=mid+height*.5+font*.36+innerY*Math.sin(s.angle);
       if(s.y>mid&&Math.abs(s.x-s.cx)<size*.56+height*.4)s.cy=Math.min(s.cy,s.y-size*.46);
     }
-    routes(seats,size,height);
+    trips=[];
+    if(state.phase==='visit'){
+      const self=seats.find(s=>s.p===me);
+      const target=seats.find(s=>s.p.id===state.action);
+      if(target)trips.push({from:self,to:target,count:1});
+      if(state.visit?.count)trips.push({center:{x:w/2,y:h/2+height/2},to:self,count:state.visit.count});
+    }
+    routes(seats,size,height,trips);
     dirty=true;
   }
 
@@ -373,11 +392,90 @@ export function createSquare(canvas,badge,send,ready){
       if(!s.p.dead)avatar(ctx,skins[s.p.color],s.cx,s.cy,height,{time:now*s.rate+s.delay,facing:s.path.at(-1).facing});
     }
   }
+  function walkPath(path,step,back,time){
+    const total=path.at(-1).d;
+    const dist=step*total;
+    const i=path.findIndex((point,j)=>j&&point.d>=dist);
+    const a=path[i-1],b=path[i];
+    const u=(dist-a.d)/(b.d-a.d);
+    const pose={time,facing:b.facing};
+    if(step>0&&step<1){
+      const length=total*107/height;
+      const steps=Math.min(11,Math.max(3,Math.round(length/56)));
+      pose.phase=(back?1-step:step)*steps;
+      pose.reach=Math.min(28,length/steps/2);
+      const mix=clamp(Math.min(pose.phase,steps-pose.phase)*2);
+      pose.weight=mix*mix*(3-2*mix);
+      if(back)pose.facing*=-1;
+    }
+    return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,pose};
+  }
+  function visits(t,now){
+    const index=Math.min(trips.length-1,Math.floor(t*trips.length));
+    const trip=trips[index];
+    const progress=t*trips.length-index;
+    const leg=Math.min(progress,1-progress);
+    const spread=trip?.count>1 ? .105 : 0;
+    const duration=.33-spread*.5;
+    const enter=.065+duration;
+    const actors=[];
+    hit=null;
+    ctx.fillStyle='#fff';
+    ctx.fillRect(0,0,w,h);
+    ctx.save();
+    if(trip){
+      const {from,to,path,count}=trip;
+      if(!from){
+        const zoom=1+clamp(leg/.12)*.72;
+        const pan=clamp((leg-.085)/.225);
+        const focus=pan*pan*(3-2*pan);
+        ctx.translate(w/2,h/2);
+        ctx.scale(zoom,zoom);
+        ctx.translate(-w/2-(to.x-w/2)*focus,-h/2-(to.y+size*.13-h/2)*focus);
+      }
+      for(let i=0;i<count;i++){
+        const delay=spread*i/Math.max(1,count-1);
+        const step=(leg-.065-delay)/duration;
+        if(step<=0||step>=1)continue;
+        const actor=walkPath(path,step,progress>.5,now*.001);
+        actors.push(actor);
+      }
+    }
+    for(const s of seats){
+      const {p,x,y}=s;
+      let gate=0;
+      if(s===trip?.from)gate=Math.min(leg-.012,.14-leg);
+      if(s===trip?.to)gate=Math.min(leg-enter+.085,enter+spread+.04-leg);
+      const door=gate<=0?0:gate<.025?1:2;
+      ctx.drawImage(home(p,!p.dead,null,door),x-size/2,y-size/2,size*352/330,size);
+    }
+    for(const a of actors){
+      avatar(ctx,skins[trip.from?me.color:palette.length],a.x,a.y,height,a.pose);
+    }
+    if(trip&&state.visit?.saved===trip.to.p.id){
+      const {x,y}=trip.to;
+      for(let i=0;i<11;i++){
+        const age=(progress-.45-(i%4)*.024)/.24;
+        if(age<0||age>1)continue;
+        const r=size*(.075+.016*(i%3));
+        ctx.globalAlpha=Math.min(1,age*8,(1-age)*3);
+        ctx.drawImage(cross,x+Math.cos(i*2.4)*size*.49-r/2,y+size*(.27*Math.sin(i*2.4)-age*.77)-r/2,r,r*23/22);
+      }
+    }
+    ctx.globalAlpha=1;
+    for(const {p,x,y} of seats)label(p.nickname,x,y-size*.52,size*1.25);
+    ctx.restore();
+  }
   function draw(elapsed,now=elapsed){
     if(!loaded||!state)return;
     if(w!==canvas.clientWidth||h!==canvas.clientHeight)layout();
     if(!w||!h)return;
     const {phase,span,action,votes,result}=state;
+    if(phase==='visit'){
+      if(dirty||trips.length)visits(clamp(elapsed/span),now);
+      dirty=false;
+      return;
+    }
     const going=phase==='in',leaving=phase==='out',night=phase==='night';
     const moving=going||leaving;
     const eject=phase==='verdict'&&result.id;
@@ -400,10 +498,10 @@ export function createSquare(canvas,badge,send,ready){
       const chosen=night?action===p.id:state.vote===p.id;
       const edge=target(p)?(chosen?'#ff3e47':'#4bff4e'):null;
       ctx.drawImage(home(p,lit&&!p.dead,edge,p.dead?0:door),x-size/2,y-size/2,size*352/330,size);
-      if(p.dead){
+      if(p.dead||p.id===eject||night||going&&step===0){
         label(p.nickname,x,y-size*.52,size*1.25,skins[p.color].face);
-        continue;
       }
+      if(p.dead)continue;
       if(phase==='vote'||phase==='verdict'){
         ctx.save();
         ctx.translate(x-size*.165,y-size*.235);
@@ -414,30 +512,14 @@ export function createSquare(canvas,badge,send,ready){
         ctx.restore();
       }
       if(night){
-        label(p.nickname,x,y-size*.52,size*1.25);
         if(chosen)ability(x,y-size*.215,Math.max(25,size*.365));
       }else if(still){
         label(p.nickname,s.cx,s.cy-height-font*.68,nameWidth);
       }else if(step>0){
         const jump=eject===p.id?clamp((t-.19)/.66):0;
-        const path=s.path;
-        const total=path.at(-1).d;
-        const dist=step*total;
-        const i=path.findIndex(point=>point.d>=dist);
-        const a=path[i-1],b=path[i];
-        const u=(dist-a.d)/(b.d-a.d);
-        const time=now*s.rate+s.delay;
-        const pose={time,jump,facing:b.facing};
-        if(moving&&step<1){
-          const length=total*107/height;
-          const steps=Math.min(11,Math.max(3,Math.round(length/56)));
-          pose.phase=(going?1-step:step)*steps;
-          pose.reach=Math.min(28,length/steps/2);
-          const mix=clamp(Math.min(pose.phase,steps-pose.phase)*2);
-          pose.weight=mix*mix*(3-2*mix);
-          if(going)pose.facing*=-1;
-        }
-        actors.push({p,x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,jump,pose});
+        const actor=walkPath(s.path,step,going,now*s.rate+s.delay);
+        actor.pose.jump=jump;
+        actors.push({...actor,p,jump});
       }
       if(menu===p.id&&target(p))selection=s;
     }
@@ -446,7 +528,7 @@ export function createSquare(canvas,badge,send,ready){
       const {x,y,jump,p}=a;
       const py=y-h*1.27*jump*jump;
       avatar(ctx,skins[p.color],x,py,height,a.pose);
-      if(step>.77)label(p.nickname,x,py-height-font*.68,nameWidth);
+      if(step>.77&&p.id!==eject)label(p.nickname,x,py-height-font*.68,nameWidth);
     }
     if(selection)panel(selection,night);
     if(still)idle(now);
@@ -462,11 +544,11 @@ export function createSquare(canvas,badge,send,ready){
       state=msg;
       if(first&&loaded)drawRoles();
       me=msg.players.find(p=>p.id===msg.id);
-      if(first||seats.length!==msg.players.length)layout();
+      if(first||seats.length!==msg.players.length||changed&&msg.phase==='visit')layout();
       else seats.forEach((s,i)=>s.p=msg.players[i]);
       dirty=true;
     },
-    clear(){state=me=menu=hit=null;seats=[];},
+    clear(){state=me=menu=hit=null;seats=[];trips=[];},
     draw
   };
 }
