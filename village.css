@@ -14,6 +14,25 @@
   background:none;touch-action:manipulation;
 }
 #village button:disabled{cursor:default}
+#testMenu{
+  width:min(360px,90vw);max-height:88dvh;padding:16px;border:0;border-radius:20px;
+  color:#373139;background:#faf9fa;font:600 clamp(15px,2.5dvh,20px)/1.3 system-ui,sans-serif;
+}
+#testMenu::backdrop{background:#19122373}
+#testMenu header,#testJobs div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#testTitle{font-size:1.23em}
+#testMenu h3{font-size:1em;margin:12px 0 8px}
+#testMenu button{min-height:42px;border-radius:10px;background:#e6e3e8;box-shadow:inset 0 -3px #24142a22}
+#testMenu #testClose{width:42px;color:#982c30;font-size:1.5em}
+#testPick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#testMenu button:disabled{opacity:.4}
+#testMenu [aria-pressed=true],#testMenu #testSkip{color:white;background:#8050be}
+#testMenu #testSkip{width:100%;margin-top:12px}
+#testJobs{max-height:42dvh;overflow:auto;background:#eceaec;border-radius:10px;padding:0 12px}
+#testJobs div{padding:8px 0}
+#testJobs div+div{border-top:1px solid #d8d4d9}
+#testJobs b{flex:none;color:#247631}
+#testJobs b[data-role=impostor]{color:#b82c32}
 #village button:enabled:hover{filter:brightness(1.07)}
 #village button:enabled:active{translate:0 2px}
 #village b{font-weight:500;font-variant-numeric:tabular-nums}

@@ -63,6 +63,16 @@ function finish(room,next){
   }else next();
 }
 
+function chooseBots(room){
+  const alive=living(room);
+  const key=room.phase==='vote'?'vote':'action';
+  for(const bot of alive){
+    if(!bot.bot||bot[key]||key==='action'&&bot.role==='citizen')continue;
+    const targets=alive.filter(p=>p!==bot&&(bot.role!=='impostor'||p.role!=='impostor'));
+    if(targets.length)bot[key]=targets[crypto.randomInt(targets.length)].id;
+  }
+}
+
 function phase(room,name,span=0,result){
   clearTimeout(room.timer);
   clearTimeout(room.botTimer);
@@ -82,12 +92,7 @@ function phase(room,name,span=0,result){
   if(name==='vote'||name==='night'){
     for(const p of room.seats){p.vote=null;p.action=null;}
     room.botTimer=setTimeout(()=>{
-      const alive=living(room);
-      for(const bot of alive.filter(p=>p.bot)){
-        if(name==='night'&&bot.role==='citizen')continue;
-        const targets=alive.filter(p=>p!==bot&&(bot.role!=='impostor'||p.role!=='impostor'));
-        if(targets.length)bot[name==='vote'?'vote':'action']=targets[crypto.randomInt(targets.length)].id;
-      }
+      chooseBots(room);
       checkTime(room);
     },4000);
   }
@@ -186,6 +191,11 @@ function removeClient(client){
   });
 }
 
+function solo(room,p){
+  const seats=room.seats||[...room.players.values()];
+  return room.ownerId===p.id&&seats.every(v=>v===p||v.bot);
+}
+
 function handleMessage(p,text){
   let msg;
   try{msg=JSON.parse(text);}catch{return;}
@@ -212,6 +222,17 @@ function handleMessage(p,text){
     return;
   }
   if(room.phase!=='lobby'){
+    if(msg.type==='testRoles'&&solo(room,p)){
+      const jobs=room.seats.filter(v=>v.bot).map(v=>({name:v.nickname,role:v.role}));
+      return sendObject(p.socket,{type:'testRoles',jobs});
+    }
+    if(msg.type==='testSkip'&&solo(room,p)&&msg.day===room.day&&msg.phase===room.phase){
+      if(room.phase==='vote'||room.phase==='night'){
+        chooseBots(room);
+        advance(room);
+      }
+      return;
+    }
     if(p.dead||!target||target.dead||Date.now()>=room.start+room.span)return;
     if(room.phase==='vote'&&msg.type==='vote'&&!p.vote){
       p.vote=target.id;
@@ -278,6 +299,13 @@ function handleMessage(p,text){
         seat.slot=slots.splice(crypto.randomInt(slots.length),1)[0];
         const job=room.roles[seat.slot],pool=pools[job];
         seat.role=pool?pool[crypto.randomInt(pool.length)]:job;
+      }
+      if(msg.role&&solo(room,p)){
+        const other=room.seats.find(v=>v.role===msg.role);
+        if(other&&other!==p){
+          [p.slot,other.slot]=[other.slot,p.slot];
+          [p.role,other.role]=[other.role,p.role];
+        }
       }
       return phase(room,'out');
     }
