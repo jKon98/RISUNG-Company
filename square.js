@@ -137,11 +137,12 @@ export function createSquare(canvas,badge,send,ready){
       for(let j=0;j<3;j++)data[i+j]=tint[j]*shade;
     }
     bar.putImageData(pixels,0,0);
-    roles.forEach((job,i)=>{
+    roles.forEach((slot,i)=>{
+      const job=i===mine?state.role:slot;
       const x=i*66;
       if(job==='doctor')bar.drawImage(icons,96,15,41,40,x+13,9,37,36);
-      else if(job==='impostor')bar.drawImage(icons,96,76,33,35,x+14,8,35,37);
-      else if(job==='citizen')avatar(bar,sheet,skins[0],x+32,48,40);
+      else if(i===mine&&job==='impostor')bar.drawImage(icons,96,76,33,35,x+14,8,35,37);
+      else if(i===mine&&job==='citizen')avatar(bar,sheet,skins[0],x+32,48,40);
       else bar.drawImage(icons,154,13,28,44,x+20,9,24,37);
     });
   }
@@ -158,15 +159,17 @@ export function createSquare(canvas,badge,send,ready){
     size=Math.min(h*(.212-.075*k),w*(.18-.062*k));
     font=Math.max(10,Math.min(h*.023,w*.016)*(1-.2*k));
     height=Math.min(size*.52,h*(.093-.041*clamp((n-8)/8)));
-    const rx=Math.min(w*.374,h*.7,w*.49-size*.56-height*.8);
     const ry=Math.min(h*.405-size*.52,(h*.88-size*.89-height)/2);
+    const rx=Math.min(w*.374,ry*1.5,w*.49-size*.56-height*.8);
+    const innerY=h*(.11+.065*k);
+    const innerX=Math.min(w*(.125+.034*k),innerY*1.45);
     const mid=Math.min(h*.54,h*.99-ry-size*.45-height);
     seats=state.players.map((p,i)=>{
       const angle=-Math.PI/2+(i+(n>=6&&n%2===0?.5:0))*Math.PI*2/n;
       const a=angle+.113*k*Math.sin(2*angle);
       const u=Math.cos(a),v=Math.sin(a);
-      const b=angle+.195*k*Math.sin(2*angle);
-      return {p,x:w*.5+rx*u,y:mid+ry*v,cx:w*.5+Math.min(w,h*2)*(.125+.034*k)*Math.cos(b),cy:mid+h*(.103+.055*k)*Math.sin(b)+size*.19};
+      const b=angle+.135*Math.sin(2*angle);
+      return {p,x:w*.5+rx*u,y:mid+ry*v,cx:w*.5+innerX*Math.cos(b),cy:mid+innerY*Math.sin(b)+size*.19};
     });
     let scale=1;
     for(let i=0;i<n;i++){
