@@ -6,6 +6,7 @@
 <title>RISUNG Company</title>
 <link rel="stylesheet" href="/game.css">
 <link rel="stylesheet" href="/settings.css">
+<link rel="stylesheet" href="/village.css">
 </head>
 <body>
 <div id="entryGate">
@@ -16,6 +17,62 @@
     <p id="entryError" role="status"></p>
   </form>
 </div>
+<section id="village" hidden>
+  <div id="hall">
+    <section class="column">
+      <h2>플레이어 <b id="guestCount"></b></h2>
+      <div id="guests" class="tray"></div>
+      <button class="lilac host" data-do="addBot" aria-label="봇 추가">＋</button>
+    </section>
+    <section class="column">
+      <h2>모든 역할</h2>
+      <div id="available" class="tray"></div>
+      <button class="lime host" data-do="auto">자동</button>
+    </section>
+    <section class="column">
+      <h2>역할 <b id="roleTotal"></b></h2>
+      <div id="roster"></div>
+    </section>
+    <section class="column options">
+      <h2>설정</h2>
+      <div class="tray" id="prefs">
+        <div class="invite">
+          <button id="reveal" aria-label="로비 코드 보기">로비 코드 <b id="secret">******</b></button>
+          <button id="copyCode" aria-label="로비 코드 복사">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+              <path d="M6 23H3V3H21V6 M9 9H28V29H9Z M13 15H24 M13 21H24"/>
+            </svg>
+          </button>
+        </div>
+        <div id="swatches"></div>
+        <div class="duration">투표 시간
+          <button class="minus host" data-key="seconds" data-step="-1" aria-label="투표 시간 줄이기">−</button>
+          <b id="seconds"></b>
+          <button class="plus host" data-key="seconds" data-step="1" aria-label="투표 시간 늘리기">+</button>
+        </div>
+        <div class="duration">밤 시간 <b>30초</b></div>
+      </div>
+      <div id="chatSlot"></div>
+      <div class="pair">
+        <button id="exitHall">퇴장</button>
+        <button class="host" data-do="start">시작</button>
+      </div>
+    </section>
+  </div>
+  <div id="town" hidden>
+    <canvas id="square" aria-label="마을"></canvas>
+    <div id="badge"><i></i><span></span></div>
+    <div id="dayBar"><span></span><time></time></div>
+    <div id="news" hidden></div>
+    <button id="toggleTalk" aria-expanded="false">채팅</button>
+    <div id="talkSlot" hidden></div>
+  </div>
+  <form id="talk">
+    <div id="lines" role="log"></div>
+    <input aria-label="채팅" autocomplete="off" placeholder="메시지를 보내세요…" maxlength="120">
+  </form>
+  <div id="hallNotice" role="status" hidden></div>
+</section>
 <canvas id="world"></canvas>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="rotateNotice">화면을 가로로 돌려주세요.</div>
