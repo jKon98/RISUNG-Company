@@ -1,6 +1,6 @@
 export const palette=['#fffefa','#ff8c20','#803da4','#3a8626','#5275df','#c71e26','#ffe453','#99f64c','#34d4c6','#ff96b6','#915b36','#f02aca','#ff500f','#93dfff','#a7a5b5','#be487a'];
 
-function limb(ctx,x,y,mx,my,tx,ty,width){
+function limb(ctx,x,y,mx,my,tx,ty,width,open=false){
   const a=Math.atan2(ty-y,tx-x);
   const dx=width*Math.sin(a),dy=-width*Math.cos(a);
   ctx.beginPath();
@@ -9,7 +9,7 @@ function limb(ctx,x,y,mx,my,tx,ty,width){
   ctx.lineTo(tx,ty);
   ctx.arcTo(mx-dx*.62,my-dy*.62,x-dx,y-dy,4);
   ctx.lineTo(x-dx,y-dy);
-  ctx.arc(x,y,width,a+Math.PI/2,a+Math.PI*1.5);
+  if(!open)ctx.arc(x,y,width,a+Math.PI/2,a+Math.PI*1.5);
   ctx.stroke();
   ctx.fill();
 }
@@ -61,7 +61,7 @@ function avatar(ctx,skin,x,y,h,pose){
     const elbow=angle+weight*(.39*dx+side*.24*lift)-side*rest*(.23+.08*Math.cos(breath-.8));
     const sx=neck+side*13*(1-turn)-dx*weight*2,sy=top+8+side*(swing*weight+sway*.24);
     const mx=sx+14*Math.sin(angle),my=sy+14*Math.cos(angle);
-    limb(ctx,sx,sy,mx,my,mx+14*Math.sin(elbow),my+14*Math.cos(elbow),6);
+    limb(ctx,sx,sy,mx,my,mx+14*Math.sin(elbow),my+14*Math.cos(elbow),6,true);
   }
   const near=turn<.5?0:dx<0?1:-1;
   if(!pose.armed&&near!==-1)arm(-1);
@@ -76,10 +76,23 @@ function avatar(ctx,skin,x,y,h,pose){
   ctx.fill();
   ctx.fillRect(neck-13,top-4,26,12);
   if(near)arm(near);
+  if(turn<.5){
+    for(const side of [-1,1]){
+      if(side===-1&&pose.armed)continue;
+      ctx.beginPath();
+      ctx.arc(neck+side*13*(1-turn)-dx*weight*2,top+8+side*(swing*weight+sway*.24),6,0,2*Math.PI);
+      ctx.fill();
+    }
+  }
   ctx.translate(neck,top+rest*.6*Math.sin(breath+.45));
   ctx.rotate(weight*(.045*swing-.055*dx)+rest*.038*Math.sin(time*1.09-.5));
   const front=1-dx*weight;
   ctx.transform(1,0,.16*front,1,2*front,0);
+  if(pose.face){
+    ctx.drawImage(pose.face,-21,-25);
+    ctx.restore();
+    return;
+  }
   ctx.drawImage(skin.head,-21,-25);
   const blink=time%4.37;
   const open=blink<.19?9-8*rest*Math.sin(blink*Math.PI/.19)**2:9;
@@ -156,10 +169,76 @@ function routes(seats,size,height,trips=[]){
   }
 }
 
+function ragdoll(){
+  const {Engine,Bodies,Body,Constraint,Composite}=Matter;
+  const engine=Engine.create({constraintIterations:5,positionIterations:8});
+  const parts=[];
+  function part(x,y,w,h,angle=0){
+    const b=Bodies.rectangle(x,y,w,h,{
+      angle,friction:0.62,frictionAir:.02,restitution:.12,
+      chamfer:{radius:Math.min(4,h*.4)},collisionFilter:{group:-1,category:1,mask:1}
+    });
+    parts.push(b);
+    return b;
+  }
+  function pin(a,b,x,y){
+    const joint=Constraint.create({
+      bodyA:a,pointA:{x:x-a.position.x,y:y-a.position.y},
+      bodyB:b,pointB:{x:x-b.position.x,y:y-b.position.y},
+      length:0,stiffness:.9,damping:.2
+    });
+    parts.push(joint);
+    return joint;
+  }
+  function chain(x,y,mx,my,tx,ty,width){
+    const upper=part((x+mx)/2,(y+my)/2,Math.hypot(mx-x,my-y),width,Math.atan2(my-y,mx-x));
+    const lower=part((mx+tx)/2,(my+ty)/2,Math.hypot(tx-mx,ty-my),width*.66,Math.atan2(ty-my,tx-mx));
+    const root=pin(torso,upper,x,y),bend=pin(upper,lower,mx,my);
+    return {root,bend,upper,lower,rest:upper.angle};
+  }
+  const torso=part(0,-58,29,46);
+  const head=part(0,-93,37,24);
+  pin(torso,head,0,-81);
+  const arms=[],legs=[];
+  for(const side of [-1,1]){
+    arms.push(chain(side*12,-74,side*21,-63,side*28,-51,10));
+    legs.push(chain(side*10,-38,side*19,-21,side*28,-3,14));
+  }
+  parts.push(Bodies.rectangle(0,25,600,50,{isStatic:true,friction:.95}));
+  Composite.add(engine.world,parts);
+  Body.setVelocity(head,{x:2,y:.38});
+  Body.setVelocity(torso,{x:1.7,y:.5});
+  const step=1000/120;
+  const doll={head,torso,arms,legs,hit:false,advance(ms){
+    const time=Math.min(2400,ms);
+    while(engine.timing.timestamp+step<=time){
+      const angle=head.angle-torso.angle;
+      head.torque-=angle*.045+head.angularVelocity*.12;
+      for(const {upper,lower,rest} of legs){
+        const hip=upper.angle-torso.angle-rest;
+        const knee=lower.angle-upper.angle;
+        const pull=hip-Math.max(-.7,Math.min(.7,hip));
+        const bend=knee-Math.max(-.28,Math.min(1.65,knee));
+        upper.torque-=.0255*pull+.0045*hip;
+        lower.torque-=.012*bend+.0015*knee;
+      }
+      for(const {upper,lower,rest} of arms){
+        upper.torque-=0.0008*(upper.angle-torso.angle-rest);
+        lower.torque-=0.001*(lower.angle-upper.angle);
+      }
+      Engine.update(engine,step);
+    }
+  }};
+  Matter.Events.on(engine,"collisionStart",event=>{
+    if(event.pairs.some(pair=>pair.bodyA===head||pair.bodyB===head))doll.hit=true;
+  });
+  return doll;
+}
+
 export function createSquare(canvas,badge,send,ready,stab){
   const ctx=canvas.getContext('2d');
   const backdrop=document.createElement('canvas');
-  const skins=[],homes=new Map();
+  const skins=[],homes=new Map(),dolls=new Map();
   const visitor=document.createElement('canvas');
   visitor.width=144;
   visitor.height=168;
@@ -216,7 +295,16 @@ export function createSquare(canvas,badge,send,ready,stab){
       head.quadraticCurveTo(9,30,34,26);
       head.lineWidth=3;
       head.stroke();
-      skins.push({body:skin,head:base,face,color});
+      function expression(eyes,mouth){
+        const tile=document.createElement('canvas');
+        tile.width=43;tile.height=30;
+        const c=tile.getContext('2d');
+        c.drawImage(base,0,0);
+        c.drawImage(sheet,eyes,9,21,9,11,6,21,9);
+        c.drawImage(sheet,mouth,18,16,14,14,14,14,11);
+        return tile;
+      }
+      skins.push({body:skin,head:base,face,color,hurt:expression(119,122),dead:expression(145,148)});
     }
     loaded=true;
     if(state)drawRoles();
@@ -253,114 +341,110 @@ export function createSquare(canvas,badge,send,ready,stab){
     });
   }
 
-  function collapse(p,x,y,h,ms){
-    const skin=skins[p.color];
-    const kneel=smooth((ms-710)/530),fall=smooth((ms-1580)/570);
-    const reach=smooth((ms-2110)/590),drop=smooth((ms-2700)/230);
-    const shake=kneel*(1-fall)*Math.sin(ms*.027);
-    const hip=-39+17*kneel+9*fall;
-    const chest=-76+25*kneel+25*fall+11*drop+shake;
-    const head=3*kneel+15*fall+5*reach;
+  function body(s,ms=3500,zoom=0){
+    if(ms<300)return;
+    const {p}=s,skin=skins[p.color];
+    const x=s.x+size*.26,y=s.y+size*.51+height*.82;
+    if(ms<1100){
+      const step=(ms-300)/800;
+      const start=s.y+size*.082+height;
+      avatar(ctx,skin,x,start+(y-start)*step,height,{
+        time:ms*.001,phase:step*3,weight:smooth(Math.min(step,1-step)*7),dy:1,reach:22,face:skin.hurt
+      });
+      return;
+    }
+    if(!dolls.has(p.id))dolls.set(p.id,ragdoll());
+    const doll=dolls.get(p.id);
+    doll.advance(ms-1100);
+    const {torso,head,arms,legs}=doll;
+    const dir=s.x<w/2?1:-1;
     ctx.save();
     ctx.translate(x,y);
-    ctx.scale(h/107,h/107);
-    ctx.lineJoin='round';
-    ctx.lineCap='round';
-    ctx.strokeStyle='#0c090a';
-    ctx.lineWidth=4;
-    ctx.fillStyle=skin.color;
-    for(const side of [1,-1]){
-      const knee=side*(18-7*kneel-6*fall)-35*fall;
-      const foot=side*26-(54+20*side)*fall;
-      limb(ctx,side*9-13*fall,hip,knee,-19+16*kneel-(10+10*side)*fall,
-        foot,-2-4*kneel-(11+10*side)*fall,9);
+    ctx.scale(dir*height/107,height/107);
+    if(zoom){
+      const m=ctx.getTransform();
+      const scale=Math.min(w*.89/532,h*.75/446)*2.64*dpr;
+      const amount=Math.abs(m.a)*(1-zoom)+scale*zoom;
+      ctx.setTransform(dir*amount,0,0,amount,
+        m.e*(1-zoom)+(w*dpr/2-dir*scale*27)*zoom,
+        m.f*(1-zoom)+(h*dpr/2+scale*19)*zoom);
     }
-    limb(ctx,head-12,chest+4,head-27,chest+20-3*fall,head-25+12*fall,chest+30-8*fall,6);
+    ctx.fillStyle=skin.color;
+    ctx.strokeStyle='#070707';
+    ctx.lineWidth=4.5;
+    ctx.lineJoin='round';
+    function draw({root,bend,lower},arm=false){
+      const a=Matter.Constraint.pointAWorld(root),b=Matter.Constraint.pointAWorld(bend);
+      limb(ctx,a.x,a.y,b.x,b.y,2*lower.position.x-b.x,2*lower.position.y-b.y,arm?6:10,arm);
+    }
+    for(const leg of legs)draw(leg);
+    draw(arms[1],true);
+    ctx.save();
+    ctx.translate(torso.position.x,torso.position.y);
+    ctx.rotate(torso.angle);
     ctx.beginPath();
-    ctx.moveTo(-17-fall*9,hip);
-    ctx.lineTo(head-14,chest-3);
-    ctx.lineTo(head+14,chest-3);
-    ctx.lineTo(17-fall*9,hip+8);
-    ctx.quadraticCurveTo(-12,hip+17,-17-fall*9,hip);
+    ctx.moveTo(-18,19);
+    ctx.lineTo(-13,-24);
+    ctx.lineTo(13,-24);
+    ctx.lineTo(18,19);
     ctx.stroke();
+    ctx.lineTo(0,25);
     ctx.fill();
-    const hand=head+26-6*fall+20*reach;
-    const wrist=chest+34-6*fall-28*reach+16*drop;
-    limb(ctx,head+12,chest+5,head+22,wrist*.5+chest*.5+6,hand,wrist,6);
-    ctx.translate(head+4*fall,chest-13+10*fall+2*drop-6*reach*(1-drop));
-    ctx.rotate(.14*kneel+.12*drop);
-    ctx.drawImage(skin.head,-21,-13);
-    ctx.beginPath();
-    ctx.moveTo(-18,8);
-    ctx.quadraticCurveTo(0,17,18,8);
-    ctx.fill();
-    ctx.stroke();
-    ctx.lineWidth=2.5;
-    ctx.beginPath();
-    for(const side of [-1,1]){
-      const eye=side*9;
-      if(drop>.8){
-        ctx.moveTo(eye-3,-5);
-        ctx.lineTo(eye+3,1);
-        ctx.moveTo(eye+3,-5);
-        ctx.lineTo(eye-3,1);
-      }else{
-        ctx.moveTo(eye-side*3,-4);
-        ctx.lineTo(eye+side*3,-1);
-        ctx.moveTo(eye,0);
-        ctx.lineTo(eye,1);
+    ctx.restore();
+    draw(arms[0],true);
+    ctx.translate(head.position.x,head.position.y);
+    ctx.rotate(head.angle);
+    ctx.drawImage(doll.hit?skin.dead:skin.hurt,-21,-13);
+    ctx.restore();
+  }
+
+  function reveal(s,ms){
+    const {p}=s;
+    const job=p.fallen||state.result?.role||state.role;
+    const name=job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
+    const fly=smooth((ms-450)/430);
+    const shrink=1-smooth((ms-2650)/350);
+    const zoom=smooth(ms/500)*shrink;
+    const scale=Math.min(w*.89/532,h*.75/446);
+    ctx.save();
+    if(fly&&shrink){
+      ctx.resetTransform();
+      ctx.translate(w*dpr/2,h*dpr/2);
+      ctx.scale(scale*dpr*fly*shrink,scale*dpr*fly*shrink);
+      ctx.rotate((fly-1)*Math.PI*6);
+      ctx.fillStyle='white';
+      ctx.beginPath();
+      ctx.roundRect(-266,-223,532,446,29);
+      ctx.fill();
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.fillStyle='#111';
+      ctx.font='bold 36px system-ui,"Noto Sans CJK KR",sans-serif';
+      ctx.fillText(p.dead?p.nickname+'의 직업:':'당신의 직업:',0,-164,462);
+      const pop=smooth((ms-880)/250),slide=smooth((ms-1240)/440);
+      const width=42*name.length+17;
+      ctx.translate(-width*.5*slide,159);
+      ctx.scale(pop,pop);
+      ctx.imageSmoothingEnabled=false;
+      if(job==='doctor')ctx.drawImage(icons,96,15,41,40,-36,-35,72,70);
+      else if(job==='impostor')ctx.drawImage(icons,96,76,33,35,-33,-35,66,70);
+      else avatar(ctx,skins[0],0,35,70);
+      if(slide){
+        ctx.globalAlpha=slide;
+        ctx.fillStyle=job==='impostor'?'#d31826':'#00852c';
+        ctx.font='bold 44px system-ui,"Noto Sans CJK KR",sans-serif';
+        ctx.fillText(name,36+width/2+16*(1-slide),0);
       }
     }
-    ctx.moveTo(-4,6);
-    ctx.quadraticCurveTo(0,drop>.8?6:1,4,6);
-    ctx.stroke();
     ctx.restore();
-  }
-
-  function body(s,ms=3500){
-    const x=s.x+size*.26,y=s.y+size*.082+height;
-    if(ms<300)return;
-    const step=clamp((ms-300)/440);
-    const floor=y+(size*.37-height*.31)*step;
-    if(step<1)avatar(ctx,skins[s.p.color],x,floor,height,{time:ms*.001,phase:step*2,weight:Math.sin(step*Math.PI),dy:1,reach:19});
-    else collapse(s.p,x-height*.3*smooth((ms-1580)/570),floor,height,ms);
-  }
-
-  function reveal(p,ms){
-    const job=p.fallen||state.role;
-    const name=job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
-    const fly=1-(1-clamp(ms/780))**2;
-    const scale=Math.min(w*.89/532,h*.75/446)*fly*(1-smooth((ms-2650)/350));
-    ctx.save();
-    ctx.translate(w*(1.35-.85*fly),h*(.22+.28*fly));
-    ctx.rotate((fly-1)*Math.PI*8);
-    ctx.scale(scale,scale);
-    ctx.fillStyle='white';
-    ctx.beginPath();
-    ctx.roundRect(-266,-223,532,446,29);
-    ctx.fill();
-    ctx.textAlign='center';
-    ctx.textBaseline='middle';
-    ctx.fillStyle='#111';
-    ctx.font='bold 36px system-ui,"Noto Sans CJK KR",sans-serif';
-    ctx.fillText(p.fallen?p.nickname+'의 직업:':'당신의 직업:',0,-164,462);
-    if(p.fallen)collapse(p,0,21,232,3500);
-    else avatar(ctx,skins[p.color],0,73,190,{time:ms*.001});
-    const pop=smooth((ms-770)/250),slide=smooth((ms-1190)/440);
-    const width=42*name.length+17;
-    ctx.translate(-width*.5*slide,143);
-    ctx.scale(pop,pop);
-    ctx.imageSmoothingEnabled=false;
-    if(job==='doctor')ctx.drawImage(icons,96,15,41,40,-36,-35,72,70);
-    else if(job==='impostor')ctx.drawImage(icons,96,76,33,35,-33,-35,66,70);
-    else avatar(ctx,skins[0],0,35,70);
-    if(slide){
-      ctx.globalAlpha=slide;
-      ctx.fillStyle=job==='impostor'?'#d31826':'#00852c';
-      ctx.font='bold 44px system-ui,"Noto Sans CJK KR",sans-serif';
-      ctx.fillText(name,36+width/2+16*(1-slide),0);
+    if(p.fallen)body(s,3500,zoom);
+    else{
+      const x=p.dead?s.cx:s.x+size*.26;
+      const y=p.dead?-height:s.y+size*.082+height/2;
+      const h2=(height+(scale*210-height)*smooth(ms/500))*shrink;
+      avatar(ctx,skins[p.color],x+(w/2-x)*zoom,y+(h/2-y)*zoom+h2/2,h2,
+        {time:ms*.001,face:p.dead?skins[p.color].dead:null});
     }
-    ctx.restore();
   }
 
   function layout(){
@@ -678,7 +762,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     ctx.fillStyle=killer.color;
     ctx.strokeStyle='#090909';
     ctx.lineWidth=1.9;
-    limb(ctx,body-3,23,body+2-thrust*9,34-raise*5,hand,wrist,3);
+    limb(ctx,body-3,23,body+2-thrust*9,34-raise*5,hand,wrist,3,true);
     if(ms>=1450){
       const index=trips.indexOf(trip);
       if(struck!==index){
@@ -799,7 +883,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     const shade=night?1:going?t:leaving&&state.day>1?1-t:0;
     if(scene){
       ctx.save();
-      const zoom=1+1.72*smooth(ms/640)*(1-smooth((ms-3170)/600));
+      const zoom=1+1.72*smooth(ms/640)*(1-smooth((ms-4000)/700));
       camera(scene.x+size*.26,scene.y+size*.36,zoom);
     }
     background(shade);
@@ -823,7 +907,7 @@ export function createSquare(canvas,badge,send,ready,stab){
         label(p,x,y-size*.52,size*1.25,skins[p.color].face);
       }
       if(p.dead){
-        if(s===scene)body(s,ms);
+        if(s===scene&&ms<3500)body(s,ms);
         else if(p.fallen&&(!victims||victims.indexOf(p.id)<index))body(s);
         continue;
       }
@@ -856,10 +940,10 @@ export function createSquare(canvas,badge,send,ready,stab){
       if(step>.77&&p.id!==eject)label(p,step===1?a.tag:x,py-height-font*.68,nameWidth);
     }
     if(scene){
+      if(ms>=3500)reveal(scene,ms-3500);
       ctx.restore();
-      if(ms>=3500)reveal(scene.p,ms-3500);
-    }else if(phase==='reveal')reveal(seats.find(s=>s.p.id===result.id).p,elapsed);
-    else if(elapsed<intro)reveal(me,elapsed);
+    }else if(phase==='reveal')reveal(seats.find(s=>s.p.id===result.id),elapsed);
+    else if(elapsed<intro)reveal(seats.find(s=>s.p===me),elapsed);
     if(selection)panel(selection,night);
     if(still)idle(now);
     dirty=false;
@@ -874,13 +958,14 @@ export function createSquare(canvas,badge,send,ready,stab){
       if(changed){done=false;struck=-1;}
       const first=!state||msg.day===1&&changed&&msg.phase==='out';
       state=msg;
+      if(first)dolls.clear();
       if(first&&loaded)drawRoles();
       me=msg.players.find(p=>p.id===msg.id);
       if(first||seats.length!==msg.players.length||changed&&msg.phase==='visit')layout();
       else seats.forEach((s,i)=>s.p=msg.players[i]);
       dirty=true;
     },
-    clear(){state=me=menu=hit=null;seats=[];trips=[];duration=undefined;done=false;},
+    clear(){dolls.clear();state=me=menu=hit=null;seats=[];trips=[];duration=undefined;done=false;},
     draw
   };
 }
