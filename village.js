@@ -5,7 +5,8 @@ export function createVillage({send,leave,stab}){
   const root=el('village'),hall=el('hall'),town=el('town');
   const talk=el('talk'),input=talk.querySelector('input'),lines=el('lines');
   const notice=el('hallNotice'),clock=el('dayBar');
-  const square=createSquare(el('square'),el('badge'),send,()=>{if(state?.phase==='lobby')guests();},stab);
+  const badge=el('badge');
+  const square=createSquare(el('square'),badge,send,()=>{if(state?.phase==='lobby')guests();},stab);
   let state,code,start,toast,canTalk=false;
   const levels={weasel:.54,builder:.23,crusade:.15,snitch:.25};
   const tracks=new Map();
@@ -252,6 +253,7 @@ export function createVillage({send,leave,stab}){
       if(!state||town.hidden)return;
       const elapsed=Math.max(0,now-start);
       square.draw(elapsed,now);
+      if(state.phase==='out'&&state.day===1&&clock.hidden!==badge.hidden)clock.hidden=badge.hidden;
       const seconds=Math.max(0,Math.ceil(((square.duration??state.span)-elapsed)/1000));
       if(clock.textContent!==String(seconds)){
         clock.textContent=String(seconds);
