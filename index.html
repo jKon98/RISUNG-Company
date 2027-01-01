@@ -72,6 +72,23 @@
     <input aria-label="채팅" autocomplete="off" placeholder="메시지를 보내세요…" maxlength="120">
   </form>
   <div id="hallNotice" role="status" hidden></div>
+  <dialog id="testMenu" aria-labelledby="testTitle">
+    <header><strong id="testTitle">테스트 치트</strong><button id="testClose" aria-label="닫기">×</button></header>
+    <section id="testLobby">
+      <h3>내 역할</h3>
+      <div id="testPick">
+        <button data-role="" aria-pressed="true">무작위</button>
+        <button data-role="citizen">시민</button>
+        <button data-role="doctor">의사</button>
+        <button data-role="impostor">임포스터</button>
+      </div>
+    </section>
+    <section id="testPlay" hidden>
+      <h3>봇 역할</h3>
+      <div id="testJobs"></div>
+      <button id="testSkip"></button>
+    </section>
+  </dialog>
 </section>
 <canvas id="world"></canvas>
 <div id="joy"><div id="joyKnob"></div></div>

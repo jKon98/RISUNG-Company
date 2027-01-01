@@ -73,6 +73,55 @@ export function createVillage({send,leave,stab}){
     clearTimeout(toast);
     toast=setTimeout(()=>notice.hidden=true,2700);
   }
+  const test=el('testMenu'),pick=el('testPick'),skip=el('testSkip');
+  let digits='',role='',solo=false;
+  function testButtons(){
+    const home=state.phase==='lobby';
+    el('testLobby').hidden=!home;
+    el('testPlay').hidden=home;
+    if(home){
+      const {doctor,random,impostor}=state.settings;
+      const counts={doctor:doctor+random,impostor,citizen:state.players.length-doctor-random-impostor};
+      if(counts[role]<=0)role='';
+      for(const button of pick.children){
+        const key=button.dataset.role;
+        button.disabled=counts[key]<=0;
+        button.setAttribute('aria-pressed',String(key===role));
+      }
+    }else{
+      skip.disabled=state.phase!=='vote'&&state.phase!=='night';
+      skip.textContent=skip.disabled?'시간 넘기기':state.phase==='vote'?'투표 넘기기':'밤 넘기기';
+    }
+  }
+  document.addEventListener('keydown',event=>{
+    if(!solo||event.repeat)return;
+    if(event.target.matches('input,textarea,select')||event.target.isContentEditable||
+      event.ctrlKey||event.altKey||event.metaKey||!/^Numpad[69]$/.test(event.code)){
+      digits='';
+      return;
+    }
+    event.preventDefault();
+    digits=(digits+event.code.at(-1)).slice(-5);
+    if(digits!=='99969')return;
+    digits='';
+    if(test.open)return test.close();
+    testButtons();
+    test.showModal();
+    if(state.phase!=='lobby'){
+      el('testJobs').replaceChildren();
+      send({type:'testRoles'});
+    }
+  });
+  el('testClose').onclick=()=>test.close();
+  pick.onclick=event=>{
+    if(event.target.dataset.role===undefined)return;
+    role=event.target.dataset.role;
+    testButtons();
+  };
+  skip.onclick=()=>{
+    send({type:'testSkip',phase:state.phase,day:state.day});
+    test.close();
+  };
   function guests(){
     const box=el('guests');
     box.replaceChildren();
@@ -146,7 +195,8 @@ export function createVillage({send,leave,stab}){
       try{await navigator.clipboard.writeText(code);}
       catch{el('secret').textContent=code;}
     }
-    if(data.do)send({type:data.do});
+    if(data.do==='start'&&solo&&role)send({type:'start',role});
+    else if(data.do)send({type:data.do});
     if(data.color)send({type:'color',color:+data.color});
     if(data.remove)send({type:'removeBot',id:data.remove});
     if(data.key)send({type:'adjust',key:data.key,step:+data.step});
@@ -165,6 +215,19 @@ export function createVillage({send,leave,stab}){
   };
   function receive(msg){
     if(msg.type==='notice')return notify(msg.body);
+    if(msg.type==='testRoles'){
+      if(!test.open)return;
+      const jobs=el('testJobs');
+      jobs.replaceChildren();
+      for(const job of msg.jobs){
+        const row=document.createElement('div'),label=document.createElement('b');
+        label.dataset.role=job.role;
+        label.textContent=job.role==='impostor'?'임포스터':job.role==='doctor'?'의사':'시민';
+        row.append(job.name,label);
+        jobs.append(row);
+      }
+      return;
+    }
     if(msg.type==='chat'){
       const line=document.createElement('div'),name=document.createElement('strong');
       name.textContent=msg.name;
@@ -176,10 +239,16 @@ export function createVillage({send,leave,stab}){
       return;
     }
     const changed=state?.phase!==msg.phase;
+    const wasHome=state?.phase==='lobby';
     state=msg;
     const {phase,players,id,result}=msg;
     const me=players.find(p=>p.id===id);
     const home=phase==='lobby';
+    solo=id===msg.ownerId&&players.every(p=>p.id===id||p.bot);
+    if(!solo||home!==wasHome){
+      role=digits='';
+      if(test.open)test.close();
+    }else if(test.open||home&&role)testButtons();
     el('voteAddBot').hidden=!home||id!==msg.ownerId;
     el('voteAddBot').disabled=players.length>=16;
     el('voteAddBot').textContent='봇 추가 ('+players.length+'/16)';
@@ -230,6 +299,9 @@ export function createVillage({send,leave,stab}){
       el('chatSlot').append(talk);
     },
     close(){
+      solo=false;
+      role=digits='';
+      if(test.open)test.close();
       current=null;
       for(const track of tracks.values()){
         clearTimeout(track.stop);
