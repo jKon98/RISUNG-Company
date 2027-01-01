@@ -171,10 +171,10 @@ export function createVillage({send,leave}){
     receive,
     draw(now){
       if(!state||town.hidden)return;
-      const elapsed=now-start;
-      const time=state.day+' - '+Math.max(0,Math.ceil((state.span-elapsed)/1000));
-      if(time!==clock.textContent)clock.textContent=time;
+      const elapsed=Math.max(0,now-start);
       square.draw(elapsed,now);
+      const time=state.day+' - '+Math.max(0,Math.ceil(((square.duration??state.span)-elapsed)/1000));
+      if(time!==clock.textContent)clock.textContent=time;
     }
   };
 }
