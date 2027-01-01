@@ -842,18 +842,22 @@ export function createSquare(canvas,badge,send,ready,stab){
     if(w!==canvas.clientWidth||h!==canvas.clientHeight)layout();
     if(!w||!h)return;
     const {phase,span,action,votes,result}=state;
+    const introMove=phase==='out'&&state.day===1?300+Math.max(0,...seats.map(s=>s.p.dead?0:s.walk)):0;
     const intro=phase==='out'&&state.day===1?3000:0;
     const victims=result?.victims;
     const length=phase==='dawn'&&victims?.length?span/victims.length:0;
     const index=length?Math.min(victims.length-1,Math.floor(elapsed/length)):0;
     const scene=length?seats.find(s=>s.p.id===victims[index]):null;
     const ms=elapsed-index*length;
-    const show=phase==='reveal'||!!scene||elapsed<intro;
-    const revealSeat=phase==='reveal'?seats.find(s=>s.p.id===result.id):elapsed<intro?seats.find(s=>s.p===me):null;
+    const introMs=elapsed-introMove;
+    const showing=elapsed>=introMove&&introMs<intro;
+    const show=phase==='reveal'||!!scene||showing;
+    const revealSeat=phase==='reveal'?seats.find(s=>s.p.id===result.id):showing?seats.find(s=>s.p===me):null;
+    const revealMs=phase==='reveal'?elapsed:introMs;
     if(badge.hidden!==show)badge.hidden=show;
     if(dirty){
       if(phase==='visit')duration=trips.length?trips.at(-1).start+trips.at(-1).span:span;
-      else if(phase==='in'||phase==='out')duration=intro+300+Math.max(0,...seats.map(s=>s.p.dead?0:s.walk));
+      else if(phase==='in'||phase==='out')duration=introMove+intro;
       else duration=undefined;
     }
     if(done){
@@ -881,11 +885,11 @@ export function createSquare(canvas,badge,send,ready,stab){
     if(scene||revealSeat){
       ctx.save();
       const zoom=scene?1+1.72*smooth(ms/640)*(1-smooth((ms-4000)/700)):
-        1+2.64*smooth(elapsed/500);
+        1+2.64*smooth(revealMs/500);
       const seat=scene||revealSeat;
-      const actorY=seat.p.fallen?
-        seat.y+size*.51+height*.82-20*height/107:
-        seat.y+size*.082+height*.48;
+      const actorY=scene?
+        scene.y+size*.51+height*.82-20*height/107:
+        seat.cy-height*.52;
       ctx.translate(w/2,h/2);
       ctx.scale(zoom,zoom);
       ctx.translate(-(seat.x+size*.26),-actorY);
@@ -896,7 +900,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     hit=null;
     for(const s of seats){
       const {p,x,y}=s;
-      const travel=going?s.walk-elapsed:elapsed-intro-300;
+      const travel=going?s.walk-elapsed:elapsed-300;
       const step=moving&&!done?clamp(travel/s.walk):going?0:1;
       const door=s===scene?doorAt(ms-300):moving&&!p.dead?doorAt(travel):0;
       const chosen=night?action===p.id:state.vote===p.id;
@@ -907,7 +911,7 @@ export function createSquare(canvas,badge,send,ready,stab){
         ctx.drawImage(home(p,true,edge,door),x-size/2,y-size/2,size*352/330,size);
         ctx.globalAlpha=1;
       }
-      if(elapsed<intro&&s===revealSeat)avatar(ctx,skins[p.color],x+size*.26,y+size*.082+height,height,{time:now*.001});
+      if(showing&&s===revealSeat)avatar(ctx,skins[p.color],s.cx,s.cy,height,{time:now*.001+s.delay});
       if(p.dead||p.id===eject||night||going&&step===0){
         label(p,x,y-size*.52,size*1.25,skins[p.color].face);
       }
@@ -929,7 +933,7 @@ export function createSquare(canvas,badge,send,ready,stab){
         if(chosen)ability(x,y-size*.215,Math.max(25,size*.365));
       }else if(still){
         label(p,s.tag,s.cy-height-font*.68,nameWidth);
-      }else if(step>0){
+      }else if(step>0&&!showing){
         const jump=eject===p.id?clamp((t-.19)/.66):0;
         const actor=walkPath(s.path,step,going,now*s.rate+s.delay);
         actor.pose.jump=jump;
@@ -945,13 +949,18 @@ export function createSquare(canvas,badge,send,ready,stab){
       if(step>.77&&p.id!==eject)label(p,step===1?a.tag:x,py-height-font*.68,nameWidth);
     }
     if(scene){
-      if(ms>=3500)reveal(scene,ms-3500);
+      if(ms>=3500){
+        reveal(scene,ms-3500);
+        body(scene,ms,1);
+      }
       ctx.restore();
     }else if(phase==='reveal'){
-      reveal(revealSeat,elapsed);
+      reveal(revealSeat,revealMs);
+      avatar(ctx,skins[revealSeat.p.color],revealSeat.cx,revealSeat.cy,height,{time:now*.001+revealSeat.delay});
       ctx.restore();
-    }else if(elapsed<intro){
-      reveal(revealSeat,elapsed);
+    }else if(showing){
+      reveal(revealSeat,revealMs);
+      avatar(ctx,skins[revealSeat.p.color],revealSeat.cx,revealSeat.cy,height,{time:now*.001+revealSeat.delay});
       ctx.restore();
     }
     if(selection)panel(selection,night);
