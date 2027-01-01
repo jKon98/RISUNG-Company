@@ -42,8 +42,9 @@ function leader(counts){
 function publish(room,only){
   const lobby=room.phase==='lobby';
   const players=(lobby?[...room.players.values()]:room.seats).map(p=>({
-    id:p.id,nickname:p.nickname,bot:!!p.bot,color:p.color,dead:!!p.dead
+    id:p.id,nickname:p.nickname,bot:!!p.bot,color:p.color,dead:!!p.dead,fallen:p.fallen
   }));
+  const team=room.seats?.filter(p=>p.role==='impostor').map(p=>p.id);
   const packet={
     type:'village',phase:room.phase,players,ownerId:room.ownerId,settings:room.settings,
     roles:lobby?undefined:room.roles,
@@ -51,7 +52,9 @@ function publish(room,only){
     votes:room.phase==='vote'?tally(living(room),'vote'):room.votes
   };
   for(const p of only?[only]:room.players.values()){
-    if(!p.bot)sendObject(p.socket,{...packet,id:p.id,role:p.role,slot:p.slot,vote:p.vote,action:p.action,visit:p.visit});
+    if(p.bot)continue;
+    const mates=p.role==='impostor'?team:undefined;
+    sendObject(p.socket,{...packet,id:p.id,role:p.role,slot:p.slot,mates,vote:p.vote,action:p.action,visit:p.visit});
   }
 }
 
@@ -86,7 +89,7 @@ function phase(room,name,span=0,result){
   if(name==='lobby'){
     room.seats=null;
     room.day=0;
-    for(const p of room.players.values())Object.assign(p,{dead:false,role:null,slot:null,vote:null,action:null,visit:undefined});
+    for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,role:null,slot:null,vote:null,action:null,visit:undefined});
   }
   if(name==='out')room.day++;
   if(name==='vote'||name==='night'){
@@ -118,7 +121,8 @@ function advance(room){
   switch(room.phase){
     case 'out':{
       if(room.day===1)return vote();
-      return phase(room,'dawn',2400,room.result);
+      const count=room.result?.victims.length||0;
+      return phase(room,'dawn',count?count*6500:2400,room.result);
     }
     case 'dawn':return finish(room,vote);
     case 'vote':{
@@ -128,9 +132,12 @@ function advance(room){
     }
     case 'verdict':{
       const out=alive.find(p=>p.id===room.result.id);
-      if(out)out.dead=true;
-      return finish(room,()=>phase(room,'in'));
+      if(!out)return finish(room,()=>phase(room,'in'));
+      out.dead=true;
+      out.fallen=out.role;
+      return phase(room,'reveal',3000,{id:out.id});
     }
+    case 'reveal':return finish(room,()=>phase(room,'in'));
     case 'in':return phase(room,'night',30000);
     case 'night':{
       const counts=tally(alive,'action');
@@ -150,7 +157,8 @@ function advance(room){
       for(const p of alive){
         if(p.visit.attacks&&p.visit.attacks===p.visit.count){
           p.dead=true;
-          victims.push(p.nickname);
+          p.fallen=p.role;
+          victims.push(p.id);
         }
       }
       for(const p of room.seats){
@@ -182,7 +190,7 @@ function removeClient(client){
     if(p.vote===client.id)p.vote=null;
     if(p.action===client.id)p.action=null;
   }
-  if(room.phase==='end'||room.phase==='verdict')return publish(room);
+  if(['end','verdict','reveal','dawn'].includes(room.phase))return publish(room);
   room.waiting?.delete(client);
   finish(room,()=>{
     if(room.waiting?.size===0)return advance(room);
@@ -316,7 +324,7 @@ function handleMessage(p,text){
 function readFrames(client,chunk){client.buffer=Buffer.concat([client.buffer,chunk]);while(client.buffer.length>=2){const b0=client.buffer[0],b1=client.buffer[1],opcode=b0&15,masked=(b1&128)!==0;let length=b1&127,offset=2;if(length===126){if(client.buffer.length<4)return;length=client.buffer.readUInt16BE(2);offset=4;}else if(length===127){if(client.buffer.length<10)return;const n=client.buffer.readBigUInt64BE(2);if(n>1048576n){client.socket.destroy();return;}length=Number(n);offset=10;}if(!masked){client.socket.destroy();return;}if(client.buffer.length<offset+4+length)return;const mask=client.buffer.subarray(offset,offset+4);offset+=4;const payload=Buffer.from(client.buffer.subarray(offset,offset+length));for(let i=0;i<payload.length;i++)payload[i]^=mask[i%4];client.buffer=client.buffer.subarray(offset+length);if(opcode===8){client.socket.end();removeClient(client);return;}if(opcode===9){sendFrame(client.socket,payload,10);continue;}if(opcode===1)handleMessage(client,payload.toString('utf8'));}}
 function readBody(req,res,callback){let body='';req.on('data',chunk=>{body+=chunk;if(body.length>65536)req.destroy();});req.on('end',()=>{try{callback(body?JSON.parse(body):{});}catch{sendJson(res,400,{error:'요청 형식이 올바르지 않습니다.'});}});}
 const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost');if(req.method==='GET'&&['/weasel.mp3','/builder.mp3','/crusade.mp3','/snitch.mp3','/stab.mp3','/MAIN.mp3','/Door.mp3','/Pencil.mp3','/Click.mp3','/WalkHard.mp3','/WalkGrass.mp3','/Kill.mp3','/Success.mp3','/Trash.mp3','/ButtonClick.mp3','/gongseubgyeongbo.mp3','/GTADeath.mp3','/Locked.mp3','/Countdown.mp3','/Crush.mp3','/Vote.mp3','/Shocked.mp3','/Mafia.mp3','/MafiaWin.mp3','/InnocentWin.mp3','/Shocked1.mp3','/Conan.mp3','/PageFlip.mp3','/Found.mp3','/Ding.mp3','/Drip.mp3','/Wrong.mp3','/small-water-drop.mp3','/electric-shock.mp3','/wire-connect.mp3'].includes(url.pathname)){const file=path.join(__dirname,url.pathname.slice(1));fs.stat(file,(err,stat)=>{if(err)return sendJson(res,404,{error:'파일을 찾을 수 없습니다.'});const range=req.headers.range;if(range){const match=/bytes=(\d*)-(\d*)/.exec(range);if(match){const start=match[1]?Number(match[1]):0;const end=match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1;if(start<=end&&end<stat.size){res.writeHead(206,{'Content-Type':'audio/mpeg','Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Content-Length':end-start+1});fs.createReadStream(file,{start,end}).pipe(res);return;}}}res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':stat.size,'Accept-Ranges':'bytes'});fs.createReadStream(file).pipe(res);});return;}if(req.method==='GET'&&['/village.js','/village.css','/square.js','/editor','/editor.html','/editor.js','/editor.css','/editor-missions.js','/missions/blocks.js','/map-data.js','/map-images.js','/mission-data.js','/game.js','/media.js','/mission-art.js','/missions.js','/missions/bin.js','/missions/paint.js','/missions/wire.js','/missions/fountain.js','/missions/mop.js','/world.js','/settings.js','/game.css','/settings.css'].includes(url.pathname)){const name=url.pathname==='/editor'?'editor.html':url.pathname.slice(1);fs.readFile(path.join(__dirname,name),(err,data)=>{if(err)return sendJson(res,404,{error:'파일을 찾을 수 없습니다.'});res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'application/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(data);});return;}if(req.method==='GET'&&url.pathname==='/health')return sendJson(res,200,{ok:true,rooms:rooms.size});if(req.method==='POST'&&url.pathname==='/api/rooms/create')return readBody(req,res,()=>{const code=createCode();rooms.set(code,createRoom(code));sendJson(res,201,{code});});if(req.method==='POST'&&url.pathname==='/api/rooms/join')return readBody(req,res,data=>{const code=String(data.code||'').trim().toUpperCase(),room=rooms.get(code);if(!/^[A-Z0-9]{6}$/.test(code)||!room)return sendJson(res,404,{error:'코드에 맞는 방이 없습니다.'});if(room.phase!=='lobby')return sendJson(res,409,{error:'이미 게임이 시작되었습니다.'});if(room.players.size>=16)return sendJson(res,409,{error:'방 인원이 가득 찼습니다.'});sendJson(res,200,{code});});
-  if(req.method==='GET'&&['/reveal.webp','/knife.webp','/blood.webp','/field.webp','/roles.webp','/options.webp','/houses.webp','/villager.webp','/action.webp'].includes(url.pathname)){
+  if(req.method==='GET'&&['/knife.webp','/blood.webp','/field.webp','/roles.webp','/options.webp','/houses.webp','/villager.webp','/action.webp'].includes(url.pathname)){
     res.writeHead(200,{'Content-Type':'image/webp'});
     fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);
     return;
