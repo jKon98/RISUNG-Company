@@ -120,10 +120,11 @@ function advance(room){
   const vote=()=>phase(room,'vote',room.settings.seconds*1000);
   switch(room.phase){
     case 'out':{
-      if(room.day===1)return vote();
+      if(room.day===1)return phase(room,'intro',3000);
       const count=room.result?.victims.length||0;
       return phase(room,'dawn',count?count*6500:2400,room.result);
     }
+    case 'intro':return vote();
     case 'dawn':return finish(room,vote);
     case 'vote':{
       room.votes=tally(alive,'vote');

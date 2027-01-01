@@ -238,7 +238,6 @@ function ragdoll(){
 export function createSquare(canvas,badge,send,ready,stab){
   const ctx=canvas.getContext('2d');
   const backdrop=document.createElement('canvas');
-  const frame=document.createElement('canvas');
   const skins=[],homes=new Map(),dolls=new Map();
   const visitor=document.createElement('canvas');
   visitor.width=144;
@@ -342,7 +341,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     });
   }
 
-  function body(s,ms=3500,zoom=0){
+  function body(s,ms=3500){
     if(ms<300)return;
     const {p}=s,skin=skins[p.color];
     const x=s.x+size*.26,y=s.y+size*.51+height*.82;
@@ -362,14 +361,6 @@ export function createSquare(canvas,badge,send,ready,stab){
     ctx.save();
     ctx.translate(x,y);
     ctx.scale(dir*height/107,height/107);
-    if(zoom){
-      const m=ctx.getTransform();
-      const scale=Math.min(w*.89/532,h*.75/446)*2.64*dpr;
-      const amount=Math.abs(m.a)*(1-zoom)+scale*zoom;
-      ctx.setTransform(dir*amount,0,0,amount,
-        m.e*(1-zoom)+(w*dpr/2-dir*scale*27)*zoom,
-        m.f*(1-zoom)+(h*dpr/2+scale*19)*zoom);
-    }
     ctx.fillStyle=skin.color;
     ctx.strokeStyle='#070707';
     ctx.lineWidth=4.5;
@@ -399,12 +390,11 @@ export function createSquare(canvas,badge,send,ready,stab){
     ctx.restore();
   }
 
-  function reveal(s,ms){
+  function reveal(s,ms,shrink){
     const {p}=s;
     const job=p.fallen||state.result?.role||state.role;
     const name=job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
-    const fly=smooth((ms-450)/430);
-    const shrink=1-smooth((ms-2650)/350);
+    const fly=smooth((ms-500)/430);
     const scale=Math.min(w*.89/532,h*.75/446);
     ctx.save();
     if(fly&&shrink){
@@ -416,11 +406,6 @@ export function createSquare(canvas,badge,send,ready,stab){
       ctx.beginPath();
       ctx.roundRect(-266,-223,532,446,29);
       ctx.fill();
-      ctx.globalCompositeOperation='destination-out';
-      ctx.beginPath();
-      ctx.roundRect(-116,-98,232,244,16);
-      ctx.fill();
-      ctx.globalCompositeOperation='source-over';
       ctx.textAlign='center';
       ctx.textBaseline='middle';
       ctx.fillStyle='#111';
@@ -441,28 +426,6 @@ export function createSquare(canvas,badge,send,ready,stab){
         ctx.fillText(name,36+width/2+16*(1-slide),0);
       }
     }
-    ctx.restore();
-    if(fly&&shrink){
-      ctx.save();
-      ctx.setTransform(dpr,0,0,dpr,0,0);
-      ctx.beginPath();
-      ctx.roundRect(w/2-116*scale,h/2-98*scale,232*scale,244*scale,16*scale);
-      ctx.clip();
-      ctx.drawImage(frame,0,0,w,h);
-      ctx.restore();
-    }
-  }
-
-  function magnify(amount,x=w/2,y=h/2){
-    frame.width=canvas.width;
-    frame.height=canvas.height;
-    frame.getContext('2d').drawImage(canvas,0,0);
-    ctx.save();
-    ctx.setTransform(1,0,0,1,0,0);
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    ctx.translate(canvas.width/2-x*dpr*amount,canvas.height/2-y*dpr*amount);
-    ctx.scale(amount,amount);
-    ctx.drawImage(frame,0,0);
     ctx.restore();
   }
 
@@ -486,7 +449,8 @@ export function createSquare(canvas,badge,send,ready,stab){
     seats=state.players.map((p,i)=>{
       const angle=-Math.PI/2+(i+offset)*Math.PI*2/n;
       const a=angle+.135*Math.sin(2*angle);
-      let x=rx*Math.cos(a),y=ry*Math.sin(a);
+      const ring=n===10?angle+.18*Math.sin(2*angle):a;
+      let x=rx*Math.cos(ring),y=ry*Math.sin(ring);
       if(n>=11){
         const j=(i+Math.floor(top/2))%n;
         if(j<top||j>=top+side&&j<n-side){
@@ -498,7 +462,7 @@ export function createSquare(canvas,badge,send,ready,stab){
         }else{
           const right=j<top+side;
           y=((right?j-top:n-1-j)-(side-1)/2)*ry*.73;
-          x=(right?1:-1)*rx*(1-.045*(y/ry)**2);
+          x=(right?1:-1)*rx*(1-(side===3?.01:.045)*(y/ry)**2);
         }
       }
       return {p,x:w/2+x,y:mid+y,angle:a};
@@ -697,7 +661,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     }
   }
   function background(shade){
-    const scale=Math.max(w/field.width,h/field.height,Math.min(h*.00192,w*.00119));
+    const scale=Math.max(w/(field.width*.962),h/(field.height*.906),Math.min(h*.00192,w*.00119));
     const width=field.width*scale,height=field.height*scale;
     const x=w*.5-width*.481,y=center-height*.453;
     if(shade<1)ctx.drawImage(field,x,y,width,height);
@@ -865,23 +829,22 @@ export function createSquare(canvas,badge,send,ready,stab){
     if(w!==canvas.clientWidth||h!==canvas.clientHeight)layout();
     if(!w||!h)return;
     const {phase,span,action,votes,result}=state;
-    const introMove=phase==='out'&&state.day===1?300+Math.max(0,...seats.map(s=>s.p.dead?0:s.walk)):0;
-    const intro=phase==='out'&&state.day===1?3000:0;
     const victims=result?.victims;
     const length=phase==='dawn'&&victims?.length?span/victims.length:0;
     const index=length?Math.min(victims.length-1,Math.floor(elapsed/length)):0;
     const scene=length?seats.find(s=>s.p.id===victims[index]):null;
     const ms=elapsed-index*length;
-    const introMs=elapsed-introMove;
-    const showing=elapsed>=introMove&&introMs<intro;
-    const show=phase==='reveal'||!!scene||showing;
-    const revealSeat=phase==='reveal'?seats.find(s=>s.p.id===result.id):showing?seats.find(s=>s.p===me):null;
-    const revealMs=phase==='reveal'?elapsed:introMs;
-    if(badge.hidden!==show)badge.hidden=show;
+    const voted=phase==='reveal';
+    const cardMs=scene?ms-3500:elapsed;
+    let focus=cardMs>=0?scene:null;
+    if(phase==='intro')focus=seats.find(s=>s.p===me);
+    if(voted)focus=seats.find(s=>s.p.id===result.id);
+    const show=!!scene||!!focus;
+    const hide=show||phase==='out'&&state.day===1;
+    if(badge.hidden!==hide)badge.hidden=hide;
     if(dirty){
       if(phase==='visit')duration=trips.length?trips.at(-1).start+trips.at(-1).span:span;
-      else if(phase==='in')duration=300+Math.max(0,...seats.map(s=>s.p.dead?0:s.walk));
-      else if(phase==='out')duration=introMove+intro;
+      else if(phase==='in'||phase==='out')duration=300+Math.max(0,...seats.map(s=>s.p.dead?0:s.walk));
       else duration=undefined;
     }
     if(done){
@@ -906,6 +869,17 @@ export function createSquare(canvas,badge,send,ready,stab){
     }
     const t=clamp(elapsed/(duration||span));
     const shade=night?1:going?t:leaving&&state.day>1?1-t:0;
+    const pull=smooth((cardMs-2650)/350);
+    const blend=focus?smooth(cardMs/500)*(1-pull):0;
+    const lift=height*1.4;
+    if(focus){
+      const x=scene?scene.x+size*.26+(scene.x<w/2?1:-1)*27*height/107:focus.cx;
+      const y=scene?scene.y+size*.51+height*(.82-19/107):focus.cy-height*.5-(voted?lift:0);
+      const zoom=2.4;
+      ctx.save();
+      ctx.translate((w/2-x*zoom)*blend,(h/2-y*zoom)*blend);
+      ctx.scale(1+(zoom-1)*blend,1+(zoom-1)*blend);
+    }
     background(shade);
     const actors=[];
     let selection;
@@ -926,9 +900,8 @@ export function createSquare(canvas,badge,send,ready,stab){
       if(p.dead||p.id===eject||night||going&&step===0){
         label(p,x,y-size*.52,size*1.25,skins[p.color].face);
       }
-      if(p.dead){
-        if(s===scene&&ms<3500)body(s,ms);
-        else if(p.fallen&&(!victims||victims.indexOf(p.id)<index))body(s);
+      if(p.dead&&!(voted&&s===focus)){
+        if(p.fallen&&(!victims||victims.indexOf(p.id)<index))body(s);
         continue;
       }
       if(phase==='vote'||phase==='verdict'){
@@ -944,37 +917,33 @@ export function createSquare(canvas,badge,send,ready,stab){
         if(chosen)ability(x,y-size*.215,Math.max(25,size*.365));
       }else if(still){
         label(p,s.tag,s.cy-height-font*.68,nameWidth);
-      }else if(step>0&&!showing){
-        const jump=eject===p.id?clamp((t-.19)/.66):0;
+      }else if(step>0){
+        const jump=eject===p.id?clamp((t-.19)/.66):voted&&s===focus?1:0;
         const actor=walkPath(s.path,step,going,now*s.rate+s.delay);
         actor.pose.jump=jump;
+        if(voted&&s===focus)actor.pose.face=skins[p.color].dead;
         actors.push({...actor,p,jump,step,tag:s.tag});
       }
       if(menu===p.id&&target(p))selection=s;
     }
-    actors.sort((a,b)=>a.y-b.y);
+    actors.sort((a,b)=>Number(a.p===focus?.p)-Number(b.p===focus?.p)||a.y-b.y);
     for(const a of actors){
       const {x,y,jump,p,step}=a;
-      const py=y-h*1.27*jump*jump;
+      const front=p===focus?.p;
+      const py=y-lift*jump*jump-(voted&&front?h*1.27*pull:0);
+      if(front)reveal(focus,cardMs,1-pull);
       avatar(ctx,skins[p.color],x,py,height,a.pose);
-      if(step>.77&&p.id!==eject)label(p,step===1?a.tag:x,py-height-font*.68,nameWidth);
+      if(step>.77&&p.id!==eject&&!p.dead){
+        if(front)ctx.globalAlpha=1-blend;
+        label(p,step===1?a.tag:x,py-height-font*.68,nameWidth);
+        ctx.globalAlpha=1;
+      }
     }
     if(scene){
-      if(ms>=3500){
-        body(scene,ms);
-        magnify(1+1.4*smooth((ms-3500)/500),
-          scene.x+size*.26+30*height/107,scene.y+size*.51+height*.82-40*height/107);
-        reveal(scene,ms-3500);
-      }
-    }else if(phase==='reveal'){
-      magnify(1+1.4*smooth(revealMs/500),revealSeat.cx,revealSeat.cy-height*.5);
-      reveal(revealSeat,revealMs);
-    }else if(showing){
-      avatar(ctx,skins[revealSeat.p.color],revealSeat.cx,revealSeat.cy,height,
-        {time:now*.001+revealSeat.delay});
-      magnify(1+1.4*smooth(revealMs/500),revealSeat.cx,revealSeat.cy-height*.5);
-      reveal(revealSeat,revealMs);
+      if(focus)reveal(scene,cardMs,1-pull);
+      body(scene,ms);
     }
+    if(focus)ctx.restore();
     if(selection)panel(selection,night);
     if(still)idle(now);
     dirty=false;
