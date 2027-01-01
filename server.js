@@ -88,20 +88,23 @@ function phase(room,name,span=0,result){
         const targets=alive.filter(p=>p!==bot&&(bot.role!=='impostor'||p.role!=='impostor'));
         if(targets.length)bot[name==='vote'?'vote':'action']=targets[crypto.randomInt(targets.length)].id;
       }
-      if(name==='vote')updateVotes(room);
+      checkTime(room);
     },4000);
   }
   if(moving||span)room.timer=setTimeout(()=>advance(room),moving?120000:span);
   publish(room);
 }
 
-function updateVotes(room){
-  if(living(room).every(p=>p.vote)&&room.span-(Date.now()-room.start)>1500){
+function checkTime(room,only){
+  const vote=room.phase==='vote';
+  const elapsed=Date.now()-room.start;
+  if(room.span-elapsed>5000&&living(room).every(p=>vote?p.vote:p.role==='citizen'||p.action)){
     clearTimeout(room.timer);
-    room.span=Date.now()-room.start+1500;
-    room.timer=setTimeout(()=>advance(room),1500);
+    room.span=elapsed+5000;
+    room.timer=setTimeout(()=>advance(room),5000);
+    only=null;
   }
-  publish(room);
+  publish(room,only);
 }
 
 function advance(room){
@@ -172,7 +175,7 @@ function removeClient(client){
   room.waiting?.delete(client);
   finish(room,()=>{
     if(room.waiting?.size===0)return advance(room);
-    if(room.phase==='vote')return updateVotes(room);
+    if(room.phase==='vote'||room.phase==='night')return checkTime(room);
     publish(room);
   });
 }
@@ -206,11 +209,11 @@ function handleMessage(p,text){
     if(p.dead||!target||target.dead||Date.now()>=room.start+room.span)return;
     if(room.phase==='vote'&&msg.type==='vote'&&!p.vote){
       p.vote=target.id;
-      updateVotes(room);
+      checkTime(room);
     }
     if(room.phase==='night'&&msg.type==='action'&&target!==p&&p.role!=='citizen'){
       p.action=target.id;
-      publish(room,p);
+      checkTime(room,p);
     }
     return;
   }

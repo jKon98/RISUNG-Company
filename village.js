@@ -173,8 +173,11 @@ export function createVillage({send,leave}){
       if(!state||town.hidden)return;
       const elapsed=Math.max(0,now-start);
       square.draw(elapsed,now);
-      const time=state.day+' - '+Math.max(0,Math.ceil(((square.duration??state.span)-elapsed)/1000));
-      if(time!==clock.textContent)clock.textContent=time;
+      const seconds=Math.max(0,Math.ceil(((square.duration??state.span)-elapsed)/1000));
+      if(clock.textContent!==String(seconds)){
+        clock.textContent=String(seconds);
+        clock.style.color=seconds<=5?'#ff3030':'';
+      }
     }
   };
 }
