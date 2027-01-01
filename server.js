@@ -51,7 +51,7 @@ function publish(room,only){
     votes:room.phase==='vote'?tally(living(room),'vote'):room.votes
   };
   for(const p of only?[only]:room.players.values()){
-    if(!p.bot)sendObject(p.socket,{...packet,id:p.id,role:p.role,vote:p.vote,action:p.action});
+    if(!p.bot)sendObject(p.socket,{...packet,id:p.id,role:p.role,slot:p.slot,vote:p.vote,action:p.action});
   }
 }
 
@@ -74,7 +74,7 @@ function phase(room,name,span,result){
   if(name==='lobby'){
     room.seats=null;
     room.day=0;
-    for(const p of room.players.values())Object.assign(p,{dead:false,role:null,vote:null,action:null});
+    for(const p of room.players.values())Object.assign(p,{dead:false,role:null,slot:null,vote:null,action:null});
   }
   if(name==='out')room.day++;
   if(name==='vote'||name==='night'){
@@ -228,14 +228,19 @@ function handleMessage(p,text){
       if(error)return sendObject(p.socket,{type:'notice',body:error});
       room.day=0;
       room.seats=[...players.values()];
-      const roles=Array(doctor).fill('doctor');
-      for(const [count,pool] of [[random,['doctor']],[impostor,['impostor']]]){
-        for(let i=0;i<count;i++)roles.push(pool[crypto.randomInt(pool.length)]);
+      const pools={random:['doctor'],randomImpostor:[]};
+      room.roles=[
+        ...Array(doctor).fill('doctor'),
+        ...Array(random).fill('random'),
+        ...Array(n-doctor-random-impostor).fill('citizen'),
+        ...Array(impostor).fill(pools.randomImpostor.length?'randomImpostor':'impostor')
+      ];
+      const slots=room.roles.map((_,i)=>i);
+      for(const seat of room.seats){
+        seat.slot=slots.splice(crypto.randomInt(slots.length),1)[0];
+        const job=room.roles[seat.slot],pool=pools[job];
+        seat.role=pool?pool[crypto.randomInt(pool.length)]:job;
       }
-      while(roles.length<n)roles.push('citizen');
-      const order={citizen:0,doctor:0,impostor:1};
-      room.roles=roles.slice().sort((a,b)=>(order[a]??2)-(order[b]??2));
-      for(const seat of room.seats)seat.role=roles.splice(crypto.randomInt(roles.length),1)[0];
       return phase(room,'out',2350);
     }
     default:return;

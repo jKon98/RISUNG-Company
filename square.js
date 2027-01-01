@@ -4,9 +4,9 @@ const bones=[
   ['body',44,67,'M29 29H58L62 44 63 76 47 85 23 76 28 42Z'],
   ['legL',36,72,'M21 70H46V84L17 115H9Z'],
   ['legR',54,72,'M45 70H63L86 115H73L45 84Z'],
-  ['armL',31,35,'M0 23H32V41L0 54Z'],
-  ['armR',56,35,'M55 28H89V49L55 43Z'],
-  ['head',43,31,'M20 0H70V29L56 34H32L20 30Z']
+  ['armL',31,35,'M0 30H32V41L0 54Z'],
+  ['armR',56,35,'M55 30H89V49L55 43Z'],
+  ['head',43,31,'M20 0H70V28L56 32H32L20 28Z']
 ].map(([key,x,y,path])=>({key,x,y,shape:new Path2D(path)}));
 
 function avatar(ctx,sheet,skin,x,y,h,pose={}){
@@ -19,6 +19,8 @@ function avatar(ctx,sheet,skin,x,y,h,pose={}){
     ctx.save();
     ctx.translate(bone.x,bone.y);
     ctx.rotate(pose[bone.key]||0);
+    if(bone.key==='legL')ctx.scale(1,1-Math.max(0,pose.step||0)*.37);
+    if(bone.key==='legR')ctx.scale(1,1+Math.min(0,pose.step||0)*.37);
     ctx.translate(-bone.x,-bone.y);
     ctx.clip(bone.shape);
     ctx.drawImage(skin,0,0);
@@ -32,16 +34,67 @@ function avatar(ctx,sheet,skin,x,y,h,pose={}){
 }
 
 const clamp=t=>Math.min(1,Math.max(0,t));
-function ease(t){
-  t=clamp(t);
-  return t*t*(3-2*t);
+function routes(seats,size,height){
+  const nodes=[];
+  const boxes=seats.map(s=>{
+    const l=s.x-size*.45-height*.4,r=s.x+size*.56+height*.4;
+    const t=s.y-size*.44,b=s.y+size*.45+height;
+    const x=s.x+size*.26;
+    const exit={x,y:b},end={x:s.cx,y:s.cy};
+    nodes.push({x:l,y:t},{x:r,y:t},{x:l,y:b},{x:r,y:b},exit,end);
+    return {l,r,t,b,s,exit,end};
+  });
+  for(const a of nodes){
+    a.links=[];
+    for(const b of nodes){
+      if(a===b)break;
+      const dx=b.x-a.x,dy=b.y-a.y;
+      const blocked=boxes.some(box=>{
+        const left=(box.l+.001-a.x)/(dx||1e-9),right=(box.r-.001-a.x)/(dx||1e-9);
+        const top=(box.t+.001-a.y)/(dy||1e-9),bottom=(box.b-.001-a.y)/(dy||1e-9);
+        return Math.max(0,Math.min(left,right),Math.min(top,bottom))<
+          Math.min(1,Math.max(left,right),Math.max(top,bottom));
+      });
+      if(!blocked){
+        const length=Math.hypot(dx,dy);
+        a.links.push([b,length]);
+        b.links.push([a,length]);
+      }
+    }
+  }
+  for(const {s,exit,end} of boxes){
+    for(const node of nodes){
+      node.dist=Infinity;
+      node.used=false;
+      node.prev=null;
+    }
+    const door={x:exit.x,y:s.y+size*.082+height,d:0};
+    exit.dist=exit.y-door.y;
+    for(;;){
+      let a;
+      for(const node of nodes){
+        if(!node.used&&node.dist<(a?.dist??Infinity))a=node;
+      }
+      if(!a||a===end)break;
+      a.used=true;
+      for(const [b,length] of a.links){
+        if(a.dist+length<b.dist){
+          b.dist=a.dist+length;
+          b.prev=a;
+        }
+      }
+    }
+    s.path=[];
+    for(let a=end;a;a=a.prev)s.path.unshift({x:a.x,y:a.y,d:a.dist});
+    s.path.unshift(door);
+  }
 }
 
 export function createSquare(canvas,badge,send,ready){
   const ctx=canvas.getContext('2d');
   const skins=[],homes=new Map();
   const houses=new Image(),sheet=new Image(),actions=new Image(),icons=new Image();
-  let state,me,seats=[],menu,hit,w,h,size,font,dpr,dirty=true,loaded=false;
+  let state,me,seats=[],menu,hit,w,h,size,height,font,dpr,dirty=true,loaded=false;
   houses.src='/houses.webp';sheet.src='/villager.webp';actions.src='/action.webp';
   icons.src='/roles.webp';
   Promise.all([houses.decode(),sheet.decode(),actions.decode(),icons.decode()]).then(()=>{
@@ -66,16 +119,16 @@ export function createSquare(canvas,badge,send,ready){
   });
 
   function drawRoles(){
-    const {roles,role}=state;
-    const mine=roles.indexOf(role);
+    const {roles,slot:mine}=state;
     badge.width=roles.length*66-4;
     badge.height=59;
     const bar=badge.getContext('2d');
     for(let i=0;i<roles.length;i++)bar.drawImage(icons,10,5,62,59,i*66,0,62,59);
     const pixels=bar.getImageData(0,0,badge.width,badge.height);
     const data=pixels.data;
-    const white=[255,255,255],green=[24,184,56],red=[238,44,54],own=[83,214,83];
-    const dots={citizen:green,doctor:green,impostor:red};
+    const white=[255,255,255],green=[24,184,56],red=[238,44,54];
+    const dots={citizen:green,doctor:green,random:green,impostor:red,randomImpostor:red};
+    const own=dots[roles[mine]]===red?red:[83,214,83];
     for(let i=0;i<data.length;i+=4){
       const slot=Math.floor(i/4%badge.width/66);
       const dot=data[i]>224;
@@ -99,18 +152,32 @@ export function createSquare(canvas,badge,send,ready){
     canvas.width=Math.round(w*dpr);
     canvas.height=Math.round(h*dpr);
     ctx.scale(dpr,dpr);
+    if(!w||!h)return;
     const n=state.players.length;
     const k=clamp((n-7)/9);
     size=Math.min(h*(.212-.075*k),w*(.18-.062*k));
     font=Math.max(10,Math.min(h*.023,w*.016)*(1-.2*k));
-    const rx=Math.min(w*.374,h*.7),ry=h*.405-size*.52;
+    height=Math.min(size*.52,h*(.093-.041*clamp((n-8)/8)));
+    const rx=Math.min(w*.374,h*.7,w*.49-size*.56-height*.8);
+    const ry=Math.min(h*.405-size*.52,(h*.88-size*.89-height)/2);
+    const mid=Math.min(h*.54,h*.99-ry-size*.45-height);
     seats=state.players.map((p,i)=>{
       const angle=-Math.PI/2+(i+(n>=6&&n%2===0?.5:0))*Math.PI*2/n;
       const a=angle+.113*k*Math.sin(2*angle);
       const u=Math.cos(a),v=Math.sin(a);
       const b=angle+.195*k*Math.sin(2*angle);
-      return {p,x:w*.5+rx*u,y:h*.54+ry*v,cx:w*(.5+(.125+.034*k)*Math.cos(b)),cy:h*(.54+(.103+.055*k)*Math.sin(b))+size*.19};
+      return {p,x:w*.5+rx*u,y:mid+ry*v,cx:w*.5+Math.min(w,h*2)*(.125+.034*k)*Math.cos(b),cy:mid+h*(.103+.055*k)*Math.sin(b)+size*.19};
     });
+    let scale=1;
+    for(let i=0;i<n;i++){
+      const a=seats[i],b=seats[(i+1)%n];
+      const dx=Math.abs(a.x-b.x)/(size*1.01+height*.8);
+      const dy=Math.abs(a.y-b.y)/(size*.89+height);
+      scale=Math.min(scale,Math.max(dx,dy));
+    }
+    size*=scale;
+    height*=scale;
+    routes(seats,size,height);
     dirty=true;
   }
 
@@ -207,6 +274,7 @@ export function createSquare(canvas,badge,send,ready){
   function draw(elapsed){
     if(!loaded||!state)return;
     if(w!==canvas.clientWidth||h!==canvas.clientHeight)layout();
+    if(!w||!h)return;
     const {phase,span,action,votes,result}=state;
     const going=phase==='in',leaving=phase==='out',night=phase==='night';
     const moving=going||leaving;
@@ -214,7 +282,7 @@ export function createSquare(canvas,badge,send,ready){
     if(!dirty&&!moving&&!eject)return;
     dirty=false;
     const t=clamp(elapsed/span),walk=going?1-t:leaving?t:night?0:1;
-    const step=ease((walk-.17)/.75);
+    const step=clamp((walk-.17)/.75);
     const door=!moving||walk<.065||walk>.96?0:walk<.14||walk>.89?1:2;
     const lit=night||going&&t>.5||leaving&&state.day>1&&t<.5;
     ctx.fillStyle='#fff';
@@ -226,8 +294,6 @@ export function createSquare(canvas,badge,send,ready){
       const {p,x,y}=s;
       const chosen=night?action===p.id:state.vote===p.id;
       const edge=target(p)?(chosen?'#ff3e47':'#4bff4e'):null;
-      ctx.fillStyle='#261f313d';
-      ctx.beginPath();ctx.ellipse(x,y+size*.345,size*.435,size*.12,0,0,Math.PI*2);ctx.fill();
       ctx.drawImage(home(p,lit&&!p.dead,edge,p.dead?0:door),x-size/2,y-size/2,size*352/330,size);
       if(p.dead)continue;
       if(phase==='vote'||phase==='verdict'){
@@ -244,22 +310,25 @@ export function createSquare(canvas,badge,send,ready){
         if(chosen)ability(x,y-size*.215,Math.max(25,size*.365));
       }else if(step>0){
         const jump=eject===p.id?clamp((t-.19)/.66):0;
-        const dx=x+size*.25,dy=y+size*.377;
-        const around=dy>s.cy+size*.5;
-        const bend=around?Math.sin(Math.PI*step)*size*.63:0;
-        const a=dx+(s.cx-dx)*step+bend,b=dy+(s.cy-dy)*step;
-        const height=Math.min(size*.52,h*(.093-.041*clamp((seats.length-8)/8)))*ease(step*6);
-        actors.push({p,x:a,y:b,height,jump});
+        const path=s.path;
+        const dist=step*path.at(-1).d;
+        const i=path.findIndex(point=>point.d>=dist);
+        const a=path[i-1],b=path[i];
+        const u=(dist-a.d)/(b.d-a.d);
+        actors.push({p,x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,jump});
       }
       if(menu===p.id&&target(p))selection=s;
     }
+    const stride=moving?Math.sin(step*Math.PI*6):0;
     actors.sort((a,b)=>a.y-b.y);
     for(const a of actors){
-      const {x,y,height,jump,p}=a;
-      ctx.fillStyle='#3b2c4059';
-      ctx.beginPath();ctx.ellipse(x,y,height*.36*(1-jump),height*.087,0,0,Math.PI*2);ctx.fill();
+      const {x,y,jump,p}=a;
       const py=y-h*1.27*jump*jump;
-      avatar(ctx,sheet,skins[p.color],x,py,height,{tilt:jump*6.28});
+      avatar(ctx,sheet,skins[p.color],x,py,height,{
+        tilt:jump*6.28,step:stride,
+        armL:Math.min(0,stride)*.72,armR:Math.max(0,stride)*.72,
+        legL:Math.max(0,stride)*-.25,legR:Math.min(0,stride)*-.25
+      });
       if(step>.77){
         const width=Math.min(size,w*(seats.length>=10?.57:.85)/seats.length);
         label(p.nickname,x,py-height-font*.68,width);

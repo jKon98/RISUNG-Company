@@ -104,7 +104,7 @@ body.inVillage #voiceLevel{display:none}
 #dayBar{
   position:absolute;top:2.2dvh;left:50%;transform:translateX(-50%);white-space:nowrap;
   font-size:max(15px,3.5dvh);font-weight:700;color:white;font-variant-numeric:tabular-nums;
-  text-shadow:0 .06em .15em #0009;pointer-events:none;
+  pointer-events:none;
 }
 #town :is(#news,#toggleTalk),#hallNotice{
   position:absolute;top:1.9dvh;display:flex;gap:.52em;align-items:center;
