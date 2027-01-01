@@ -136,7 +136,7 @@ function advance(room){
       for(const p of alive){
         const helped=p.role==='doctor'&&p.action===target;
         p.visit={count:counts[p.id]||0,saved:saved&&(p.id===target||helped)?target:null};
-        if(room.hit&&(p.id===target||p.role==='impostor'&&p.action===target))p.visit.hit=target;
+        if(target&&(p.id===target||p.role==='impostor'&&p.action===target))p.visit.hit=target;
       }
       return phase(room,'visit',4000);
     }

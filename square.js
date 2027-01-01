@@ -64,7 +64,7 @@ function avatar(ctx,skin,x,y,h,pose){
     limb(ctx,sx,sy,mx,my,mx+14*Math.sin(elbow),my+14*Math.cos(elbow),6);
   }
   if(!pose.armed)arm(-1);
-  if(turn<1)arm(1);
+  if(turn<.5)arm(1);
   ctx.beginPath();
   ctx.moveTo(waist-19+4*turn,hip);
   ctx.quadraticCurveTo(neck-16,top+9,neck-13,top-2);
@@ -73,12 +73,7 @@ function avatar(ctx,skin,x,y,h,pose){
   ctx.stroke();
   ctx.lineTo(waist,hip+6);
   ctx.fill();
-  if(turn){
-    ctx.save();
-    ctx.globalAlpha*=turn;
-    arm(1);
-    ctx.restore();
-  }
+  if(turn>=.5)arm(1);
   ctx.fillRect(neck-13,top-4,26,12);
   ctx.translate(neck,top+rest*.6*Math.sin(breath+.45));
   ctx.rotate(weight*(.045*swing-.055*dx)+rest*.038*Math.sin(time*1.09-.5));
@@ -313,22 +308,29 @@ export function createSquare(canvas,badge,send,ready,stab){
       if(s.y>mid&&Math.abs(s.x-s.cx)<size*.56+height*.4)s.cy=Math.min(s.cy,s.y-size*.46);
     }
     trips=[];
+    let guest;
     if(state.phase==='visit'){
       const self=seats.find(s=>s.p===me);
       const target=seats.find(s=>s.p.id===state.action);
-      if(target)trips.push({from:self,to:target,count:1});
-      if(state.visit?.count)trips.push({center:{x:w/2,y:mid+height/2},to:self,count:state.visit.count});
+      if(target)trips.push({from:self,to:target});
+      if(state.visit?.count){
+        guest={center:{x:w/2,y:mid+height/2},to:self};
+        trips.push(guest);
+      }
     }
     routes(seats,size,height,trips);
+    if(guest){
+      for(let i=1;i<state.visit.count;i++)trips.push({...guest});
+    }
     const speed=height*.0019;
     for(const s of seats)s.walk=s.path.at(-1).d/speed;
     let start=0;
     for(const trip of trips){
       trip.walk=trip.path.at(-1).d/speed;
-      trip.spread=Math.min(1100,(trip.count-1)*330);
       trip.start=start;
-      trip.enter=300+trip.walk+trip.spread;
-      trip.attack=trip.to.p.id===state.visit?.hit;
+      trip.enter=300+trip.walk;
+      trip.attack=trip.to.p.id===state.visit?.hit&&(!!trip.from||trip===guest);
+      trip.heal=trip.to.p.id===state.visit?.saved&&(!!trip.from||trip===trips.at(-1));
       trip.span=trip.enter*2+(trip.attack?3400:1200);
       start+=trip.span;
     }
@@ -573,39 +575,29 @@ export function createSquare(canvas,badge,send,ready,stab){
   }
   function visits(elapsed,now){
     const trip=trips.find(t=>elapsed<t.start+t.span);
-    const actors=[];
     hit=null;
     ctx.save();
-    let leaving=0,entering=0,inside;
+    let leaving=0,entering=0,inside,actor;
     if(trip){
-      const {from,to,path,count,walk,span,spread}=trip;
+      const {from,path,walk,span}=trip;
       const local=elapsed-trip.start;
       inside=local-trip.enter;
       const leg=Math.min(local,span-local);
-      const back=local>span/2;
-      leaving=doorAt(leg-300);
-      for(let i=0;i<count;i++){
-        const dt=leg-300-spread*i/Math.max(1,count-1);
-        entering=Math.max(entering,doorAt(walk-dt));
-        if(dt>0&&dt<walk){
-          const actor=walkPath(path,dt/walk,back,now*.001);
-          actor.alpha=from?1:smooth(dt/430);
-          actors.push(actor);
-        }
+      const dt=leg-300;
+      leaving=doorAt(dt);
+      entering=doorAt(walk-dt);
+      if(dt>0&&dt<walk){
+        actor=walkPath(path,dt/walk,local>span/2,now*.001);
+        actor.alpha=from?1:smooth(dt/430);
       }
-      const close=trip.attack?smooth((leg-trip.enter)/680):0;
-      if(!from||close){
-        const follow=from?1:1+smooth(leg/480);
-        const focus=leg<=300?path[0]:leg>=300+walk?path.at(-1):actors[0];
-        const halfW=w/(2*follow),halfH=h/(2*follow);
-        const x=Math.max(halfW,Math.min(w-halfW,focus.x));
-        const y=Math.max(halfH,Math.min(h-halfH,focus.y-height/2));
-        const zoom=follow+(Math.min(w*1.3,h*1.72)/size-follow)*close;
-        const mix=1-(1-close)**3;
-        ctx.translate(w/2,h/2);
-        ctx.scale(zoom,zoom);
-        ctx.translate(-x-(to.x-size*.19-x)*mix,-y-(to.y+size*.09-y)*mix);
-      }
+      const zoom=1+smooth(leg/480);
+      const focus=actor||(dt<=0?path[0]:path.at(-1));
+      const halfW=w/(2*zoom),halfH=h/(2*zoom);
+      const x=Math.max(halfW,Math.min(w-halfW,focus.x));
+      const y=Math.max(halfH,Math.min(h-halfH,focus.y-height/2));
+      ctx.translate(w/2,h/2);
+      ctx.scale(zoom,zoom);
+      ctx.translate(-x,-y);
     }
     background(1);
     for(const s of seats){
@@ -614,14 +606,14 @@ export function createSquare(canvas,badge,send,ready,stab){
       ctx.drawImage(home(p,true,null,door),x-size/2,y-size/2,size*352/330,size);
     }
     if(trip?.attack&&inside>=0&&inside<3400)attack(trip,inside);
-    for(const a of actors){
-      ctx.globalAlpha=a.alpha;
-      avatar(ctx,skins[trip.from?me.color:palette.length],a.x,a.y,height,a.pose);
+    if(actor){
+      ctx.globalAlpha=actor.alpha;
+      avatar(ctx,skins[trip.from?me.color:palette.length],actor.x,actor.y,height,actor.pose);
     }
-    if(trip&&state.visit?.saved===trip.to.p.id){
+    if(trip?.heal){
       const {x,y}=trip.to;
       for(let i=0;i<11;i++){
-        const age=(elapsed-trip.start-trip.enter-110-(i%4)*110)/1300;
+        const age=(inside-110-(i%4)*110)/1300;
         if(age<0||age>1)continue;
         const r=size*(.075+.016*(i%3));
         ctx.globalAlpha=Math.min(1,age*8,(1-age)*3);
