@@ -300,10 +300,11 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
   blood.src='/blood.webp';
   const star=new Image();
   star.src='/mayor.png';
-  const eye=new Image(),gaze=new Image();
+  const eye=new Image(),gaze=new Image(),illusion=new Image();
+  illusion.src='/illusion.png';
   eye.src='/watcher.png';
   gaze.src='/watch-face.png';
-  const ready=Promise.all([eye.decode(),gaze.decode(),star.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
+  const ready=Promise.all([eye.decode(),gaze.decode(),illusion.decode(),star.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
     canEdge=border(can,'white',6);
     dusk.width=field.width;
     dusk.height=field.height;
@@ -356,12 +357,12 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       skins.push({body:skin,head:base,face,color,hurt:expression(119,122),sad:expression(119,148),dead:expression(145,148)});
       function tint(image){
         const tile=document.createElement('canvas');
-        tile.width=43;tile.height=30;
+        tile.width=image.width;tile.height=image.height;
         const c=tile.getContext('2d');
         c.drawImage(image,0,0);
         c.globalCompositeOperation='source-atop';
         c.fillStyle='rgba(5,12,30,.32)';
-        c.fillRect(0,0,43,30);
+        c.fillRect(0,0,tile.width,tile.height);
         return tile;
       }
       const shade=tint(base);
@@ -370,7 +371,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       const look=peek.getContext('2d');
       look.drawImage(shade,0,0);
       look.drawImage(gaze,10,3);
-      dark.push({...skins.at(-1),head:shade,face:tint(face),peek,color:'rgb('+rgb.map((n,i)=>Math.round(n*.68+[2,4,10][i])).join(',')+')'});
+      dark.push({...skins.at(-1),head:shade,body:tint(skin),peek,color:'rgb('+rgb.map((n,i)=>Math.round(n*.68+[2,4,10][i])).join(',')+')'});
     }
     loaded=true;
     if(state?.roles&&state.phase!=='lobby')drawRoles();
@@ -386,7 +387,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     const pixels=bar.getImageData(0,0,badge.width,badge.height);
     const data=pixels.data;
     const white=[255,255,255],green=[24,184,56],red=[238,44,54];
-    const dots={citizen:green,doctor:green,watcher:green,random:green,impostor:red,spy:red,randomImpostor:red};
+    const dots={citizen:green,doctor:green,illusion:green,watcher:green,random:green,impostor:red,spy:red,randomImpostor:red};
     const own=dots[roles[mine]]===red?red:[83,214,83];
     for(let i=0;i<data.length;i+=4){
       const slot=Math.floor(i/4%badge.width/66);
@@ -400,6 +401,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       const job=i===mine?state.role:slot;
       const x=i*66;
       if(watching(job))bar.drawImage(eye,x+9,15,44,24);
+      else if(job==='illusion')bar.drawImage(illusion,x+9,12,44,31);
       else if(job==='doctor')bar.drawImage(icons,96,15,41,40,x+13,9,37,36);
       else if(i===mine&&job==='impostor')bar.drawImage(icons,96,76,33,35,x+14,8,35,37);
       else if(i===mine&&job==='citizen')avatar(bar,skins[0],x+32,48,40);
@@ -479,6 +481,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
 
   function jobIcon(c,job){
     if(watching(job))c.drawImage(eye,-37,-20,74,40);
+    else if(job==='illusion')c.drawImage(illusion,-37,-26,74,52);
     else if(job==='doctor')c.drawImage(icons,96,15,41,40,-36,-35,72,70);
     else if(job==='impostor')c.drawImage(icons,96,76,33,35,-33,-35,66,70);
     else avatar(c,skins[0],0,35,70);
@@ -487,7 +490,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
   function reveal(s,ms,shrink){
     const {p}=s;
     const job=p.fallen||state.result?.role||state.role;
-    const name=watching(job)?'감시자':job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
+    const name=job==='illusion'?'정신병자':watching(job)?'감시자':job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
     const mayor=state.phase==='verdict';
     const fly=smooth((ms-(mayor?0:500))/430);
     const scale=Math.min(w*.89/532,h*.75/446);
@@ -604,10 +607,10 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     }
     routes(seats,size,height,trips);
     if(guest){
-      const {count,attacks}=state.visit;
+      const {count,attacks,healed}=state.visit;
       trips.pop();
       for(let i=0;i<count;i++){
-        trips.push({...guest,attack:i<attacks,heal:attacks>0&&i===attacks});
+        trips.push({...guest,attack:i<attacks,heal:healed&&attacks>0&&i===attacks});
       }
     }
     const speed=height*.0019;
@@ -619,7 +622,8 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       trip.enter=300+trip.walk;
       if(trip.colors){
         trip.arrival=trip.entry.at(-1).d/speed;
-        trip.span=trip.enter*2+1350+(trip.arrival+960)*trip.colors.length;
+        trip.period=trip.arrival*2+2200;
+        trip.span=trip.enter*2+(trip.colors.length?1350+trip.period*trip.colors.length:4200);
       }else trip.span=trip.enter*2+(trip.attack?3400:trip.heal?2400:1700);
       start+=trip.span;
     }
@@ -931,18 +935,20 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
         entering=0;
         if(dt>=walk){
           hidden=path.at(-1);
-          const period=trip.arrival+960;
+          const {period,arrival}=trip;
           const time=inside-620;
           const color=trip.colors[Math.floor(time/period)];
           if(color!==undefined){
             const t=time%period;
-            const move=t-500;
-            const guest=walkPath(trip.entry,clamp(move/trip.arrival),false,now*.001);
-            const pan=smooth(t/500)*(1-smooth((t-period+390)/390));
+            const back=t>period/2;
+            const leg=Math.min(t,period-t);
+            const move=leg-500;
+            const guest=walkPath(trip.entry,clamp(move/arrival),back,now*.001);
+            const pan=smooth(leg/500);
             x+=(guest.x-x)*pan;
             y+=(guest.y-height/2-y)*pan;
-            entering=doorAt(trip.arrival-move);
-            if(move>=0&&move<trip.arrival){
+            entering=doorAt(arrival-move);
+            if(move>=0&&move<arrival){
               actor=guest;
               actor.color=color;
               actor.alpha=smooth(move/350);
@@ -1315,7 +1321,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       }
       drawHome(s,shade,edge,door);
       if(p.dead||p.id===out||night){
-        label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:(shade>.5?dark:skins)[p.color].face);
+        label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:skins[p.color].face);
       }
       if(p.dead&&p.id!==out){
         if(fallen||p.exiled&&s!==focus)body(s);
@@ -1344,7 +1350,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       if(a.house){
         const {p,x,y}=a.house;
         drawHome(a.house,shade,null,a.door);
-        if(p.dead||going&&a.step===0)label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:(shade>.5?dark:skins)[p.color].face);
+        if(p.dead||going&&a.step===0)label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:skins[p.color].face);
         if(a.fallen||p.exiled)body(a.house);
         continue;
       }

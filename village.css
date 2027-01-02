@@ -1,3 +1,4 @@
+img,canvas{-webkit-touch-callout:none}
 #village,body.inVillage{
   --unit:min(1vw,1.79dvh);
   --control:clamp(28px,3.1 * var(--unit),68px);
@@ -82,16 +83,17 @@
 #hall .strip{height:var(--key);font-size:1.18em;padding:0 .58vw 0 1vw}
 #hall .card{height:calc(var(--key)*1.53);font-size:1.12em;gap:.3vw}
 #hall .enemy{background:#d65f4d}
-#hall .card>i{height:100%;aspect-ratio:1;background:white;border-radius:.85vw;display:grid;place-items:center}
+#hall .card>i{flex:none;height:100%;aspect-ratio:1;background:white;border-radius:.85vw;display:grid;place-items:center}
 #hall .card>i::after{
   content:"";display:block;background-image:url('/action.webp');background-repeat:no-repeat;
   background-size:896.15% 316.67%;background-position:81.64% 19.78%;width:44%;aspect-ratio:26/42;
 }
 #hall .doctor>i::after{background-size:597.44% 350%;background-position:57.22% 21.05%;width:65%;aspect-ratio:39/38}
-#hall .card.dual{background:#69696a;padding-block:.25vw}
-#hall .dual>div{height:100%;width:calc(var(--key)*.65);display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:.13em}
+#hall .card.dual{background:#69696a}
+#hall .dual>div{height:calc(var(--key)*1.36);width:calc(var(--key)*.65);display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:.13em}
 #hall .card.dual button{height:100%;min-height:0;width:100%;aspect-ratio:auto;font-size:.95em}
 #hall .card:is(.spy,.watcher)>i::after{background:url('/watcher.png') center/contain no-repeat;width:72%;aspect-ratio:54/29}
+#hall .illusion>i::after{background:url('/illusion.png') center/contain no-repeat;width:78%;aspect-ratio:58/41}
 #hall .card b{font-size:.8em}
 #hall .card button,#hall .duration button,#hall .strip button{
   display:grid;place-items:center;border-radius:.55vw;width:var(--key);aspect-ratio:1;flex:none;
