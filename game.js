@@ -952,12 +952,12 @@ import {createSettings} from './settings.js';
     }catch{}
   }
   function updateVoice(){
-    if(voiceEnabled&&voiceAnalyser&&voiceSamples){
+    if(!village.active&&voiceEnabled&&voiceAnalyser&&voiceSamples){
       voiceAnalyser.getByteTimeDomainData(voiceSamples);
       let total=0;
       for(const sample of voiceSamples){const n=(sample-128)/128;total+=n*n;}
       voiceLevel.style.height=Math.min(100,Math.sqrt(total/voiceSamples.length)*500)+'%';
-    }else voiceLevel.style.height='0%';
+    }else if(!village.active)voiceLevel.style.height='0%';
     const range=phase==='match'?850:360;
     for(const [id,voice] of voicePeers){
       if(village.active){
@@ -992,6 +992,9 @@ import {createSettings} from './settings.js';
         for(const voice of voicePeers.values())voice.transceiver.sender.replaceTrack(voiceStream.getAudioTracks()[0]);
         await voiceContext.resume();
         voiceEnabled=true;
+        if(village.active&&multiplayer.socket?.readyState===WebSocket.OPEN){
+          multiplayer.socket.send(JSON.stringify({type:'mic'}));
+        }
       }catch{voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;voiceEnabled=false;}
     }else{
       voiceEnabled=!voiceEnabled;
@@ -1471,7 +1474,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     }
   });
   function getPlayerCount() { return remotePlayers.size + (gameActive ? 1 : 0); }
-  function updateRoomHud() { roomHud.textContent = phase==='match'||pendingMatch||resultScreen?'':roomCode ? `CODE: ${roomCode} ${getPlayerCount()}/16` : ''; }
+  function updateRoomHud() { roomHud.textContent = phase==='match'||pendingMatch||resultScreen?'':roomCode ? `CODE: ${roomCode} ${getPlayerCount()}/14` : ''; }
   const tableOverlay=document.getElementById('tableOverlay');
   const tableFields=document.getElementById('tableFields');
   const modeList=document.getElementById('modeList');
@@ -1587,7 +1590,10 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     const scheme=location.protocol==='https:'?'wss':'ws';
     const socket=new WebSocket(`${scheme}://${location.host}/ws?code=${encodeURIComponent(code)}&nickname=${encodeURIComponent(nicknameInput.value)}&color=${myColor}`);
     multiplayer.socket=socket;
-    socket.addEventListener('open',()=>updateRoomHud());
+    socket.addEventListener('open',()=>{
+      updateRoomHud();
+      if(voiceEnabled)socket.send(JSON.stringify({type:'mic'}));
+    });
     socket.addEventListener('message',event=>{
       let message; try{message=JSON.parse(event.data)}catch{return;}
       if(socket!==multiplayer.socket)return;
@@ -1601,7 +1607,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           try{localStorage.setItem('risungColor',String(myColor));}catch{}
         }
         if(typeof RTCPeerConnection!=='undefined'){
-          const audible=new Set(message.players.filter(p=>!p.dead&&!p.bot).map(p=>p.id));
+          const audible=new Set(message.players.filter(p=>!p.dead&&!p.bot&&(me.mic||p.mic)).map(p=>p.id));
           for(const [id,peer] of voicePeers){
             if(audible.has(id))continue;
             peer.pc.close();peer.audio.remove();voicePeers.delete(id);

@@ -7,7 +7,7 @@ export function createVillage({send,leave,stab}){
   const notice=el('hallNotice'),clock=el('dayBar');
   const badge=el('badge'),pot=el('paintPot');
   const button=el('startSkip'),count=el('skipCount');
-  const square=createSquare(el('square'),badge,send,()=>{if(state?.phase==='lobby')guests();},stab,punch,panel=>{
+  const square=createSquare(el('square'),badge,send,stab,punch,panel=>{
     if(stick!==null||keys.size)release();
     el(panel).showModal();
   });
@@ -148,13 +148,11 @@ export function createVillage({send,leave,stab}){
     for(const p of state.players){
       const row=document.createElement('div');
       row.className='guest';
-      const icon=document.createElement('canvas');
-      icon.width=icon.height=88;
-      square.portrait(icon,p.color);
+      const icon=document.createElement('i');
+      icon.style.backgroundColor=palette[p.color];
       const name=document.createElement('span');
       name.textContent=p.nickname;
       row.append(icon,name);
-      if(p.id===state.ownerId)row.insertAdjacentHTML('beforeend','<img src="/crown.png" alt="방장">');
       if(p.bot&&state.ownerId===state.id)row.insertAdjacentHTML('beforeend','<button data-remove="'+p.id+'" aria-label="봇 제거">−</button>');
       box.append(row);
     }
@@ -173,9 +171,9 @@ export function createVillage({send,leave,stab}){
   function lobby(roster){
     const {players,settings,id,ownerId}=state;
     const {doctor,random,impostor,seconds,night}=settings;
-    el('guestCount').textContent=players.length+' / 16';
+    el('guestCount').textContent=players.length+' / 14';
     el('addBot').hidden=ownerId!==id;
-    el('addBot').disabled=players.length===16;
+    el('addBot').disabled=players.length>=14;
     if(roster)guests();
     el('roleTotal').textContent=doctor+random+impostor;
     el('townCount').textContent=doctor+random;
@@ -187,7 +185,7 @@ export function createVillage({send,leave,stab}){
     for(const button of hall.querySelectorAll('.host')){
       const {key,step}=button.dataset;
       const timer=key==='seconds'||key==='night';
-      const max=timer?300:key==='impostor'?7:15;
+      const max=timer?300:key==='impostor'?6:13;
       button.disabled=ownerId!==id||step==='-1'&&settings[key]<=(timer?10:0)||
         step==='1'&&settings[key]>=max;
     }
@@ -383,8 +381,8 @@ export function createVillage({send,leave,stab}){
       if(test.open)test.close();
     }else if(test.open||home&&role)testButtons();
     el('voteAddBot').hidden=!home||id!==msg.ownerId;
-    el('voteAddBot').disabled=players.length>=16;
-    el('voteAddBot').textContent='봇 추가 ('+players.length+'/16)';
+    el('voteAddBot').disabled=players.length>=14;
+    el('voteAddBot').textContent='봇 추가 ('+players.length+'/14)';
     el('personalName').disabled=!home;
     canTalk=home||phase==='vote'&&!me.dead;
     el('voiceToggle').hidden=!canTalk;
