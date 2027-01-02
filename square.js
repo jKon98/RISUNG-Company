@@ -86,22 +86,8 @@ function avatar(ctx,skin,x,y,h,pose){
   ctx.lineTo(waist,hip+6);
   ctx.fill();
   ctx.fillRect(neck-13,top-4,26,12);
-  if(pose.baton){
-    const lift=pose.ready;
-    const tap=pose.tap;
-    const grip=top+33-11*lift+tap*2;
-    const palm=grip+5+(tap-1)*lift*2;
-    limb(ctx,neck+13,top+8,neck+25,top+23,neck+12,palm,6,true);
-    limb(ctx,neck-13,top+8,neck-25,top+22,neck-16,grip,6,true);
-    ctx.save();
-    ctx.translate(neck-16,grip);
-    ctx.rotate(2.4*(1-lift)+lift*(.81-.68*(1-tap)));
-    ctx.scale(-1,1);
-    ctx.globalAlpha*=lift;
-    ctx.drawImage(pose.baton,-35,-32,45,42);
-    ctx.restore();
-  }else if(near)arm(near);
-  if(turn<.5){
+  if(near)arm(near);
+  if(turn<.5&&!pose.baton){
     for(const side of [-1,1]){
       if(side===-1&&pose.armed)continue;
       ctx.beginPath();
@@ -109,6 +95,7 @@ function avatar(ctx,skin,x,y,h,pose){
       ctx.fill();
     }
   }
+  if(pose.baton)ctx.save();
   ctx.translate(neck,top+rest*.6*Math.sin(breath+.45));
   ctx.rotate(weight*(.045*swing-.055*dx)+rest*.038*Math.sin(time*1.09-.5));
   const front=1-dx*weight;
@@ -123,6 +110,33 @@ function avatar(ctx,skin,x,y,h,pose){
     ctx.drawImage(skin.body,34,10,22,9,-11+look,-13.5-open/2,22,open);
     const jaw=pose.voice>.012?Math.min(1,pose.voice*16)*(1.8+1.6*Math.sin(time*38)):0;
     ctx.drawImage(skin.body,39,20,13,7,-6+look*.8,-8+jaw,13,7);
+  }
+  if(pose.baton){
+    ctx.restore();
+    ctx.translate(neck,top);
+    const {ready,tap}=pose;
+    const grip=33-11*ready+tap*2;
+    function bent(side,x,y){
+      ctx.beginPath();
+      ctx.moveTo(side*13,0);
+      ctx.quadraticCurveTo(side*30,17,side*26,24);
+      ctx.quadraticCurveTo(side*25,27,side*x,y+3);
+      ctx.quadraticCurveTo(side*(x-4),y,side*x,y-3);
+      ctx.lineTo(side*17,21);
+      ctx.lineTo(side*10,12);
+      ctx.stroke();
+      ctx.lineTo(side*9,-1);
+      ctx.fill();
+    }
+    bent(1,13,grip+3+tap*2);
+    ctx.save();
+    ctx.translate(-16,grip);
+    ctx.rotate(2.4*(1-ready)+ready*(.81-.68*(1-tap)));
+    ctx.scale(-1,1);
+    ctx.globalAlpha*=ready;
+    ctx.drawImage(pose.baton,-35,-32,45,42);
+    ctx.restore();
+    bent(-1,16,grip);
   }
   ctx.restore();
 }
@@ -725,7 +739,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
 
   function target(p){
     if(me.dead||p.dead)return false;
-    return state.phase==='vote'||(state.phase==='night'&&p!==me&&state.role!=='citizen');
+    return state.phase==='vote'||(state.phase==='night'&&p!==me&&p.id!==state.lastTarget&&state.role!=='citizen');
   }
 
   function pick(event){

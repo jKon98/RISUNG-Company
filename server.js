@@ -94,7 +94,7 @@ function publish(room,only){
     const fake=p.fake&&!p.dead&&room.phase!=='end';
     const role=fake?p.fake:p.role;
     const slot=fake?p.mask:p.slot;
-    sendObject(p.socket,{...packet,id:p.id,role,slot,mates,vote:p.vote,action:p.action,visit:p.visit});
+    sendObject(p.socket,{...packet,id:p.id,role,slot,mates,vote:p.vote,action:p.action,lastTarget:room.phase==='night'?p.lastTarget:undefined,visit:p.visit});
   }
 }
 
@@ -240,7 +240,8 @@ function chooseBots(room){
   const key=room.phase==='vote'?'vote':'action';
   for(const bot of alive){
     if(!bot.bot||bot[key]||key==='action'&&(bot.fake||bot.role)==='citizen')continue;
-    const targets=alive.filter(p=>p!==bot&&(key==='action'&&watching(bot)||!enemy(bot)||!enemy(p)));
+    const targets=alive.filter(p=>p!==bot&&(key==='vote'||p.id!==bot.lastTarget)&&
+      (key==='action'&&watching(bot)||!enemy(bot)||!enemy(p)));
     if(targets.length)bot[key]=targets[crypto.randomInt(targets.length)].id;
   }
 }
@@ -262,7 +263,7 @@ function phase(room,name,span=0,result){
     room.mayor=undefined;
     room.places=room.run=undefined;
     room.day=0;
-    for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,exiled:undefined,role:null,fake:null,mask:null,slot:null,vote:null,action:null,visit:undefined});
+    for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,exiled:undefined,role:null,fake:null,mask:null,slot:null,vote:null,action:null,lastTarget:undefined,visit:undefined});
   }
   if(name==='out'){
     room.run=undefined;
@@ -337,6 +338,8 @@ function advance(room){
       const guests=[...cops,...killers,...doctors,...alive.filter(p=>p.action&&p.role==='illusion')];
       const counts=tally(guests.filter(p=>p.fake!=='watcher'),'action');
       for(const p of alive){
+        const job=p.fake||p.role;
+        if(p.action&&(job==='doctor'||job==='police'||job==='rogue'))p.lastTarget=p.action;
         p.visit={
           count:counts[p.id]||0,
           cops:blocks[p.id]||0,
@@ -481,7 +484,7 @@ function handleMessage(p,text){
       p.vote=msg.id;
       checkTime(room);
     }
-    if(room.phase==='night'&&msg.type==='action'&&target&&!target.dead&&target!==p&&(p.fake||p.role)!=='citizen'){
+    if(room.phase==='night'&&msg.type==='action'&&target&&!target.dead&&target!==p&&target.id!==p.lastTarget&&(p.fake||p.role)!=='citizen'){
       p.action=target.id;
       checkTime(room,p);
     }
