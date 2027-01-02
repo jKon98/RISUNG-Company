@@ -102,8 +102,8 @@
 #hall .duration b{white-space:nowrap;font-size:1.12em}
 #hall .duration button{width:calc(var(--key)*.85);font-size:1.28em;background:#6ab443}
 #hall .duration .minus{background:#da8c89}
-body.inVillage #matchFade.opening{animation:enterVillage .65s ease-in-out}
-@keyframes enterVillage{0%,100%{opacity:0}34%,53%{opacity:1}}
+body.inVillage #matchFade.opening{animation:enterVillage .95s ease-in-out}
+@keyframes enterVillage{0%,100%{opacity:0}28%,63%{opacity:1}}
 #paintPot{
   --gap:clamp(10px,min(1.6vw,2.7dvh),24px);
   --key:clamp(34px,min(4.7vw,8dvh),64px);
@@ -175,6 +175,10 @@ body.inVillage #matchFade.opening{animation:enterVillage .65s ease-in-out}
 #talk{display:grid;grid-template-rows:1fr max(26px,5dvh);gap:1dvh;height:100%;font-size:max(12px,.68em)}
 #talk input{width:100%;min-width:0;border:1px solid #ccc;border-radius:.65vw;padding:0 .64em;background:#fff;color:#393435;font:inherit}
 #lines{overflow-wrap:anywhere;line-height:1.65}
+#village .mayor::after{
+  content:"";display:inline-block;width:1em;height:1.05em;vertical-align:-.12em;
+  margin-left:.2em;background:url('/mayor.png') center/contain no-repeat;
+}
 #lines strong{margin-right:.5em;color:#332b39}
 body.inVillage :is(#settingsButton,#voiceToggle){
   display:grid;place-items:center;top:calc(5.15dvh - var(--control)/2);right:2.1vw;left:auto;transform:none;

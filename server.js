@@ -73,7 +73,7 @@ function publish(room,only){
   const packet={
     type:'village',phase:room.phase,players,places:room.places,run:room.run,ownerId:room.ownerId,settings:room.settings,
     roles:lobby?undefined:room.roles,
-    day:room.day,elapsed:lobby?0:Date.now()-room.start,span:room.span,result:room.result,
+    day:room.day,mayor:room.mayor,elapsed:lobby?0:Date.now()-room.start,span:room.span,result:room.result,
     votes:room.phase==='vote'?tally(living(room),'vote'):room.votes
   };
   for(const p of only?[only]:room.players.values()){
@@ -244,6 +244,7 @@ function phase(room,name,span=0,result){
   if(name!=='verdict')room.votes=null;
   if(name==='lobby'){
     room.seats=null;
+    room.mayor=undefined;
     room.places=room.run=undefined;
     room.day=0;
     for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,exiled:undefined,role:null,slot:null,vote:null,action:null,visit:undefined});
@@ -289,8 +290,10 @@ function advance(room){
     case 'dawn':return finish(room,vote);
     case 'vote':{
       room.votes=tally(alive,'vote');
-      const id=leader(room.votes);
-      return phase(room,'verdict',2350,{id:id==='skip'?null:id});
+      const top=leader(room.votes);
+      const id=top==='skip'?null:top;
+      if(room.day===1)room.mayor=id;
+      return phase(room,'verdict',2350,{id:room.day===1?null:id});
     }
     case 'verdict':{
       const out=alive.find(p=>p.id===room.result.id);
@@ -399,7 +402,7 @@ function handleMessage(p,text){
   if(msg.type==='chat'){
     if(room.phase!=='lobby'&&(room.phase!=='vote'||p.dead))return;
     const body=String(msg.body||'').trim().slice(0,120);
-    if(body)for(const peer of players.values())if(!peer.bot)sendObject(peer.socket,{type:'chat',name:p.nickname,color:p.color,body});
+    if(body)for(const peer of players.values())if(!peer.bot)sendObject(peer.socket,{type:'chat',name:p.nickname,color:p.color,mayor:p.id===room.mayor,body});
     return;
   }
   if(msg.type==='move'&&(room.phase==='lobby'||room.phase==='chase')&&!p.dead){
@@ -520,7 +523,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
     fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);
     return;
   }
-  if(req.method==='GET'&&['/paint-can.png','/crown.png','/clue.png','/clue-shirt.png','/clue-glass.png','/clue-items.png','/clue-board.png','/clue-page.png','/clue-close.png','/clue-blood.png','/blood-kit.png','/clue-marker.png','/clue-wallet.png','/clue-screw.png','/clue-pin.png','/clue-footprint.png','/clue-shoes.png','/mission-paintings.png','/mission-board.png','/mission-easel.png','/mission-canvas.png','/mission-fountain-effects.png','/mission-wiring.png','/mission-electric-panel.png','/mission-mop-kit.png','/mission-mop-station.png','/electro-skeleton.png','/electro-ash.png'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/rich-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'rich-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/medical-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'medical-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/vote-scene.jpg'){
+  if(req.method==='GET'&&['/paint-can.png','/mayor.png','/crown.png','/clue.png','/clue-shirt.png','/clue-glass.png','/clue-items.png','/clue-board.png','/clue-page.png','/clue-close.png','/clue-blood.png','/blood-kit.png','/clue-marker.png','/clue-wallet.png','/clue-screw.png','/clue-pin.png','/clue-footprint.png','/clue-shoes.png','/mission-paintings.png','/mission-board.png','/mission-easel.png','/mission-canvas.png','/mission-fountain-effects.png','/mission-wiring.png','/mission-electric-panel.png','/mission-mop-kit.png','/mission-mop-station.png','/electro-skeleton.png','/electro-ash.png'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/rich-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'rich-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/medical-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'medical-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/vote-scene.jpg'){
     res.writeHead(200,{'Content-Type':'image/jpeg'});
     fs.createReadStream(path.join(__dirname,'vote-scene.jpg')).pipe(res);return;
   }
