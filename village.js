@@ -12,7 +12,7 @@ export function createVillage({send,leave,stab,speech}){
     el(panel).showModal();
   },speech);
   let state,code,start,toast,canTalk=false;
-  const levels={weasel:.54,builder:.23,crusade:.15,snitch:.25,chase:.22};
+  const levels={weasel:.54,builder:.23,crusade:.15,snitch:.25,chase:.62};
   const tracks=new Map();
   let audio,bus,current,volume=.55,sound=1;
   const hits=[];
@@ -93,14 +93,16 @@ export function createVillage({send,leave,stab,speech}){
     toast=setTimeout(()=>notice.hidden=true,2700);
   }
   const test=el('testMenu'),pick=el('testPick'),skip=el('testSkip');
+  const names={doctor:'의사',citizen:'시민',impostor:'임포스터',watcher:'감시자',spy:'감시자'};
+  const enemy=job=>job==='impostor'||job==='spy';
   let digits='',role='',solo=false;
   function testButtons(){
     const home=state.phase==='lobby';
     el('testLobby').hidden=!home;
     el('testPlay').hidden=home;
     if(home){
-      const {doctor,random,impostor}=state.settings;
-      const counts={doctor:doctor+random,impostor,citizen:state.players.length-doctor-random-impostor};
+      const {doctor,random,impostor,watcher=0,spy=0}=state.settings;
+      const counts={doctor:doctor+random,impostor,watcher,spy,citizen:state.players.length-doctor-random-impostor-watcher-spy};
       if(counts[role]<=0)role='';
       for(const button of pick.children){
         const key=button.dataset.role;
@@ -160,32 +162,34 @@ export function createVillage({send,leave,stab,speech}){
   function card(key,count){
     if(count===0)return '';
     const add=count===undefined;
-    const doctor=key==='doctor';
-    const name=doctor?'의사':'무작위';
-    const title=doctor?name:(key==='random'?'시민':'임포스터')+' 무작위';
-    return '<div class="card '+(key==='impostor'?'enemy':key)+'">'+
+    const name=key==='random'||key==='impostor'?'무작위':names[key];
+    const title=(enemy(key)?'임포스터 ':'시민 ')+name;
+    return '<div class="card '+key+(enemy(key)?' enemy':'')+'">'+
       '<i></i><span>'+name+(count>1?' <b>×'+count+'</b>':'')+'</span>'+
       '<button class="host '+(add?'plus':'minus')+'" data-key="'+key+'" data-step="'+(add?1:-1)+'" aria-label="'+title+(add?' 추가':' 제거')+'">'+(add?'+':'−')+'</button></div>';
   }
-  el('available').innerHTML=card('doctor');
+  el('available').innerHTML=card('doctor')+
+    '<div class="card watcher dual"><i></i><span>감시자</span><div>'+
+    '<button class="host minus" data-key="spy" data-step="1" aria-label="임포스터 감시자 추가">+</button>'+
+    '<button class="host plus" data-key="watcher" data-step="1" aria-label="시민 감시자 추가">+</button></div></div>';
   function lobby(roster){
     const {players,settings,id,ownerId}=state;
-    const {doctor,random,impostor,seconds,night}=settings;
+    const {doctor,random,impostor,watcher=0,spy=0,seconds,night}=settings;
     el('guestCount').textContent=players.length+' / 14';
     el('addBot').hidden=ownerId!==id;
     el('addBot').disabled=players.length>=14;
     if(roster)guests();
-    el('roleTotal').textContent=doctor+random+impostor;
-    el('townCount').textContent=doctor+random;
-    el('enemyCount').textContent=impostor;
-    el('civilRoles').innerHTML=card('doctor',doctor)+card('random',random);
-    el('enemyRoles').innerHTML=card('impostor',impostor);
+    el('roleTotal').textContent=doctor+random+impostor+watcher+spy;
+    el('townCount').textContent=doctor+random+watcher;
+    el('enemyCount').textContent=impostor+spy;
+    el('civilRoles').innerHTML=card('doctor',doctor)+card('watcher',watcher)+card('random',random);
+    el('enemyRoles').innerHTML=card('spy',spy)+card('impostor',impostor);
     el('seconds').textContent=seconds+'초';
     el('night').textContent=night+'초';
     for(const button of hall.querySelectorAll('.host')){
       const {key,step}=button.dataset;
       const timer=key==='seconds'||key==='night';
-      const max=timer?300:key==='impostor'?6:13;
+      const max=timer?300:enemy(key)?6:13;
       button.disabled=ownerId!==id||step==='-1'&&settings[key]<=(timer?10:0)||
         step==='1'&&settings[key]>=max;
     }
@@ -249,8 +253,8 @@ export function createVillage({send,leave,stab,speech}){
   };
   function results(){
     const {players,result,role}=state;
-    const won=job=>(job==='impostor')===(result.winner==='임포스터');
-    news.className=won(role)?'win':'loss';
+    const won=job=>enemy(job)===(result.winner==='임포스터');
+    news.className=result.winner==='임포스터'?'red':'green';
     el('outcome').textContent=won(role)?'승리':'패배';
     const rows=el('standings');
     rows.replaceChildren();
@@ -259,11 +263,11 @@ export function createVillage({send,leave,stab,speech}){
       const face=document.createElement('canvas'),icon=document.createElement('canvas');
       const name=document.createElement('span'),job=document.createElement('b');
       const win=won(p.role);
-      row.className=p.role==='impostor'?'enemy':'citizen';
+      row.className=enemy(p.role)?'enemy':'citizen';
       if(win)row.classList.add('crowned');
       name.textContent=p.nickname;
       if(p.id===state.mayor)name.className='mayor';
-      job.textContent=p.role==='impostor'?'임포스터':p.role==='doctor'?'의사':'시민';
+      job.textContent=names[p.role];
       square.result(face,icon,p,win);
       row.append(face,name,icon,job);
       rows.append(row);
@@ -358,7 +362,7 @@ export function createVillage({send,leave,stab,speech}){
       for(const job of msg.jobs){
         const row=document.createElement('div'),label=document.createElement('b');
         label.dataset.role=job.role;
-        label.textContent=job.role==='impostor'?'임포스터':job.role==='doctor'?'의사':'시민';
+        label.textContent=names[job.role];
         row.append(job.name,label);
         jobs.append(row);
       }
@@ -368,6 +372,7 @@ export function createVillage({send,leave,stab,speech}){
       const line=document.createElement('div'),name=document.createElement('strong');
       name.textContent=msg.name;
       if(msg.mayor)name.className='mayor';
+      if(state.mates?.includes(msg.id))name.classList.add('mate');
       const face=document.createElement('canvas'),text=document.createElement('span');
       line.dataset.id=msg.id;
       if(msg.dead)line.className='dead';
@@ -394,9 +399,10 @@ export function createVillage({send,leave,stab,speech}){
     el('voteAddBot').hidden=!home||id!==msg.ownerId;
     el('voteAddBot').disabled=players.length>=14;
     el('voteAddBot').textContent='봇 추가 ('+players.length+'/14)';
-    canTalk=home||phase==='vote'&&!me.dead;
+    const privateChat=phase==='night'&&!me.dead&&enemy(msg.role);
+    canTalk=home||phase==='vote'&&!me.dead||privateChat;
     el('voiceToggle').hidden=!canTalk;
-    input.hidden=!home&&phase!=='vote';
+    input.hidden=!home&&phase!=='vote'&&!privateChat;
     if(changed){
       controls(msg.run);
       el('matchFade').classList.toggle('opening',phase==='out'&&msg.day===1);
@@ -469,6 +475,7 @@ export function createVillage({send,leave,stab,speech}){
     },
     get active(){return !root.hidden;},
     get canTalk(){return canTalk;},
+    hear(id){return canTalk&&(state.phase!=='night'||state.mates.includes(id));},
     open(value){
       code=value;
       el('secret').textContent='******';
