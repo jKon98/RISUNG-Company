@@ -48,11 +48,15 @@ function avatar(ctx,skin,x,y,h,pose){
     const foot=45+side*(30-13*weight-13*turn-9*kick)+dx*stride*weight;
     const floor=109-weight*(air*11-dy*stride*.13);
     if(raised){
-      const kneeX=root+dx*raised*25+side*5;
-      const kneeY=hip+18-raised*26;
-      const toe=foot+(root+dx*6-foot)*raised;
-      const sole=floor-15*raised;
-      limb(ctx,root,hip,kneeX,kneeY,toe+(toeX-toe)*extend,sole+(toeY-sole)*extend,10);
+      const tx=foot+(root+side*12-foot)*raised;
+      const ty=floor-raised*5;
+      const vx=tx+(toeX-tx)*extend-root,vy=ty+(toeY-ty)*extend-hip;
+      const length=Math.hypot(vx,vy);
+      const reach=Math.min(45.8,length);
+      const ux=vx/length,uy=vy/length;
+      const bend=side*Math.sqrt(23*23-reach*reach/4);
+      const mx=root+ux*reach/2+uy*bend,my=hip+uy*reach/2-ux*bend;
+      limb(ctx,root,hip,mx,my,root+ux*reach,hip+uy*reach,10);
       continue;
     }
     const vx=foot-root,vy=floor-hip;
@@ -80,7 +84,7 @@ function avatar(ctx,skin,x,y,h,pose){
   ctx.lineTo(waist,hip+6);
   ctx.fill();
   ctx.fillRect(neck-13,top-4,26,12);
-  if(near)arm(near);
+  if(near&&!(pose.armed&&near===-1))arm(near);
   if(turn<.5){
     for(const side of [-1,1]){
       if(side===-1&&pose.armed)continue;
@@ -259,7 +263,7 @@ function simulate(engine,dolls,doll,ms,beats=[]){
   }
 }
 
-export function createSquare(canvas,badge,send,ready,stab){
+export function createSquare(canvas,badge,send,ready,stab,punch){
   const ctx=canvas.getContext('2d');
   const backdrop=document.createElement('canvas');
   const skins=[],homes=new Map(),dolls=new Map();
@@ -269,7 +273,7 @@ export function createSquare(canvas,badge,send,ready,stab){
   const field=new Image();
   const dusk=document.createElement('canvas');
   field.src='/field.webp';
-  let engine,duration,center,done=false,struck=-1;
+  let lastFrame,engine,duration,center,done=false,struck=-1;
   const houses=new Image(),sheet=new Image(),actions=new Image(),icons=new Image();
   let state,me,seats=[],trips=[],menu,hit,w,h,size,height,font,nameWidth,dpr,dirty=true,loaded=false;
   houses.src='/houses.webp';sheet.src='/villager.webp';actions.src='/action.webp';
@@ -372,8 +376,9 @@ export function createSquare(canvas,badge,send,ready,stab){
       ms=4340;
       beats=strikes(seats.filter(seat=>!seat.p.dead).length);
     }
-    const x=beats?0:(s.x+size*.26-w/2)*107/height;
-    const y=beats?53.5:(s.y+size*.51-center)*107/height+107*.82;
+    const r=state.run?.[p.id];
+    const x=r?r.x*107/73:beats?0:(s.x+size*.26-w/2)*107/height;
+    const y=r?r.y*107/73+53.5:beats?53.5:(s.y+size*.51-center)*107/height+107*.82;
     if(!doll){
       if(!engine)engine=Matter.Engine.create({constraintIterations:5,positionIterations:8});
       doll=ragdoll(engine,x,y,p.color,x<0?1:-1);
@@ -487,29 +492,9 @@ export function createSquare(canvas,badge,send,ready,stab){
     font=Math.max(10,unit*.027);
     const rx=Math.min(w*.4,h*.59),ry=h*.31,mid=h*.5;
     center=mid;
-    const side=n>14?3:2;
-    const top=Math.ceil(n/2)-side,bottom=n-top-side*2;
-    const offset=n<6||(n>=11?top:n)%2?0:.5;
     seats=state.players.map((p,i)=>{
-      const angle=-Math.PI/2+(i+offset)*Math.PI*2/n;
-      const a=angle+.135*Math.sin(2*angle);
-      const ring=n===10?angle+.18*Math.sin(2*angle):a;
-      let x=rx*Math.cos(ring),y=ry*Math.sin(ring);
-      if(n>=11){
-        const j=(i+Math.floor(top/2))%n;
-        if(j<top||j>=top+side&&j<n-side){
-          const up=j<top;
-          const count=up?top:bottom;
-          const t=up?j:n-side-1-j;
-          x=rx*((t+1)*2/(count+1)-1);
-          y=(up?-1:1)*ry*Math.sqrt(1-(side===3?.78:1.1)*(x/rx)**2);
-        }else{
-          const right=j<top+side;
-          y=((right?j-top:n-1-j)-(side-1)/2)*ry*.73;
-          x=(right?1:-1)*rx*(1-(side===3?.01:.045)*(y/ry)**2);
-        }
-      }
-      return {p,x:w/2+x,y:mid+y,angle:a};
+      const {x,y,angle}=state.places[i];
+      return {p,index:i,x:w/2+rx*x/590,y:mid+ry*y/310,angle};
     });
     const innerY=Math.min(h*.146,ry-size*.46-height*.5-font*.92);
     const innerX=Math.min(w*.198,h*.28,rx-size*.58-height*.42);
@@ -639,6 +624,13 @@ export function createSquare(canvas,badge,send,ready,stab){
     if(hit&&Math.abs(x-hit.x)<hit.w/2&&Math.abs(y-hit.y)<hit.h/2)return hit;
     return seats.find(s=>target(s.p)&&Math.abs(x-s.x)<size*.51&&Math.abs(y-s.y)<size*.51);
   }
+  canvas.onpointerdown=e=>{
+    const r=state?.run?.[me.id];
+    if(state?.phase!=='chase'||!r?.knife||r.down!=null||e.button!==0)return;
+    const rect=canvas.getBoundingClientRect();
+    const angle=Math.atan2(e.clientY-rect.top-h/2,e.clientX-rect.left-w/2);
+    send({type:'swing',angle});
+  };
   canvas.onpointermove=event=>canvas.style.cursor=pick(event)?'pointer':'default';
   canvas.onclick=event=>{
     const item=pick(event);
@@ -891,6 +883,10 @@ export function createSquare(canvas,badge,send,ready,stab){
     }
     const age=Math.min(ms,span)-1960;
     const beats=strikes(crowd.length);
+    while(struck+1<beats.length&&age>=beats[struck+1]){
+      struck++;
+      if(age-beats[struck]<150)punch();
+    }
     const doll=age>=0?fall(target,age,beats):null;
     if(doll)actors.push({p:target.p,doll:target,y:center+doll.torso.position.y*height/107});
     else actors.push({p:target.p,x,y,pose:{time:now*target.rate+target.delay}});
@@ -912,12 +908,12 @@ export function createSquare(canvas,badge,send,ready,stab){
         const tx=doll?doll.torso.position.x:0;
         const ty=doll?doll.torso.position.y:-4.5;
         const dir=right?-1:1;
-        const ax=x+(tx-dir*71)*height/107;
-        const ay=y+(Math.min(0,ty)-dy*27)*height/107;
+        const ax=x+(tx-dir*65)*height/107;
+        const ay=y+(Math.min(0,ty)-dy*15)*height/107;
         const d=Math.hypot(ax-actor.x,ay-actor.y);
         const u=smooth((285-Math.abs(t))/210);
         actor=walkPath([{x:actor.x,y:actor.y,d:0},{x:ax,y:ay,d}],u,t>0,actor.pose.time);
-        const toeX=45+dir*59;
+        const toeX=45+dir*55;
         const toeY=111+(center-actor.y)*107/height+ty;
         actor.pose.weight=(actor.pose.weight||0)*(1-kick);
         actor.pose.dx=(actor.pose.dx||0)*(1-kick)+dir*kick;
@@ -927,11 +923,94 @@ export function createSquare(canvas,badge,send,ready,stab){
     }
     return actors;
   }
+  function pursuit(ms,now){
+    const dt=Math.min(100,now-lastFrame||16);
+    lastFrame=now;
+    const unit=height/73;
+    const blend=state.run[me.id]?smooth(ms/520):0;
+    const layers=[];
+    let cx=0,cy=0;
+    for(const s of seats){
+      const {p}=s,r=state.run[p.id];
+      const house=state.places[s.index];
+      layers.push({s,x:w/2+house.x*unit,y:center+house.y*unit,depth:house.y+67});
+      if(!r)continue;
+      const dx=r.x-(s.rx??r.x),dy=r.y-(s.ry??r.y);
+      const k=1-Math.exp(-dt/38);
+      s.rx=r.x-dx*(1-k);
+      s.ry=r.y-dy*(1-k);
+      const x=w/2+s.rx*unit,y=center+s.ry*unit;
+      if(p===me){
+        cx=x-w/2;
+        cy=y-center;
+      }
+      if(r.down!=null){
+        if(!dolls.has(p.id))stab();
+        fall(s,Math.min(2400,Math.max(0,ms-r.down)));
+      }
+      const d=Math.hypot(dx,dy);
+      s.stride=(s.stride||0)+k*d/38;
+      const pose={time:now*s.rate+s.delay,weight:clamp(d/9),dx:d?dx/d:0,dy:d?dy/d:0,phase:s.stride,reach:28};
+      layers.push({s,x,y,r,pose,depth:s.ry+36});
+    }
+    const zoom=1+1.28*blend;
+    ctx.save();
+    ctx.translate(w/2,center);
+    ctx.scale(zoom,zoom);
+    ctx.translate(-w/2-cx*blend,-center-cy*blend);
+    background(0);
+    layers.sort((a,b)=>a.depth-b.depth);
+    for(const {s,x,y,r,pose} of layers){
+      const {p}=s;
+      if(!r){
+        ctx.drawImage(home(p,false,null,p.fallen?2:0),x-size/2,y-size/2,size*352/330,size);
+        if(p.fallen||p.exiled)body(s);
+      }else if(r.down!=null){
+        body(s);
+        const age=ms-r.down;
+        if(age<730){
+          const scale=height*(.4+smooth(age/120));
+          ctx.globalAlpha=1-smooth((age-180)/550);
+          ctx.drawImage(blood,x-scale/2,y-scale*.45,scale,scale*.83);
+          ctx.globalAlpha=1;
+        }
+      }else{
+        if(r.knife){
+          const t=ms-r.swing;
+          const side=Math.cos(r.aim)<0?-1:1;
+          const angle=r.aim+side*(smooth(t/185)*2.16-1.08)*(1-smooth((t-185)/180));
+          ctx.save();
+          ctx.translate(x,y);
+          ctx.scale(-side*height/107,height/107);
+          pose.dx*=-side;
+          pose.armed=1;
+          avatar(ctx,skins[p.color],0,53.5,107,pose);
+          const hx=-10-side*Math.cos(angle)*28,hy=-12+Math.sin(angle)*28;
+          ctx.fillStyle=skins[p.color].color;
+          ctx.strokeStyle='#070707';
+          ctx.lineWidth=4;
+          limb(ctx,-11,-15,(hx-14)/2,hy*.5,hx,hy,6,true);
+          ctx.translate(hx,hy);
+          ctx.rotate(Math.atan2(-Math.sin(angle),side*Math.cos(angle)));
+          ctx.drawImage(knife,-62,-5.7,76,11.4);
+          ctx.restore();
+        }else avatar(ctx,skins[p.color],x,y+height/2,height,pose);
+        label(p,x,y-height*.5-font*.68,size);
+      }
+    }
+    ctx.restore();
+  }
   function draw(elapsed,now=elapsed){
     if(!loaded||!state)return;
     if(w!==canvas.clientWidth||h!==canvas.clientHeight)layout();
     if(!w||!h)return;
     const {phase,span,action,votes,result}=state;
+    if(state.run){
+      duration=undefined;
+      badge.hidden=false;
+      pursuit(elapsed+(result?.at||0),now);
+      return;
+    }
     const victims=result?.victims;
     const length=phase==='dawn'&&victims?.length?span/victims.length:0;
     const index=length?Math.min(victims.length-1,Math.floor(elapsed/length)):0;
