@@ -238,10 +238,11 @@ function simulate(engine,dolls,doll,ms,beats=[]){
     if(doll.next<beats.length&&doll.steps*step>=beats[doll.next]){
       const i=doll.next++,dir=i%2?1:-1;
       const {head,torso}=doll;
-      const lift=Math.min(3.6,20/(beats.length-2));
-      Matter.Body.setVelocity(torso,{x:dir*(i?1.8:1.2),y:i?-lift:0});
-      Matter.Body.setVelocity(head,{x:dir*(i?1.3:2.4),y:i?-lift*.6:0});
-      Matter.Body.setAngularVelocity(torso,dir*(i?.048:.22));
+      (doll.contacts??=[]).push({...torso.position});
+      const lift=i?Math.max(-2,Math.min(7,(torso.position.y-doll.y+52)*.24)):3.4;
+      Matter.Body.setVelocity(torso,{x:dir*(i?6.4:3.2),y:-lift});
+      Matter.Body.setVelocity(head,{x:dir*(i?3.4:4.2),y:-lift*.65});
+      Matter.Body.setAngularVelocity(torso,dir*(i?.16:.26));
     }
     for(const {head,torso,arms,legs} of dolls.values()){
       const angle=head.angle-torso.angle;
@@ -332,7 +333,7 @@ export function createSquare(canvas,badge,send,ready,stab,punch){
         c.drawImage(sheet,mouth,18,16,14,14,14,14,11);
         return tile;
       }
-      skins.push({body:skin,head:base,face,color,hurt:expression(119,122),dead:expression(145,148)});
+      skins.push({body:skin,head:base,face,color,hurt:expression(119,122),sad:expression(119,148),dead:expression(145,148)});
     }
     loaded=true;
     if(state)drawRoles();
@@ -439,6 +440,12 @@ export function createSquare(canvas,badge,send,ready,stab,punch){
     ctx.restore();
   }
 
+  function jobIcon(c,job){
+    if(job==='doctor')c.drawImage(icons,96,15,41,40,-36,-35,72,70);
+    else if(job==='impostor')c.drawImage(icons,96,76,33,35,-33,-35,66,70);
+    else avatar(c,skins[0],0,35,70);
+  }
+
   function reveal(s,ms,shrink){
     const {p}=s;
     const job=p.fallen||state.result?.role||state.role;
@@ -465,9 +472,7 @@ export function createSquare(canvas,badge,send,ready,stab,punch){
       ctx.translate(-width*.5*slide,159);
       ctx.scale(pop,pop);
       ctx.imageSmoothingEnabled=false;
-      if(job==='doctor')ctx.drawImage(icons,96,15,41,40,-36,-35,72,70);
-      else if(job==='impostor')ctx.drawImage(icons,96,76,33,35,-33,-35,66,70);
-      else avatar(ctx,skins[0],0,35,70);
+      jobIcon(ctx,job);
       if(slide){
         ctx.globalAlpha=slide;
         ctx.fillStyle=job==='impostor'?'#d31826':'#00852c';
@@ -905,8 +910,8 @@ export function createSquare(canvas,badge,send,ready,stab,punch){
         if(t< -285||t>285)continue;
         const kick=smooth((t+195)/125)*(1-smooth((t-70)/125));
         const extend=smooth((t+105)/105)*(1-smooth((t-28)/112));
-        const tx=doll?doll.torso.position.x:0;
-        const ty=doll?doll.torso.position.y:-4.5;
+        const point=doll?.contacts?.[j]??doll?.torso.position;
+        const tx=point?.x??0,ty=point?.y??-4.5;
         const dir=right?-1:1;
         const ax=x+(tx-dir*65)*height/107;
         const ay=y+(Math.min(0,ty)-dy*15)*height/107;
@@ -1143,6 +1148,18 @@ export function createSquare(canvas,badge,send,ready,stab,punch){
   return {
     portrait(tile,color){
       if(loaded)avatar(tile.getContext('2d'),skins[color],44,82,77);
+    },
+    result(face,icon,p,won){
+      const skin=skins[p.color];
+      face.width=52;
+      face.height=39;
+      const c=face.getContext('2d');
+      c.drawImage(skin.body,-19,-1);
+      if(!won)c.drawImage(skin.sad,5,2);
+      icon.width=icon.height=76;
+      const job=icon.getContext('2d');
+      job.translate(38,38);
+      jobIcon(job,p.role);
     },
     get duration(){return duration;},
     update(msg,changed){

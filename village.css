@@ -129,14 +129,14 @@ body.inVillage #voiceLevel{display:none}
   font-size:max(15px,3.5dvh);font-weight:700;color:white;font-variant-numeric:tabular-nums;
   pointer-events:none;
 }
-#town :is(#news,#toggleTalk),#hallNotice{
+#town #toggleTalk,#hallNotice{
   position:absolute;top:1.9dvh;display:flex;gap:.52em;align-items:center;
   min-height:max(28px,6.3dvh);padding:.27em .85em;
   border-radius:1em;background:#332738eb;color:#fff;font-weight:650;
   box-shadow:0 .28dvh #2c142b70;border:2px solid #fff6;font-size:max(13px,1.43 * var(--unit));
 }
-#town #news,#hallNotice{left:50%;transform:translateX(-50%);white-space:nowrap}
-#town #news,#hallNotice{top:auto;bottom:3dvh;text-align:center;white-space:normal;width:max-content;max-width:86vw;justify-content:center}
+#hallNotice{left:50%;transform:translateX(-50%);white-space:nowrap}
+#hallNotice{top:auto;bottom:3dvh;text-align:center;white-space:normal;width:max-content;max-width:86vw;justify-content:center}
 #town #toggleTalk{top:auto;bottom:2dvh;left:1.6vw;cursor:pointer}
 #town #talkSlot{position:absolute;bottom:max(42px,10dvh);left:1.55vw;width:clamp(210px,24vw,440px);height:46dvh;border-radius:1vw;background:#fffc;padding:.5vw}
 #town #lines{background:transparent}
@@ -163,3 +163,47 @@ body.inVillage #joy.running{
 }
 body.inVillage #joy.running #joyKnob{width:45%;height:45%}
 #square{touch-action:none}
+#news{
+  width:98.6vw;height:98.6dvh;max-width:none;max-height:none;
+  padding:1dvh .9vw 1.3dvh;border:0;border-radius:2vw 1.7vw 2vw 1.65vw;
+  background:white;color:#111;font:inherit;overflow:hidden;
+}
+#news[open]{
+  display:grid;grid-template-rows:11.7dvh minmax(0,1fr) max(34px,7.3dvh);
+  animation:showResults .2s .65s backwards;
+}
+@keyframes showResults{from{opacity:0;transform:scale(.96)}}
+#news::backdrop{background:transparent}
+#news h2,#news footer button{
+  display:grid;place-items:center;margin:0;color:white;border-radius:1.4vw 1.7vw 1.25vw 1.55vw;
+  box-shadow:inset 0 -.75dvh #0002;padding-bottom:.6dvh;font-weight:500;
+}
+#news h2{background:#4cbd4e;font-size:8.2dvh;letter-spacing:.08em}
+#news.loss h2{background:#d65e50}
+#standings{
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  padding:max(10px,2.1dvh) 1.7vw .5dvh 1vw;scrollbar-width:thin;scrollbar-color:#aaa #eee;
+}
+#standings>div{
+  --row:max(38px,7.65dvh);
+  display:grid;grid-template-columns:12% 38% 8% 42%;align-items:center;position:relative;
+  height:var(--row);border-radius:1.4vw 1.7vw 1.3vw 1.55vw;
+  font-size:max(15px,3.2dvh);box-shadow:inset 0 -.5dvh #00000006;
+}
+#standings .citizen{background:#dcf2dd;color:#349b43}
+#standings .enemy{background:#f8e0dc;color:#c84e42}
+#standings span{color:#101010;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#standings canvas{
+  justify-self:center;height:calc(var(--row)*.67);width:auto;
+  pointer-events:none;touch-action:pan-y;image-rendering:pixelated;
+}
+#standings canvas:first-child{justify-self:start;margin-left:19%;height:calc(var(--row)*.77);margin-top:.6dvh}
+#standings .crowned::after{
+  content:'';position:absolute;left:2.28%;top:-18%;width:calc(var(--row)*.65);height:62%;
+  transform:rotate(-23deg);background:url('/crown.png') center/contain no-repeat;
+  image-rendering:pixelated;pointer-events:none;
+}
+#news footer{display:flex;justify-content:space-between;background:white}
+#news footer button{font-size:max(16px,3.55dvh);min-width:12.4vw;padding-inline:1.45vw}
+#news #exitMatch{background:#894040}
+#news #returnHall{background:#508842;font-size:max(14px,3.25dvh)}

@@ -42,7 +42,8 @@ function leader(counts){
 function publish(room,only){
   const lobby=room.phase==='lobby';
   const players=(lobby?[...room.players.values()]:room.seats).map(p=>({
-    id:p.id,nickname:p.nickname,bot:!!p.bot,color:p.color,dead:!!p.dead,fallen:p.fallen,exiled:p.exiled
+    id:p.id,nickname:p.nickname,bot:!!p.bot,color:p.color,dead:!!p.dead,fallen:p.fallen,exiled:p.exiled,
+    ...(room.phase==='end'?{role:p.role}:{})
   }));
   const team=room.seats?.filter(p=>p.role==='impostor').map(p=>p.id);
   const packet={
@@ -173,11 +174,11 @@ function finish(room,next){
   const alive=living(room);
   const enemies=alive.filter(p=>p.role==='impostor').length;
   const citizens=alive.length-enemies;
-  if(citizens&&enemies>citizens){
+  if(citizens&&enemies>=citizens){
     if(['dawn','reveal','verdict','vote'].includes(room.phase))return chase(room);
     return next();
   }
-  if(!enemies||!citizens||enemies===citizens){
+  if(!enemies||!citizens){
     phase(room,'end',4500,{winner:enemies?'임포스터':'시민'});
   }else next();
 }
@@ -359,6 +360,7 @@ function handleMessage(p,text){
     if(body)for(const peer of players.values())if(!peer.bot)sendObject(peer.socket,{type:'chat',name:p.nickname,color:p.color,body});
     return;
   }
+  if(room.phase==='end'&&msg.type==='lobby')return phase(room,'lobby');
   if(room.phase!=='lobby'){
     if(msg.type==='testRoles'&&solo(room,p)){
       const jobs=room.seats.filter(v=>v.bot).map(v=>({name:v.nickname,role:v.role}));
@@ -469,7 +471,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
     fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);
     return;
   }
-  if(req.method==='GET'&&['/clue.png','/clue-shirt.png','/clue-glass.png','/clue-items.png','/clue-board.png','/clue-page.png','/clue-close.png','/clue-blood.png','/blood-kit.png','/clue-marker.png','/clue-wallet.png','/clue-screw.png','/clue-pin.png','/clue-footprint.png','/clue-shoes.png','/mission-paintings.png','/mission-board.png','/mission-easel.png','/mission-canvas.png','/mission-fountain-effects.png','/mission-wiring.png','/mission-electric-panel.png','/mission-mop-kit.png','/mission-mop-station.png','/electro-skeleton.png','/electro-ash.png'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/rich-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'rich-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/medical-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'medical-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/vote-scene.jpg'){
+  if(req.method==='GET'&&['/crown.png','/clue.png','/clue-shirt.png','/clue-glass.png','/clue-items.png','/clue-board.png','/clue-page.png','/clue-close.png','/clue-blood.png','/blood-kit.png','/clue-marker.png','/clue-wallet.png','/clue-screw.png','/clue-pin.png','/clue-footprint.png','/clue-shoes.png','/mission-paintings.png','/mission-board.png','/mission-easel.png','/mission-canvas.png','/mission-fountain-effects.png','/mission-wiring.png','/mission-electric-panel.png','/mission-mop-kit.png','/mission-mop-station.png','/electro-skeleton.png','/electro-ash.png'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/rich-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'rich-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/medical-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'medical-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/vote-scene.jpg'){
     res.writeHead(200,{'Content-Type':'image/jpeg'});
     fs.createReadStream(path.join(__dirname,'vote-scene.jpg')).pipe(res);return;
   }
