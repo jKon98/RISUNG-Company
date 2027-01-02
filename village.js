@@ -5,8 +5,12 @@ export function createVillage({send,leave,stab}){
   const root=el('village'),hall=el('hall'),town=el('town');
   const talk=el('talk'),input=talk.querySelector('input'),lines=el('lines');
   const notice=el('hallNotice'),clock=el('dayBar');
-  const badge=el('badge');
-  const square=createSquare(el('square'),badge,send,()=>{if(state?.phase==='lobby')guests();},stab,punch);
+  const badge=el('badge'),pot=el('paintPot');
+  const button=el('startSkip'),count=el('skipCount');
+  const square=createSquare(el('square'),badge,send,()=>{if(state?.phase==='lobby')guests();},stab,punch,panel=>{
+    if(stick!==null||keys.size)release();
+    el(panel).showModal();
+  });
   let state,code,start,toast,canTalk=false;
   const levels={weasel:.54,builder:.23,crusade:.15,snitch:.25,chase:.22};
   const tracks=new Map();
@@ -121,6 +125,7 @@ export function createVillage({send,leave,stab}){
     digits='';
     if(test.open)return test.close();
     testButtons();
+    if(stick!==null||keys.size)release();
     test.showModal();
     if(state.phase!=='lobby'){
       el('testJobs').replaceChildren();
@@ -171,7 +176,7 @@ export function createVillage({send,leave,stab}){
     const {doctor,random,impostor,seconds}=settings;
     el('guestCount').textContent=players.length;
     el('roleTotal').textContent=doctor+random+impostor;
-    el('seconds').textContent=seconds;
+    el('seconds').textContent=seconds+'초';
     guests();
     el('roster').innerHTML='<div class="strip"><b>'+(doctor+random)+'</b>시민<button class="host" data-key="random" data-step="1" aria-label="시민 무작위 추가">+</button></div>'+
       card('doctor',doctor)+card('random',random)+
@@ -197,22 +202,33 @@ export function createVillage({send,leave,stab}){
     }
   }
   el('voteAddBot').onclick=()=>send({type:'addBot'});
-  hall.onclick=async event=>{
+  el('closeHall').onclick=()=>hall.close();
+  el('closePot').onclick=()=>pot.close();
+  el('swatches').onclick=e=>{
+    const color=e.target.dataset.color;
+    if(color!==undefined){
+      send({type:'color',color:+color});
+      pot.close();
+    }
+  };
+  el('reveal').onclick=()=>{
+    const label=el('secret');
+    label.textContent=label.textContent===code?'******':code;
+  };
+  el('copyCode').onclick=async()=>{
+    try{await navigator.clipboard.writeText(code);}
+    catch{el('secret').textContent=code;}
+  };
+  button.onclick=()=>{
+    if(state.phase==='lobby')send(solo&&role?{type:'start',role}:{type:'start'});
+    else if(state.phase==='vote'&&!state.vote)send({type:'vote',id:'skip'});
+  };
+  hall.onclick=event=>{
     const button=event.target.closest('button');
     if(!button||button.disabled)return;
     const data=button.dataset;
     if(button.id==='exitHall')return leave();
-    if(button.id==='reveal'){
-      const label=el('secret');
-      label.textContent=label.textContent===code?'******':code;
-    }
-    if(button.id==='copyCode'){
-      try{await navigator.clipboard.writeText(code);}
-      catch{el('secret').textContent=code;}
-    }
-    if(data.do==='start'&&solo&&role)send({type:'start',role});
-    else if(data.do)send({type:data.do});
-    if(data.color)send({type:'color',color:+data.color});
+    if(data.do)send({type:data.do});
     if(data.remove)send({type:'removeBot',id:data.remove});
     if(data.key)send({type:'adjust',key:data.key,step:+data.step});
   };
@@ -277,7 +293,7 @@ export function createVillage({send,leave,stab}){
     move(0,0);
   }
   joy.onpointerdown=e=>{
-    if(stick!==null||state?.phase!=='chase')return;
+    if(stick!==null||!joy.classList.contains('running'))return;
     stick=e.pointerId;
     joy.setPointerCapture(stick);
     joy.onpointermove(e);
@@ -292,11 +308,11 @@ export function createVillage({send,leave,stab}){
   };
   for(const event of ['keydown','keyup']){
     document.addEventListener(event,e=>{
-      if(state?.phase!=='chase'||!joy.classList.contains('running')||e.repeat)return;
+      if(!joy.classList.contains('running')||e.repeat)return;
       const key=e.key.toLowerCase();
       if(!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(key))return;
       if(event==='keydown'){
-        if(e.target.matches('input,textarea,select')||test.open)return;
+        if(e.target.matches('input,textarea,select')||test.open||news.open||pot.open||hall.open||el('settingsOverlay').classList.contains('open'))return;
         keys.add(key);
       }else keys.delete(key);
       const down=(a,b)=>keys.has(a)||keys.has(b);
@@ -306,13 +322,14 @@ export function createVillage({send,leave,stab}){
   window.addEventListener('blur',()=>{if(stick!==null||keys.size)release();});
   function controls(run){
     const player=run?.[state.id];
-    const active=state?.phase==='chase'&&player&&player.down==null;
+    const active=(state?.phase==='chase'||state?.phase==='lobby')&&player&&player.down==null;
     joy.classList.toggle('running',!!active);
     if(!active&&(stick!==null||keys.size))release();
   }
   function receive(msg){
     if(msg.type==='run'){
-      if(state?.phase==='chase'){
+      if(state?.phase==='chase'||state?.phase==='lobby'){
+        if(msg.places)state.places=msg.places;
         state.run=msg.run;
         controls(msg.run);
       }
@@ -364,6 +381,8 @@ export function createVillage({send,leave,stab}){
       controls(msg.run);
       if(phase==='out'){
         if(news.open)news.close();
+        if(pot.open)pot.close();
+        if(hall.open)hall.close();
         const alive=players.filter(p=>!p.dead).length;
         const late=alive<=Math.max(3,players.length*.4);
         const middle=alive<=players.length*.7||msg.day>=3;
@@ -373,17 +392,25 @@ export function createVillage({send,leave,stab}){
       else if(home||phase==='end'&&msg.run)music();
       clock.hidden=phase==='visit';
       notice.hidden=true;
-      hall.hidden=!home;
-      town.hidden=home;
+      town.hidden=false;
+      el('invite').hidden=!home;
+      town.classList.toggle('waiting',home);
       slot.hidden=true;
       toggle.setAttribute('aria-expanded','false');
       toggle.textContent='채팅';
-      (home?el('chatSlot'):slot).append(talk);
+      slot.append(talk);
       lines.scrollTop=lines.scrollHeight;
     }
-    if(home)return lobby();
+    if(home)lobby();
+    const voting=phase==='vote';
+    button.hidden=home?id!==msg.ownerId:!voting;
+    button.disabled=voting&&(me.dead||!!msg.vote);
+    button.className=home||!me.dead&&!msg.vote?'available':msg.vote==='skip'?'selected':'';
+    el('actionText').textContent=home?'시작':'건너뛰기';
+    count.hidden=!voting;
+    count.textContent=msg.votes?.skip||0;
     start=performance.now()-msg.elapsed;
-    toggle.hidden=phase!=='vote';
+    toggle.hidden=!home&&!voting;
     square.update(msg,changed);
     if(changed&&phase==='end')results();
   }
@@ -401,12 +428,12 @@ export function createVillage({send,leave,stab}){
       el('secret').textContent='******';
       document.body.classList.add('inVillage');
       root.hidden=false;
-      hall.hidden=true;
       town.hidden=true;
-      el('chatSlot').append(talk);
     },
     close(){
       solo=false;
+      if(hall.open)hall.close();
+      if(pot.open)pot.close();
       if(news.open)news.close();
       role=digits='';
       if(test.open)test.close();
@@ -434,7 +461,7 @@ export function createVillage({send,leave,stab}){
       if(!state||town.hidden)return;
       const elapsed=Math.max(0,now-start);
       square.draw(elapsed,now);
-      const hidden=state.phase==='visit'||!!badge.hidden;
+      const hidden=state.phase==='lobby'||state.phase==='visit'||!!badge.hidden;
       if(clock.hidden!==hidden)clock.hidden=hidden;
       const seconds=Math.max(0,Math.ceil(((square.duration??state.span)-elapsed)/1000));
       if(clock.textContent!==String(seconds)){
