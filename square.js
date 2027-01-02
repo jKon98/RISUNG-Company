@@ -264,7 +264,7 @@ function simulate(engine,dolls,doll,ms,beats=[]){
   }
 }
 
-export function createSquare(canvas,badge,send,ready,stab,punch,open){
+export function createSquare(canvas,badge,send,stab,punch,open){
   const ctx=canvas.getContext('2d');
   const backdrop=document.createElement('canvas');
   const skins=[],homes=new Map(),dolls=new Map();
@@ -343,7 +343,6 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
     loaded=true;
     if(state?.roles&&state.phase!=='lobby')drawRoles();
     dirty=true;
-    ready();
   });
 
   function drawRoles(){
@@ -509,6 +508,7 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
       backdrop.width=canvas.width+2*Math.ceil(canvas.width*.12);
       backdrop.height=canvas.height+2*Math.ceil(canvas.height*.18);
       backdrop.x=undefined;
+      dirty=true;
       seats=state.players.map((p,i)=>{
         const s=seats.find(s=>s.p.id===p.id);
         return {...s,p,index:i,rate:.00094+p.color*.000008,delay:p.color*2.37};
@@ -723,6 +723,8 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
     }
   }
   function idle(now){
+    if(!dirty&&seats.length>=8&&now-lastFrame<32)return;
+    lastFrame=now;
     const {x,y,width,height:h}=backdrop;
     if(dirty)backdrop.getContext('2d').drawImage(canvas,x,y,width,h,0,0,width,h);
     else{
@@ -1105,7 +1107,12 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
     if(state.run){
       duration=undefined;
       if(badge.hidden!==(phase==='lobby'))badge.hidden=phase==='lobby';
+      if(phase==='lobby'&&!dirty&&seats.length>=8&&now-lastFrame<32&&seats.every(s=>{
+        const r=state.run[s.p.id];
+        return !r.vx&&!r.vy&&Math.abs(s.rx-r.x)<.1&&Math.abs(s.ry-r.y)<.1;
+      }))return;
       pursuit(elapsed+(result?.at||0),now);
+      dirty=false;
       return;
     }
     const victims=result?.victims;
@@ -1238,9 +1245,6 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
     dirty=false;
   }
   return {
-    portrait(tile,color){
-      if(loaded)avatar(tile.getContext('2d'),skins[color],44,82,77);
-    },
     result(face,icon,p,won){
       const skin=skins[p.color];
       face.width=52;
