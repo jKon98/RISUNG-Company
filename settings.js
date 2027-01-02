@@ -1,5 +1,5 @@
 export function createSettings(env){
-  const key='risungPersonalSettings',values={sfx:70,music:45};
+  const key='risungPersonalSettings',values={sfx:70,music:55};
   const overlay=document.getElementById('settingsOverlay'),effects=document.getElementById('effectsVolumeSlider'),music=document.getElementById('musicVolumeSlider');
   const name=document.getElementById('personalName'),nickname=document.getElementById('nicknameInput');
   const general=document.getElementById('generalOptions'),sound=document.getElementById('soundOptions');

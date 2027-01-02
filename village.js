@@ -14,7 +14,7 @@ export function createVillage({send,leave,stab}){
   let state,code,start,toast,canTalk=false;
   const levels={weasel:.54,builder:.23,crusade:.15,snitch:.25,chase:.22};
   const tracks=new Map();
-  let audio,bus,current,volume=.45,sound=1;
+  let audio,bus,current,volume=.55,sound=1;
   const hits=[];
   let effects;
   function punch(){
@@ -262,6 +262,7 @@ export function createVillage({send,leave,stab}){
       row.className=p.role==='impostor'?'enemy':'citizen';
       if(win)row.classList.add('crowned');
       name.textContent=p.nickname;
+      if(p.id===state.mayor)name.className='mayor';
       job.textContent=p.role==='impostor'?'임포스터':p.role==='doctor'?'의사':'시민';
       square.result(face,icon,p,win);
       row.append(face,name,icon,job);
@@ -360,6 +361,7 @@ export function createVillage({send,leave,stab}){
     if(msg.type==='chat'){
       const line=document.createElement('div'),name=document.createElement('strong');
       name.textContent=msg.name;
+      if(msg.mayor)name.className='mayor';
       line.append(name,msg.body);
       lines.append(line);
       if(lines.childElementCount>100)lines.firstChild.remove();
@@ -476,8 +478,8 @@ export function createVillage({send,leave,stab}){
       if(!state||town.hidden)return;
       const elapsed=Math.max(0,now-start);
       const opening=state.phase==='out'&&state.day===1;
-      if(opening&&elapsed<260)return;
-      square.draw(opening?Math.max(0,elapsed-440):elapsed,now);
+      if(opening&&elapsed<340)return;
+      square.draw(opening?Math.max(0,elapsed-720):elapsed,now);
       const hidden=state.phase==='lobby'||state.phase==='visit'||!!badge.hidden;
       if(clock.hidden!==hidden)clock.hidden=hidden;
       const seconds=Math.max(0,Math.ceil(((square.duration??state.span)-elapsed)/1000));

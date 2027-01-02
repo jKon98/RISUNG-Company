@@ -288,7 +288,9 @@ export function createSquare(canvas,badge,send,stab,punch,open){
   const knife=new Image(),blood=new Image();
   knife.src='/knife.webp';
   blood.src='/blood.webp';
-  Promise.all([knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
+  const star=new Image();
+  star.src='/mayor.png';
+  Promise.all([star.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
     canEdge=border(can,'white',6);
     dusk.width=field.width;
     dusk.height=field.height;
@@ -685,11 +687,16 @@ export function createSquare(canvas,badge,send,stab,punch,open){
     ctx.font='400 '+font+'px system-ui,"Noto Sans CJK KR",sans-serif';
     ctx.textAlign='center';
     ctx.textBaseline='middle';
-    if(face){
-      const width=font*1.65,gap=font*.22;
-      max=Math.max(font,max-width-gap);
-      x+=(width+gap)/2;
-      ctx.drawImage(face,x-Math.min(ctx.measureText(text).width,max)/2-gap-width,y-width*.35,width,width*.7);
+    if(face||p.id===state.mayor){
+      const left=face?font*1.87:0,right=p.id===state.mayor?font*1.2:0;
+      max=Math.max(font,max-left-right);
+      x+=(left-right)/2;
+      const half=Math.min(ctx.measureText(text).width,max)/2;
+      if(face){
+        const width=font*1.65;
+        ctx.drawImage(face,x-half-left,y-width*.35,width,width*.7);
+      }
+      if(right)ctx.drawImage(star,x+half+font*.2,y-font*.52,font,font*45/43);
     }
     ctx.fillStyle=state.mates?.includes(p.id)?'#ff3030':'#fff';
     ctx.fillText(text,x,y,max);
@@ -719,7 +726,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.font='bold '+r*.38+'px system-ui,"Noto Sans CJK KR",sans-serif';
       ctx.fillStyle='#302434';
-      ctx.fillText('투표하기',x,y,width*.91);
+      ctx.fillText(state.day===1?'시장 투표':'투표하기',x,y,width*.91);
     }
   }
   function idle(now){
