@@ -45,11 +45,42 @@ function publish(room,only){
     id:p.id,nickname:p.nickname,bot:!!p.bot,color:p.color,dead:!!p.dead,fallen:p.fallen,exiled:p.exiled,
     ...(room.phase==='end'?{role:p.role}:{})
   }));
+  if(lobby&&room.places?.length!==players.length){
+    const next=places(players.length);
+    const old=room.run||{};
+    const from=[];
+    room.run={};
+    for(const [i,{id}] of players.entries()){
+      const p=room.players.get(id);
+      if(old[id])room.run[id]=old[id];
+      else{
+        p.dx=p.dy=0;
+        for(let j=0;j<16;j++){
+          const a=(i+j)*5*Math.PI/8;
+          const x=i?171*Math.cos(a):0,y=i?171*Math.sin(a):0;
+          if(j===15||Object.values(room.run).every(b=>Math.hypot(x-b.x,y-b.y)>55)){
+            room.run[id]={x,y};
+            break;
+          }
+        }
+      }
+      from.push(old[id]?room.places[p.index]:next[i]);
+      p.index=i;
+    }
+    if(room.places){
+      room.shift={from,next,start:Date.now()};
+      room.places=from;
+      if(!room.botTimer){
+        room.tick=Date.now();
+        room.botTimer=setTimeout(()=>run(room),40);
+      }
+    }else room.places=next;
+  }
   const team=room.seats?.filter(p=>p.role==='impostor').map(p=>p.id);
   const packet={
     type:'village',phase:room.phase,players,places:room.places,run:room.run,ownerId:room.ownerId,settings:room.settings,
     roles:lobby?undefined:room.roles,
-    day:room.day,elapsed:Date.now()-room.start,span:room.span,result:room.result,
+    day:room.day,elapsed:lobby?0:Date.now()-room.start,span:room.span,result:room.result,
     votes:room.phase==='vote'?tally(living(room),'vote'):room.votes
   };
   for(const p of only?[only]:room.players.values()){
@@ -120,11 +151,22 @@ function swing(room,p,angle){
 function run(room){
   const now=Date.now(),dt=Math.min(100,now-room.tick)/1000;
   room.tick=now;
-  const alive=living(room);
+  const lobby=room.phase==='lobby';
+  const alive=lobby?[...room.players.values()]:living(room);
+  let layout;
+  if(room.shift){
+    const {start,from,next}=room.shift;
+    const t=Math.min(1,(now-start)/530);
+    const k=t*t*(3-2*t);
+    layout=room.places=next.map(({x,y,angle},i)=>({
+      x:from[i].x*(1-k)+x*k,y:from[i].y*(1-k)+y*k,angle
+    }));
+    if(t===1)room.shift=null;
+  }
   for(const p of alive){
     if(p.dead)continue;
     const a=room.run[p.id];
-    if(p.bot){
+    if(p.bot&&!lobby){
       let near=Infinity,target;
       for(const q of alive){
         const b=room.run[q.id];
@@ -148,26 +190,29 @@ function run(room){
       p.dx=Math.cos(angle);
       p.dy=Math.sin(angle);
     }
+    if(a.knife&&(p.dx||p.dy)&&now-room.start-a.swing>395)a.aim=Math.atan2(p.dy,p.dx);
     const step=(a.knife?231:220)*dt;
     a.x+=p.dx*step;
     a.y+=p.dy*step;
     for(const house of room.places){
       const x=a.x-house.x,y=a.y-house.y,d=Math.hypot(x,y);
       if(d<78){
-        a.x=house.x+78*x/d;
-        a.y=house.y+78*y/d;
+        a.x=house.x+(d?78*x/d:78);
+        a.y=house.y+(d?78*y/d:0);
       }
     }
     const scale=Math.max(1,Math.hypot(a.x,a.y)/750);
     a.x/=scale;
     a.y/=scale;
   }
-  const left=living(room);
-  const enemies=left.filter(p=>p.role==='impostor').length;
-  if(!enemies||enemies===left.length)return phase(room,'end',4500,{winner:enemies?'임포스터':'시민'});
-  const frame=JSON.stringify({type:'run',run:room.run});
+  if(!lobby){
+    const left=living(room);
+    const enemies=left.filter(p=>p.role==='impostor').length;
+    if(!enemies||enemies===left.length)return phase(room,'end',4500,{winner:enemies?'임포스터':'시민'});
+  }
+  const frame=JSON.stringify({type:'run',run:room.run,places:layout});
   for(const p of room.players.values())if(!p.bot)sendFrame(p.socket,frame);
-  room.botTimer=setTimeout(()=>run(room),40);
+  room.botTimer=lobby&&!room.shift&&!alive.some(p=>p.dx||p.dy)?null:setTimeout(()=>run(room),40);
 }
 
 function finish(room,next){
@@ -196,6 +241,7 @@ function chooseBots(room){
 function phase(room,name,span=0,result){
   clearTimeout(room.timer);
   clearTimeout(room.botTimer);
+  room.botTimer=room.shift=null;
   if(name==='end'&&room.run)result.at=Date.now()-room.start;
   room.phase=name;
   room.start=Date.now();
@@ -211,6 +257,7 @@ function phase(room,name,span=0,result){
     for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,exiled:undefined,role:null,slot:null,vote:null,action:null,visit:undefined});
   }
   if(name==='out'){
+    room.run=undefined;
     room.day++;
     if(room.day===1)room.places=places(room.seats.length);
   }
@@ -251,7 +298,7 @@ function advance(room){
     case 'vote':{
       room.votes=tally(alive,'vote');
       const id=leader(room.votes);
-      return phase(room,'verdict',2350,{id});
+      return phase(room,'verdict',2350,{id:id==='skip'?null:id});
     }
     case 'verdict':{
       const out=alive.find(p=>p.id===room.result.id);
@@ -318,7 +365,6 @@ function removeClient(client){
     return;
   }
   for(const p of room.seats){
-    if(p.vote===client.id)p.vote=null;
     if(p.action===client.id)p.action=null;
   }
   if(['end','verdict','reveal','kick','dawn'].includes(room.phase))return publish(room);
@@ -360,6 +406,17 @@ function handleMessage(p,text){
     if(body)for(const peer of players.values())if(!peer.bot)sendObject(peer.socket,{type:'chat',name:p.nickname,color:p.color,body});
     return;
   }
+  if(msg.type==='move'&&(room.phase==='lobby'||room.phase==='chase')&&!p.dead){
+    if(!Number.isFinite(msg.x)||!Number.isFinite(msg.y))return;
+    const length=Math.max(1,Math.hypot(msg.x,msg.y));
+    p.dx=msg.x/length;
+    p.dy=msg.y/length;
+    if(!room.botTimer){
+      room.tick=Date.now();
+      room.botTimer=setTimeout(()=>run(room),40);
+    }
+    return;
+  }
   if(room.phase==='end'&&msg.type==='lobby')return phase(room,'lobby');
   if(room.phase!=='lobby'){
     if(msg.type==='testRoles'&&solo(room,p)){
@@ -375,20 +432,16 @@ function handleMessage(p,text){
     }
     if(room.phase==='chase'){
       if(p.dead||Date.now()>=room.start+room.span)return;
-      if(msg.type==='move'&&Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
-        const length=Math.max(1,Math.hypot(msg.x,msg.y));
-        p.dx=msg.x/length;
-        p.dy=msg.y/length;
-      }
       if(msg.type==='swing'&&p.role==='impostor'&&Number.isFinite(msg.angle))swing(room,p,msg.angle);
       return;
     }
-    if(p.dead||!target||target.dead||Date.now()>=room.start+room.span)return;
+    if(p.dead||Date.now()>=room.start+room.span)return;
     if(room.phase==='vote'&&msg.type==='vote'&&!p.vote){
-      p.vote=target.id;
+      if(msg.id!=='skip'&&(!target||target.dead))return;
+      p.vote=msg.id;
       checkTime(room);
     }
-    if(room.phase==='night'&&msg.type==='action'&&target!==p&&p.role!=='citizen'){
+    if(room.phase==='night'&&msg.type==='action'&&target&&!target.dead&&target!==p&&p.role!=='citizen'){
       p.action=target.id;
       checkTime(room,p);
     }
@@ -471,7 +524,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
     fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);
     return;
   }
-  if(req.method==='GET'&&['/crown.png','/clue.png','/clue-shirt.png','/clue-glass.png','/clue-items.png','/clue-board.png','/clue-page.png','/clue-close.png','/clue-blood.png','/blood-kit.png','/clue-marker.png','/clue-wallet.png','/clue-screw.png','/clue-pin.png','/clue-footprint.png','/clue-shoes.png','/mission-paintings.png','/mission-board.png','/mission-easel.png','/mission-canvas.png','/mission-fountain-effects.png','/mission-wiring.png','/mission-electric-panel.png','/mission-mop-kit.png','/mission-mop-station.png','/electro-skeleton.png','/electro-ash.png'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/rich-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'rich-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/medical-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'medical-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/vote-scene.jpg'){
+  if(req.method==='GET'&&['/paint-can.png','/crown.png','/clue.png','/clue-shirt.png','/clue-glass.png','/clue-items.png','/clue-board.png','/clue-page.png','/clue-close.png','/clue-blood.png','/blood-kit.png','/clue-marker.png','/clue-wallet.png','/clue-screw.png','/clue-pin.png','/clue-footprint.png','/clue-shoes.png','/mission-paintings.png','/mission-board.png','/mission-easel.png','/mission-canvas.png','/mission-fountain-effects.png','/mission-wiring.png','/mission-electric-panel.png','/mission-mop-kit.png','/mission-mop-station.png','/electro-skeleton.png','/electro-ash.png'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/rich-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'rich-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/medical-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'medical-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/vote-scene.jpg'){
     res.writeHead(200,{'Content-Type':'image/jpeg'});
     fs.createReadStream(path.join(__dirname,'vote-scene.jpg')).pipe(res);return;
   }
