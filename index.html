@@ -19,54 +19,55 @@
 </div>
 <section id="village" hidden>
   <dialog id="hall" aria-label="게임 설정">
-    <section class="players">
-      <h2>
-        <svg viewBox="0 0 28 24" fill="currentColor" aria-hidden="true">
-          <circle cx="10" cy="7" r="5"/><path d="M1 20c0-9 18-9 18 0v2H1zM17 4a4.4 4.4 0 1 1 0 7q2-3.5 0-7M18 14q9-1 9 6v2h-6q.5-5-3-8"/>
-        </svg>
-        플레이어 <b id="guestCount"></b>
-      </h2>
-      <div id="guests"></div>
-      <div class="actions">
-        <button id="exitHall">퇴장</button>
-        <button class="host" data-do="addBot">＋ 봇 추가</button>
+    <header>
+      <button id="exitHall">퇴장</button>
+      <h2>게임 설정</h2>
+      <button id="closeHall" aria-label="닫기">×</button>
+    </header>
+    <section class="jobs">
+      <h3>직업 목록</h3>
+      <div id="available"></div>
+      <button class="host" data-do="auto">자동 배정</button>
+    </section>
+    <section class="chosen">
+      <h3>현재 직업 <b id="roleTotal"></b></h3>
+      <div id="roster">
+        <div class="team">시민 <b id="townCount"></b>
+          <button class="host" data-key="random" data-step="1" aria-label="시민 무작위 추가">+</button>
+        </div>
+        <div id="civilRoles"></div>
+        <div class="team enemy">임포스터 <b id="enemyCount"></b>
+          <button class="host" data-key="impostor" data-step="1" aria-label="임포스터 무작위 추가">+</button>
+        </div>
+        <div id="enemyRoles"></div>
       </div>
     </section>
-    <section class="rules">
-      <header>
-        <h2>게임 설정</h2>
-        <button class="host" data-do="auto">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2 6h3c6 0 7 12 13 12h3m-3-3 3 3-3 3M2 18h3c2 0 3-1 4-3m5-6q2-3 4-3h3m-3-3 3 3-3 3"/>
-          </svg>
-          자동 배정
-        </button>
-        <button id="closeHall" aria-label="닫기">×</button>
-      </header>
-      <div id="jobs">
-        <section class="team">
-          <h3>시민</h3>
-          <div id="available"></div>
-          <div id="randomJob"></div>
-        </section>
-        <section class="team enemy">
-          <h3>임포스터</h3>
-          <div id="enemyJob"></div>
-        </section>
-        <div class="timing">
-          <div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/>
+    <section class="times">
+      <h3>시간 설정</h3>
+      <div class="periods">
+        <div class="period">
+          <h4>
+            <svg viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <circle cx="16" cy="16" r="8" fill="#ffd144"/>
+              <path d="M16 1v3m0 24v3M1 16h3m24 0h3M5 5l2.6 2.6m17 17L27 27M5 27l2.6-2.6m17-17L27 5"/>
             </svg>
-            투표 시간
-            <button class="host minus" data-key="seconds" data-step="-1" aria-label="투표 시간 줄이기">−</button>
-            <b id="seconds"></b>
-            <button class="host plus" data-key="seconds" data-step="1" aria-label="투표 시간 늘리기">+</button>
-          </div>
-          <div>
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.7 14A10 10 0 1 1 10 2.3 9.1 9.1 0 0 0 21.7 14"/></svg>
-            밤 <b>30초</b>
-          </div>
+            낮
+          </h4>
+          <button class="host minus" data-key="seconds" data-step="-1" aria-label="낮 시간 줄이기">−</button>
+          <b id="seconds"></b>
+          <button class="host plus" data-key="seconds" data-step="1" aria-label="낮 시간 늘리기">+</button>
+        </div>
+        <div class="period">
+          <h4>
+            <svg viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">
+              <path fill="#97a6ee" d="M29 20A14 14 0 1 1 12 3a13 13 0 0 0 17 17Z"/>
+              <path fill="#ffcf38" stroke-width="1.5" d="m23 2 1.8 4.5L30 8l-5 2-2 5-2-5-5-2 5-1.5Z"/>
+            </svg>
+            밤
+          </h4>
+          <button class="host minus" data-key="night" data-step="-1" aria-label="밤 시간 줄이기">−</button>
+          <b id="night"></b>
+          <button class="host plus" data-key="night" data-step="1" aria-label="밤 시간 늘리기">+</button>
         </div>
       </div>
     </section>
@@ -87,6 +88,11 @@
             </svg>
           </button>
         </div>
+    <aside id="players" hidden>
+      <header>플레이어 <b id="guestCount"></b></header>
+      <div id="guests"></div>
+      <button id="addBot">＋ 봇 추가</button>
+    </aside>
     <button id="startSkip" hidden><span id="actionText"></span><b id="skipCount"></b></button>
     <button id="toggleTalk" aria-expanded="false">채팅</button>
     <div id="talkSlot" hidden></div>

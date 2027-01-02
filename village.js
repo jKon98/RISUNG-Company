@@ -159,28 +159,37 @@ export function createVillage({send,leave,stab}){
       box.append(row);
     }
   }
-  function card(key,name){
-    const title=key==='doctor'?name:(key==='impostor'?'임포스터':'시민')+' '+name;
-    return '<i class="symbol '+key+'"></i><span>'+name+'</span>'+
-      '<button class="host minus" data-key="'+key+'" data-step="-1" aria-label="'+title+' 제거">−</button>'+
-      '<b id="'+key+'Count"></b>'+
-      '<button class="host plus" data-key="'+key+'" data-step="1" aria-label="'+title+' 추가">+</button>';
+  function card(key,count){
+    if(count===0)return '';
+    const add=count===undefined;
+    const doctor=key==='doctor';
+    const name=doctor?'의사':'무작위';
+    const title=doctor?name:(key==='random'?'시민':'임포스터')+' 무작위';
+    return '<div class="job '+key+'">'+
+      '<i></i><span>'+name+'</span>'+(count>1?'<b>×'+count+'</b>':'')+
+      '<button class="host '+(add?'plus':'minus')+'" data-key="'+key+'" data-step="'+(add?1:-1)+'" aria-label="'+title+(add?' 추가':' 제거')+'">'+(add?'+':'−')+'</button></div>';
   }
-  el('available').innerHTML=card('doctor','의사');
-  el('randomJob').innerHTML=card('random','무작위');
-  el('enemyJob').innerHTML=card('impostor','무작위');
+  el('available').innerHTML=card('doctor');
   function lobby(){
     const {players,settings,id,ownerId}=state;
+    const {doctor,random,impostor,seconds,night}=settings;
     el('guestCount').textContent=players.length+' / 16';
-    for(const key of ['doctor','random','impostor'])el(key+'Count').textContent='×'+settings[key];
-    el('seconds').textContent=settings.seconds+'초';
+    el('addBot').hidden=ownerId!==id;
+    el('addBot').disabled=players.length===16;
     guests();
+    el('roleTotal').textContent=doctor+random+impostor;
+    el('townCount').textContent=doctor+random;
+    el('enemyCount').textContent=impostor;
+    el('civilRoles').innerHTML=card('doctor',doctor)+card('random',random);
+    el('enemyRoles').innerHTML=card('impostor',impostor);
+    el('seconds').textContent=seconds+'초';
+    el('night').textContent=night+'초';
     for(const button of hall.querySelectorAll('.host')){
-      const {key,step,do:action}=button.dataset;
-      const min=key==='seconds'?10:0;
-      const max=key==='seconds'?300:key==='impostor'?7:15;
-      button.disabled=ownerId!==id||action==='addBot'&&players.length===16||
-        step==='-1'&&settings[key]<=min||step==='1'&&settings[key]>=max;
+      const {key,step}=button.dataset;
+      const timer=key==='seconds'||key==='night';
+      const max=timer?300:key==='impostor'?7:15;
+      button.disabled=ownerId!==id||step==='-1'&&settings[key]<=(timer?10:0)||
+        step==='1'&&settings[key]>=max;
     }
     const box=el('swatches');
     box.replaceChildren();
@@ -198,15 +207,16 @@ export function createVillage({send,leave,stab}){
       box.append(button);
     }
   }
-  el('voteAddBot').onclick=()=>send({type:'addBot'});
+  el('addBot').onclick=el('voteAddBot').onclick=()=>send({type:'addBot'});
+  el('guests').onclick=e=>{
+    const id=e.target.dataset.remove;
+    if(id)send({type:'removeBot',id});
+  };
   el('closeHall').onclick=()=>hall.close();
   el('closePot').onclick=()=>pot.close();
   el('swatches').onclick=e=>{
     const color=e.target.dataset.color;
-    if(color!==undefined){
-      send({type:'color',color:+color});
-      pot.close();
-    }
+    if(color!==undefined)send({type:'color',color:+color});
   };
   el('reveal').onclick=()=>{
     const label=el('secret');
@@ -226,7 +236,6 @@ export function createVillage({send,leave,stab}){
     const data=button.dataset;
     if(button.id==='exitHall')return leave();
     if(data.do)send({type:data.do});
-    if(data.remove)send({type:'removeBot',id:data.remove});
     if(data.key)send({type:'adjust',key:data.key,step:+data.step});
   };
   const news=el('news');
@@ -326,7 +335,7 @@ export function createVillage({send,leave,stab}){
   function receive(msg){
     if(msg.type==='run'){
       if(state?.phase==='chase'||state?.phase==='lobby'){
-        if(msg.places)state.places=msg.places;
+        state.at=performance.now();
         state.run=msg.run;
         controls(msg.run);
       }
@@ -359,6 +368,7 @@ export function createVillage({send,leave,stab}){
     const changed=state?.phase!==msg.phase;
     const wasHome=state?.phase==='lobby';
     state=msg;
+    if(msg.run)state.at=performance.now();
     const {phase,players,id}=msg;
     const me=players.find(p=>p.id===id);
     const home=phase==='lobby';
@@ -390,7 +400,7 @@ export function createVillage({send,leave,stab}){
       clock.hidden=phase==='visit';
       notice.hidden=true;
       town.hidden=false;
-      el('invite').hidden=!home;
+      el('invite').hidden=el('players').hidden=!home;
       town.classList.toggle('waiting',home);
       slot.hidden=true;
       toggle.setAttribute('aria-expanded','false');

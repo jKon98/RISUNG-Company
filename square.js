@@ -72,7 +72,7 @@ function avatar(ctx,skin,x,y,h,pose){
     const mx=sx+14*Math.sin(angle),my=sy+14*Math.cos(angle);
     limb(ctx,sx,sy,mx,my,mx+14*Math.sin(elbow),my+14*Math.cos(elbow),6,true);
   }
-  const near=turn<.5?0:dx<0?1:-1;
+  const near=pose.armed||turn<.025?0:dx<0?1:-1;
   if(!pose.armed&&near!==-1)arm(-1);
   if(near!==1)arm(1);
   ctx.beginPath();
@@ -84,7 +84,7 @@ function avatar(ctx,skin,x,y,h,pose){
   ctx.lineTo(waist,hip+6);
   ctx.fill();
   ctx.fillRect(neck-13,top-4,26,12);
-  if(near&&!(pose.armed&&near===-1))arm(near);
+  if(near)arm(near);
   if(turn<.5){
     for(const side of [-1,1]){
       if(side===-1&&pose.armed)continue;
@@ -504,7 +504,7 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
     center=mid;
     if(state.phase==='lobby'){
       seats=state.players.map((p,i)=>{
-        const s=seats.find(s=>s.p.id===p.id)||{grow:0};
+        const s=seats.find(s=>s.p.id===p.id);
         return {...s,p,index:i,rate:.00094+p.color*.000008,delay:p.color*2.37};
       });
       return;
@@ -963,19 +963,18 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
     const blend=lobby?1:state.run[me.id]?smooth(ms/520):0;
     const zoom=lobby?1.28:1+1.28*blend;
     const k=1-Math.exp(-dt/38);
+    const ahead=Math.min(90,Math.max(0,now-(state.at??now)))/1000;
     nearby.length=0;
     const layers=[];
     let cx=0,cy=0;
     for(const s of seats){
       const {p}=s,r=state.run[p.id];
       const house=state.places[s.index];
-      s.hx=(s.hx??house.x)*(1-k)+house.x*k;
-      s.hy=(s.hy??house.y)*(1-k)+house.y*k;
-      layers.push({s,x:w/2+s.hx*unit,y:center+s.hy*unit,depth:s.hy+67});
+      layers.push({s,x:w/2+house.x*unit,y:center+house.y*unit,depth:house.y+67});
       if(!r)continue;
-      const dx=r.x-(s.rx??r.x),dy=r.y-(s.ry??r.y);
-      s.rx=r.x-dx*(1-k);
-      s.ry=r.y-dy*(1-k);
+      const vx=r.down==null?r.vx||0:0,vy=r.down==null?r.vy||0:0;
+      s.rx=(s.rx??r.x)*(1-k)+(r.x+vx*ahead)*k;
+      s.ry=(s.ry??r.y)*(1-k)+(r.y+vy*ahead)*k;
       const x=w/2+s.rx*unit,y=center+s.ry*unit;
       if(p===me){
         cx=x-w/2;
@@ -986,9 +985,11 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
         if(!dolls.has(p.id))stab();
         fall(s,Math.min(2400,age));
       }
-      const d=Math.hypot(dx,dy);
-      s.stride=(s.stride||0)+k*d/38;
-      const pose={time:now*s.rate+s.delay,weight:clamp(d/9),dx:d?dx/d:0,dy:d?dy/d:0,phase:s.stride,reach:28};
+      s.vx=(s.vx||0)*(1-k)+vx*k;
+      s.vy=(s.vy||0)*(1-k)+vy*k;
+      const d=Math.hypot(s.vx,s.vy);
+      s.stride=(s.stride||0)+d*dt/(1000*38);
+      const pose={time:now*s.rate+s.delay,weight:clamp(d/140),dx:d?s.vx/d:0,dy:d?s.vy/d:0,phase:s.stride,reach:28};
       layers.push({s,x,y,r,pose,age,depth:s.ry+36});
     }
     if(lobby)layers.push({x:w/2-103*unit,y:center,depth:34});
@@ -1008,9 +1009,7 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
           ctx.drawImage(near?canEdge:can,x-a*.5,y-a*.62,a,a*147/139);
           continue;
         }
-        s.grow=Math.min(1,s.grow+dt/380);
-        const a=size*smooth(s.grow);
-        ctx.drawImage(home(s.p,false,near?'white':null,0),x-a/2,y-a/2,a*352/330,a);
+        ctx.drawImage(home(s.p,false,near?'white':null,0),x-size/2,y-size/2,size*352/330,size);
         continue;
       }
       const {p}=s;
