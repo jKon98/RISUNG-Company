@@ -381,7 +381,6 @@ export function createVillage({send,leave,stab,speech}){
       if(msg.mayor)name.className='mayor';
       if(state.mates?.includes(msg.id))name.classList.add('mate');
       const face=document.createElement('canvas'),text=document.createElement('span');
-      line.dataset.id=msg.id;
       if(msg.dead)line.className='dead';
       square.portrait(face,msg.color,msg.dead);
       line.style.backgroundColor=palette[msg.color]+'b8';
@@ -447,16 +446,6 @@ export function createVillage({send,leave,stab,speech}){
         append(line);
       }
       lines.scrollTop=lines.scrollHeight;
-    }
-    if(!home&&previous){
-      for(const p of players){
-        if(!p.dead||previous.find(old=>old.id===p.id)?.dead)continue;
-        for(const line of lines.children){
-          if(line.dataset.id!==p.id)continue;
-          line.className='dead';
-          square.portrait(line.firstChild,p.color,true);
-        }
-      }
     }
     if(home){
       const roster=changed||previous.length!==players.length||players.some((p,i)=>
