@@ -32,7 +32,7 @@
 #testJobs div{padding:8px 0}
 #testJobs div+div{border-top:1px solid #d8d4d9}
 #testJobs b{flex:none;color:#247631}
-#testJobs b[data-role=impostor]{color:#b82c32}
+#testJobs b:is([data-role=impostor],[data-role=spy]){color:#b82c32}
 #village button:enabled:hover{filter:brightness(1.07)}
 #village button:enabled:active{translate:0 2px}
 #village b{font-weight:500;font-variant-numeric:tabular-nums}
@@ -88,6 +88,10 @@
   background-size:896.15% 316.67%;background-position:81.64% 19.78%;width:44%;aspect-ratio:26/42;
 }
 #hall .doctor>i::after{background-size:597.44% 350%;background-position:57.22% 21.05%;width:65%;aspect-ratio:39/38}
+#hall .card.dual{background:#69696a;padding-block:.25vw}
+#hall .dual>div{height:100%;width:calc(var(--key)*.65);display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:.13em}
+#hall .card.dual button{height:100%;min-height:0;width:100%;aspect-ratio:auto;font-size:.95em}
+#hall .card:is(.spy,.watcher)>i::after{background:url('/watcher.png') center/contain no-repeat;width:72%;aspect-ratio:54/29}
 #hall .card b{font-size:.8em}
 #hall .card button,#hall .duration button,#hall .strip button{
   display:grid;place-items:center;border-radius:.55vw;width:var(--key);aspect-ratio:1;flex:none;
@@ -198,6 +202,7 @@ body.inVillage #matchFade.opening{animation:enterVillage .95s ease-in-out}
   flex:none;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   color:#101a17a6;font-weight:500;font-size:.87em;
 }
+#lines strong.mate{color:#c50013;font-weight:700}
 #lines span{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
 #village .mayor::after{
   content:"";display:inline-block;width:1em;height:1.05em;vertical-align:-.12em;
@@ -289,7 +294,7 @@ body.inVillage #joy.running #joyKnob{width:45%;height:45%}
   box-shadow:inset 0 -.75dvh #0002;padding-bottom:.6dvh;font-weight:500;
 }
 #news h2{background:#4cbd4e;font-size:8.2dvh;letter-spacing:.08em}
-#news.loss h2{background:#d65e50}
+#news.red h2{background:#d65e50}
 #standings{
   overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
   padding:max(10px,2.1dvh) 1.7vw .5dvh 1vw;scrollbar-width:thin;scrollbar-color:#aaa #eee;

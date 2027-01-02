@@ -111,6 +111,7 @@ function avatar(ctx,skin,x,y,h,pose){
   ctx.restore();
 }
 
+const watching=job=>job==='watcher'||job==='spy';
 const clamp=t=>Math.min(1,Math.max(0,t));
 function routes(seats,size,height,trips=[]){
   const nodes=[];
@@ -119,9 +120,10 @@ function routes(seats,size,height,trips=[]){
     const t=s.y-size*.44,b=s.y+size*.45+height;
     const x=s.x+size*.26;
     const exit={x,y:b},end={x:s.cx,y:s.cy};
-    nodes.push({x:l,y:t},{x:r,y:t},{x:l,y:b},{x:r,y:b},exit,end);
+    const rear={x:l,y:t};
+    nodes.push(rear,{x:r,y:t},{x:l,y:b},{x:r,y:b},exit,end);
     const door={x,y:s.y+size*.082+height,d:0};
-    return {l,r,t,b,s,exit,end,door};
+    return {l,r,t,b,s,exit,end,door,rear};
   });
   for(const trip of trips){
     if(!trip.from)nodes.push(trip.center);
@@ -175,6 +177,13 @@ function routes(seats,size,height,trips=[]){
   for(const trip of trips){
     const from=boxes.find(b=>b.s===trip.from),to=boxes.find(b=>b.s===trip.to);
     trip.path=route(from?.exit||trip.center,to.exit,from?.door,to.door);
+    if(trip.colors){
+      trip.entry=trip.path;
+      trip.path=route(trip.center,to.rear);
+      const x=to.s.x-size*.36,y=to.s.y-size*.012;
+      const end=trip.path.at(-1);
+      trip.path.push({x,y,d:end.d+Math.hypot(x-end.x,y-end.y)});
+    }
   }
 }
 
@@ -268,7 +277,7 @@ function simulate(engine,dolls,doll,ms,beats=[]){
 export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map()){
   const ctx=canvas.getContext('2d');
   const backdrop=document.createElement('canvas');
-  const skins=[],homes=new Map(),dolls=new Map();
+  const skins=[],dark=[],homes=new Map(),dolls=new Map();
   const visitor=document.createElement('canvas');
   visitor.width=144;
   visitor.height=168;
@@ -291,7 +300,10 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
   blood.src='/blood.webp';
   const star=new Image();
   star.src='/mayor.png';
-  const ready=Promise.all([star.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
+  const eye=new Image(),gaze=new Image();
+  eye.src='/watcher.png';
+  gaze.src='/watch-face.png';
+  const ready=Promise.all([eye.decode(),gaze.decode(),star.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
     canEdge=border(can,'white',6);
     dusk.width=field.width;
     dusk.height=field.height;
@@ -342,6 +354,23 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
         return tile;
       }
       skins.push({body:skin,head:base,face,color,hurt:expression(119,122),sad:expression(119,148),dead:expression(145,148)});
+      function tint(image){
+        const tile=document.createElement('canvas');
+        tile.width=43;tile.height=30;
+        const c=tile.getContext('2d');
+        c.drawImage(image,0,0);
+        c.globalCompositeOperation='source-atop';
+        c.fillStyle='rgba(5,12,30,.32)';
+        c.fillRect(0,0,43,30);
+        return tile;
+      }
+      const shade=tint(base);
+      const peek=document.createElement('canvas');
+      peek.width=43;peek.height=30;
+      const look=peek.getContext('2d');
+      look.drawImage(shade,0,0);
+      look.drawImage(gaze,10,3);
+      dark.push({...skins.at(-1),head:shade,face:tint(face),peek,color:'rgb('+rgb.map((n,i)=>Math.round(n*.68+[2,4,10][i])).join(',')+')'});
     }
     loaded=true;
     if(state?.roles&&state.phase!=='lobby')drawRoles();
@@ -357,7 +386,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     const pixels=bar.getImageData(0,0,badge.width,badge.height);
     const data=pixels.data;
     const white=[255,255,255],green=[24,184,56],red=[238,44,54];
-    const dots={citizen:green,doctor:green,random:green,impostor:red,randomImpostor:red};
+    const dots={citizen:green,doctor:green,watcher:green,random:green,impostor:red,spy:red,randomImpostor:red};
     const own=dots[roles[mine]]===red?red:[83,214,83];
     for(let i=0;i<data.length;i+=4){
       const slot=Math.floor(i/4%badge.width/66);
@@ -370,7 +399,8 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     roles.forEach((slot,i)=>{
       const job=i===mine?state.role:slot;
       const x=i*66;
-      if(job==='doctor')bar.drawImage(icons,96,15,41,40,x+13,9,37,36);
+      if(watching(job))bar.drawImage(eye,x+9,15,44,24);
+      else if(job==='doctor')bar.drawImage(icons,96,15,41,40,x+13,9,37,36);
       else if(i===mine&&job==='impostor')bar.drawImage(icons,96,76,33,35,x+14,8,35,37);
       else if(i===mine&&job==='citizen')avatar(bar,skins[0],x+32,48,40);
       else bar.drawImage(icons,154,13,28,44,x+20,9,24,37);
@@ -448,7 +478,8 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
   }
 
   function jobIcon(c,job){
-    if(job==='doctor')c.drawImage(icons,96,15,41,40,-36,-35,72,70);
+    if(watching(job))c.drawImage(eye,-37,-20,74,40);
+    else if(job==='doctor')c.drawImage(icons,96,15,41,40,-36,-35,72,70);
     else if(job==='impostor')c.drawImage(icons,96,76,33,35,-33,-35,66,70);
     else avatar(c,skins[0],0,35,70);
   }
@@ -456,8 +487,9 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
   function reveal(s,ms,shrink){
     const {p}=s;
     const job=p.fallen||state.result?.role||state.role;
-    const name=job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
-    const fly=smooth((ms-500)/430);
+    const name=watching(job)?'감시자':job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
+    const mayor=state.phase==='verdict';
+    const fly=smooth((ms-(mayor?0:500))/430);
     const scale=Math.min(w*.89/532,h*.75/446);
     ctx.save();
     if(fly&&shrink){
@@ -473,6 +505,11 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       ctx.textBaseline='middle';
       ctx.fillStyle='#111';
       ctx.font='bold 36px system-ui,"Noto Sans CJK KR",sans-serif';
+      if(mayor){
+        ctx.fillText(p.nickname+'은(는) 시장입니다.',0,0,478);
+        ctx.restore();
+        return;
+      }
       ctx.fillText(state.phase==='intro'?'당신의 직업:':p.nickname+'의 직업:',0,-164,462);
       const pop=smooth((ms-880)/250),slide=smooth((ms-1240)/440);
       const width=42*name.length+17;
@@ -482,7 +519,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       jobIcon(ctx,job);
       if(slide){
         ctx.globalAlpha=slide;
-        ctx.fillStyle=job==='impostor'?'#d31826':'#00852c';
+        ctx.fillStyle=job==='impostor'||job==='spy'?'#d31826':'#00852c';
         ctx.font='bold 44px system-ui,"Noto Sans CJK KR",sans-serif';
         ctx.fillText(name,36+width/2+16*(1-slide),0);
       }
@@ -557,7 +594,9 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     if(state.phase==='visit'){
       const self=seats.find(s=>s.p===me);
       const target=seats.find(s=>s.p.id===state.action);
-      if(target)trips.push({from:self,to:target,attack:state.role==='impostor',heal:state.visit.saved});
+      if(target&&watching(state.role)){
+        trips.push({center:{x:w/2,y:mid+height/2},to:target,colors:state.visit.colors});
+      }else if(target)trips.push({from:self,to:target,attack:state.role==='impostor',heal:state.visit.saved});
       if(state.visit?.count){
         guest={center:{x:w/2,y:mid+height/2},to:self};
         trips.push(guest);
@@ -578,7 +617,10 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       trip.walk=trip.path.at(-1).d/speed;
       trip.start=start;
       trip.enter=300+trip.walk;
-      trip.span=trip.enter*2+(trip.attack?3400:trip.heal?2400:1700);
+      if(trip.colors){
+        trip.arrival=trip.entry.at(-1).d/speed;
+        trip.span=trip.enter*2+1350+(trip.arrival+960)*trip.colors.length;
+      }else trip.span=trip.enter*2+(trip.attack?3400:trip.heal?2400:1700);
       start+=trip.span;
     }
     dirty=true;
@@ -708,9 +750,11 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     ctx.filter='brightness(1.31)';
     ctx.drawImage(actions,24,9,62,59,x-r/2,y-r/2,r,r);
     ctx.filter='none';
-    const doctor=state.role==='doctor';
-    const a=doctor?[110,19,41,40]:[110,80,33,35];
-    ctx.drawImage(actions,...a,x-r*.323,y-r*.38,r*.646,r*.646);
+    if(watching(state.role))ctx.drawImage(eye,x-r*.36,y-r*.24,r*.72,r*.39);
+    else{
+      const a=state.role==='doctor'?[110,19,41,40]:[110,80,33,35];
+      ctx.drawImage(actions,...a,x-r*.323,y-r*.38,r*.646,r*.646);
+    }
     ctx.restore();
   }
   function panel(s,night){
@@ -815,9 +859,9 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     ctx.save();
     ctx.translate(28-7*fall,30+fall*32);
     ctx.rotate(-fall*1.24);
-    avatar(ctx,skins[p.color],0,29,54,{time:ms*.001,dx:1});
+    avatar(ctx,dark[p.color],0,29,54,{time:ms*.001,dx:1});
     ctx.restore();
-    const killer=skins[trip.from?me.color:palette.length];
+    const killer=dark[trip.from?me.color:palette.length];
     const move=14*(1-smooth((ms-250)/620))+12*smooth((ms-2230)/560);
     const body=76+move+raise*4-thrust*8;
     avatar(ctx,killer,body,58,55,{time:ms*.001,dx:-1,armed:1});
@@ -865,7 +909,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     const trip=trips.find(t=>elapsed<t.start+t.span);
     hit=null;
     ctx.save();
-    let leaving=0,entering=0,inside,actor;
+    let leaving=0,entering=0,inside,actor,hidden;
     if(trip){
       const {from,path,walk,span}=trip;
       const local=elapsed-trip.start;
@@ -881,11 +925,38 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       const close=trip.attack||trip.heal?smooth((leg-trip.enter)/(trip.attack?510:350)):0;
       const zoom=1+1.12*smooth(leg/480)+1.88*close;
       const focus=actor||(dt<=0?path[0]:path.at(-1));
-      const x=focus.x*(1-close)+trip.to.x*close;
-      const y=(focus.y-height/2)*(1-close)+trip.to.y*close;
+      let x=focus.x*(1-close)+trip.to.x*close;
+      let y=(focus.y-height/2)*(1-close)+trip.to.y*close;
+      if(trip.colors){
+        entering=0;
+        if(dt>=walk){
+          hidden=path.at(-1);
+          const period=trip.arrival+960;
+          const time=inside-620;
+          const color=trip.colors[Math.floor(time/period)];
+          if(color!==undefined){
+            const t=time%period;
+            const move=t-500;
+            const guest=walkPath(trip.entry,clamp(move/trip.arrival),false,now*.001);
+            const pan=smooth(t/500)*(1-smooth((t-period+390)/390));
+            x+=(guest.x-x)*pan;
+            y+=(guest.y-height/2-y)*pan;
+            entering=doorAt(trip.arrival-move);
+            if(move>=0&&move<trip.arrival){
+              actor=guest;
+              actor.color=color;
+              actor.alpha=smooth(move/350);
+            }
+          }
+        }else if(actor)actor.color=me.color;
+      }
       camera(x,y,zoom);
     }
     background(1);
+    if(hidden){
+      const skin=dark[me.color];
+      avatar(ctx,skin,hidden.x,hidden.y,height,{time:now*.001,face:skin.peek});
+    }
     function house(s){
       const {p}=s;
       const door=p.fallen?2:s===trip?.from?leaving:s===trip?.to?entering:0;
@@ -895,7 +966,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     for(const s of seats)if(!actor||s.y+size*.43<=actor.y)house(s);
     if(trip?.attack&&inside>=0&&inside<3400)attack(trip,inside);
     if(actor){
-      const skin=skins[trip.from?me.color:palette.length];
+      const skin=dark[actor.color??(trip.from?me.color:palette.length)];
       if(actor.alpha===1)avatar(ctx,skin,actor.x,actor.y,height,actor.pose);
       else{
         const layer=visitor.getContext('2d');
@@ -1172,7 +1243,8 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     let focus=cardMs>=0?scene:null;
     if(phase==='intro')focus=seats.find(s=>s.p===me);
     if(voted)focus=seats.find(s=>s.p.id===result.id);
-    const show=!!scene||!!focus;
+    const mayor=phase==='verdict'&&state.day===1&&state.mayor&&seats.find(s=>s.p.id===state.mayor);
+    const show=!!scene||!!focus||!!mayor;
     const hide=show||kicking||phase==='out'&&state.day===1;
     if(badge.hidden!==hide)badge.hidden=hide;
     if(dirty){
@@ -1243,7 +1315,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       }
       drawHome(s,shade,edge,door);
       if(p.dead||p.id===out||night){
-        label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:skins[p.color].face);
+        label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:(shade>.5?dark:skins)[p.color].face);
       }
       if(p.dead&&p.id!==out){
         if(fallen||p.exiled&&s!==focus)body(s);
@@ -1272,7 +1344,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       if(a.house){
         const {p,x,y}=a.house;
         drawHome(a.house,shade,null,a.door);
-        if(p.dead||going&&a.step===0)label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:skins[p.color].face);
+        if(p.dead||going&&a.step===0)label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:(shade>.5?dark:skins)[p.color].face);
         if(a.fallen||p.exiled)body(a.house);
         continue;
       }
@@ -1280,7 +1352,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       const front=p===focus?.p;
       if(front)reveal(focus,cardMs,1-pull);
       if(a.doll)body(a.doll);
-      else avatar(ctx,skins[p.color],x,y,height,a.pose);
+      else avatar(ctx,shade>.5?dark[p.color]:skins[p.color],x,y,height,a.pose);
       if(step>.77&&p.id!==out){
         if(kicking)ctx.globalAlpha=1-smooth(Math.min(elapsed,span-elapsed)/360);
         else if(front)ctx.globalAlpha=1-blend;
@@ -1293,6 +1365,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       body(scene||focus,scene?ms:3500);
     }
     if(focus||kicking)ctx.restore();
+    if(mayor)reveal(mayor,elapsed,smooth((span-elapsed)/300));
     if(selection)panel(selection,night);
     if(still)idle(now);
     dirty=false;

@@ -19,7 +19,15 @@ function sendObject(socket,value){sendFrame(socket,JSON.stringify(value));}
 function sanitizeNickname(value){const text=String(value||'').replace(/[\r\n\t]/g,' ').replace(/\s+/g,' ').trim().slice(0,12);return text||'이름없음';}
 
 function createRoom(code){
-  return {code,phase:'lobby',players:new Map(),ownerId:null,settings:{doctor:1,random:0,impostor:1,seconds:180,night:30}};
+  return {code,phase:'lobby',players:new Map(),ownerId:null,settings:{doctor:1,watcher:0,spy:0,random:0,impostor:1,seconds:180,night:30}};
+}
+
+function enemy(p){
+  return p.role==='impostor'||p.role==='spy';
+}
+
+function watching(p){
+  return p.role==='watcher'||p.role==='spy';
 }
 
 function living(room){
@@ -69,7 +77,7 @@ function publish(room,only){
       room.botTimer=setTimeout(()=>run(room),40);
     }
   }
-  const team=room.seats?.filter(p=>p.role==='impostor').map(p=>p.id);
+  const team=room.seats?.filter(p=>enemy(p)).map(p=>p.id);
   const packet={
     type:'village',phase:room.phase,players,places:room.places,run:room.run,ownerId:room.ownerId,settings:room.settings,
     roles:lobby?undefined:room.roles,
@@ -78,7 +86,7 @@ function publish(room,only){
   };
   for(const p of only?[only]:room.players.values()){
     if(p.bot)continue;
-    const mates=p.role==='impostor'?team:undefined;
+    const mates=enemy(p)&&!(room.day===1&&(room.phase==='out'||room.phase==='intro'))?team:undefined;
     sendObject(p.socket,{...packet,id:p.id,role:p.role,slot:p.slot,mates,vote:p.vote,action:p.action,visit:p.visit});
   }
 }
@@ -117,7 +125,7 @@ function chase(room){
     if(p.dead)continue;
     const {angle}=room.places[i];
     const x=280*Math.cos(angle),y=146*Math.sin(angle)+10;
-    room.run[p.id]={x,y,knife:p.role==='impostor',aim:Math.atan2(-y,-x),swing:-1000};
+    room.run[p.id]={x,y,knife:enemy(p),aim:Math.atan2(-y,-x),swing:-1000};
     p.dx=p.dy=0;
   }
   phase(room,'chase',1000000);
@@ -197,7 +205,7 @@ function run(room){
   }
   if(!lobby){
     const left=living(room);
-    const enemies=left.filter(p=>p.role==='impostor').length;
+    const enemies=left.filter(p=>enemy(p)).length;
     if(!enemies||enemies===left.length)return phase(room,'end',4500,{winner:enemies?'임포스터':'시민'});
   }
   if(!lobby||Object.keys(updates).length){
@@ -209,7 +217,7 @@ function run(room){
 
 function finish(room,next){
   const alive=living(room);
-  const enemies=alive.filter(p=>p.role==='impostor').length;
+  const enemies=alive.filter(p=>enemy(p)).length;
   const citizens=alive.length-enemies;
   if(citizens&&enemies>=citizens){
     if(['dawn','reveal','verdict','vote'].includes(room.phase))return chase(room);
@@ -225,7 +233,7 @@ function chooseBots(room){
   const key=room.phase==='vote'?'vote':'action';
   for(const bot of alive){
     if(!bot.bot||bot[key]||key==='action'&&bot.role==='citizen')continue;
-    const targets=alive.filter(p=>p!==bot&&(bot.role!=='impostor'||p.role!=='impostor'));
+    const targets=alive.filter(p=>p!==bot&&(key==='action'&&watching(bot)||!enemy(bot)||!enemy(p)));
     if(targets.length)bot[key]=targets[crypto.randomInt(targets.length)].id;
   }
 }
@@ -309,16 +317,20 @@ function advance(room){
     case 'reveal':return finish(room,()=>phase(room,'in'));
     case 'in':return phase(room,'night',room.settings.night*1000);
     case 'night':{
-      const counts=tally(alive,'action');
-      const attacks=tally(alive.filter(p=>p.role==='impostor'),'action');
+      const guests=alive.filter(p=>p.action&&!watching(p)).sort((a,b)=>Number(enemy(b))-Number(enemy(a)));
+      const counts=tally(guests,'action');
+      const attacks=tally(guests.filter(enemy),'action');
       for(const p of alive){
         p.visit={
           count:counts[p.id]||0,
           attacks:attacks[p.id]||0,
           saved:p.role==='doctor'&&!!attacks[p.action]
         };
+        if(watching(p)&&p.action){
+          p.visit.colors=guests.filter(v=>v.action===p.action).map(v=>v.color);
+        }
       }
-      return phase(room,'visit',Object.keys(counts).length?4000:500);
+      return phase(room,'visit',alive.some(p=>p.action)?4000:500);
     }
     case 'visit':{
       const victims=[];
@@ -396,13 +408,20 @@ function handleMessage(p,text){
   }
   if(msg.type==='voiceSignal'){
     const peer=players.get(msg.to);
+    if(room.phase==='night'&&(!peer||p.dead||peer.dead||!enemy(p)||!enemy(peer)))return;
     if(peer&&!peer.bot&&peer!==p&&msg.signal)sendObject(peer.socket,{type:'voiceSignal',from:p.id,signal:msg.signal});
     return;
   }
   if(msg.type==='chat'){
-    if(room.phase!=='lobby'&&room.phase!=='vote')return;
+    const night=room.phase==='night';
+    if(night?p.dead||!enemy(p):room.phase!=='lobby'&&room.phase!=='vote')return;
     const body=String(msg.body||'').trim().slice(0,120);
-    if(body)for(const peer of players.values())if(!peer.bot&&(!p.dead||peer.dead))sendObject(peer.socket,{type:'chat',id:p.id,dead:!!p.dead,name:p.nickname,color:p.color,mayor:p.id===room.mayor,body});
+    if(!body)return;
+    const line={type:'chat',id:p.id,dead:!!p.dead,name:p.nickname,color:p.color,mayor:p.id===room.mayor,body};
+    for(const peer of players.values()){
+      if(peer.bot||p.dead&&!peer.dead||night&&(peer.dead||!enemy(peer)))continue;
+      sendObject(peer.socket,line);
+    }
     return;
   }
   if(msg.type==='move'&&(room.phase==='lobby'||room.phase==='chase')&&!p.dead){
@@ -431,7 +450,7 @@ function handleMessage(p,text){
     }
     if(room.phase==='chase'){
       if(p.dead||Date.now()>=room.start+room.span)return;
-      if(msg.type==='swing'&&p.role==='impostor'&&Number.isFinite(msg.angle))swing(room,p,msg.angle);
+      if(msg.type==='swing'&&enemy(p)&&Number.isFinite(msg.angle))swing(room,p,msg.angle);
       return;
     }
     if(p.dead||Date.now()>=room.start+room.span)return;
@@ -465,31 +484,35 @@ function handleMessage(p,text){
       break;
     case 'adjust':{
       const {key,step}=msg;
-      if(!['doctor','random','impostor','seconds','night'].includes(key)||![1,-1].includes(step))return;
-      const [min,max,delta]=key==='seconds'||key==='night'?[10,300,10]:key==='impostor'?[0,6,1]:[0,13,1];
+      if(!['doctor','watcher','spy','random','impostor','seconds','night'].includes(key)||![1,-1].includes(step))return;
+      const [min,max,delta]=key==='seconds'||key==='night'?[10,300,10]:key==='impostor'||key==='spy'?[0,6,1]:[0,13,1];
       settings[key]=Math.max(min,Math.min(max,settings[key]+step*delta));
       break;
     }
     case 'auto':
+      settings.watcher=settings.spy=0;
       settings.doctor=1;
       settings.random=0;
       settings.impostor=Math.max(1,Math.floor(players.size/4));
       break;
     case 'start':{
       const n=players.size;
-      const {impostor,doctor,random}=settings;
+      const {impostor,doctor,random,watcher,spy}=settings;
+      const red=impostor+spy;
       const error=n<3?'최소 3명':
-        !impostor?'임포스터 최소 1명':
-        impostor*2>=n?'임포스터 인원 초과':
-        doctor+random+impostor>n?'역할 수 초과':'';
+        !red?'임포스터 최소 1명':
+        red*2>=n?'임포스터 인원 초과':
+        doctor+watcher+random+red>n?'역할 수 초과':'';
       if(error)return sendObject(p.socket,{type:'notice',body:error});
       room.day=0;
       room.seats=[...players.values()];
       const pools={random:['doctor'],randomImpostor:[]};
       room.roles=[
         ...Array(doctor).fill('doctor'),
+        ...Array(watcher).fill('watcher'),
         ...Array(random).fill('random'),
-        ...Array(n-doctor-random-impostor).fill('citizen'),
+        ...Array(n-doctor-watcher-random-red).fill('citizen'),
+        ...Array(spy).fill('spy'),
         ...Array(impostor).fill(pools.randomImpostor.length?'randomImpostor':'impostor')
       ];
       const slots=room.roles.map((_,i)=>i);
@@ -519,7 +542,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
     fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);
     return;
   }
-  if(req.method==='GET'&&['/paint-can.png','/mayor.png','/crown.png','/clue.png','/clue-shirt.png','/clue-glass.png','/clue-items.png','/clue-board.png','/clue-page.png','/clue-close.png','/clue-blood.png','/blood-kit.png','/clue-marker.png','/clue-wallet.png','/clue-screw.png','/clue-pin.png','/clue-footprint.png','/clue-shoes.png','/mission-paintings.png','/mission-board.png','/mission-easel.png','/mission-canvas.png','/mission-fountain-effects.png','/mission-wiring.png','/mission-electric-panel.png','/mission-mop-kit.png','/mission-mop-station.png','/electro-skeleton.png','/electro-ash.png'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/rich-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'rich-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/medical-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'medical-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/vote-scene.jpg'){
+  if(req.method==='GET'&&['/watcher.png','/watch-face.png','/paint-can.png','/mayor.png','/crown.png','/clue.png','/clue-shirt.png','/clue-glass.png','/clue-items.png','/clue-board.png','/clue-page.png','/clue-close.png','/clue-blood.png','/blood-kit.png','/clue-marker.png','/clue-wallet.png','/clue-screw.png','/clue-pin.png','/clue-footprint.png','/clue-shoes.png','/mission-paintings.png','/mission-board.png','/mission-easel.png','/mission-canvas.png','/mission-fountain-effects.png','/mission-wiring.png','/mission-electric-panel.png','/mission-mop-kit.png','/mission-mop-station.png','/electro-skeleton.png','/electro-ash.png'].includes(url.pathname)){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/rich-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'rich-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/medical-decor.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=31536000'});fs.createReadStream(path.join(__dirname,'medical-decor.png')).pipe(res);return;}if(req.method==='GET'&&url.pathname==='/vote-scene.jpg'){
     res.writeHead(200,{'Content-Type':'image/jpeg'});
     fs.createReadStream(path.join(__dirname,'vote-scene.jpg')).pipe(res);return;
   }

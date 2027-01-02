@@ -13,8 +13,6 @@
   <form id="entryForm">
     <label for="entryCode">코드 입력</label>
     <input id="entryCode" type="text" inputmode="numeric" maxlength="5" autocomplete="off" enterkeyhint="go" required>
-    <label for="firstName" hidden>닉네임을 정하세요</label>
-    <input id="firstName" type="text" maxlength="12" placeholder="~~~똥" autocomplete="off" enterkeyhint="done" hidden disabled required>
     <button type="submit">확인</button>
     <p id="entryError" role="status"></p>
   </form>
@@ -103,6 +101,8 @@
         <button data-role="citizen">시민</button>
         <button data-role="doctor">의사</button>
         <button data-role="impostor">임포스터</button>
+        <button data-role="watcher">시민 감시자</button>
+        <button data-role="spy">임포스터 감시자</button>
       </div>
     </section>
     <section id="testPlay" hidden>

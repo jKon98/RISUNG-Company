@@ -940,7 +940,7 @@ import {createSettings} from './settings.js';
     if(!id||id===multiplayer.id||id.startsWith('B')||voicePeers.has(id))return;
     const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
     const transceiver=pc.addTransceiver('audio',{direction:'sendrecv'});
-    if(voiceStream)transceiver.sender.replaceTrack(voiceStream.getAudioTracks()[0]);
+    if(voiceStream&&(!village.active||village.hear(id)))transceiver.sender.replaceTrack(voiceStream.getAudioTracks()[0]);
     const audio=document.createElement('audio');
     audio.autoplay=true;audio.playsInline=true;audio.volume=0;
     document.body.append(audio);
@@ -993,8 +993,8 @@ import {createSettings} from './settings.js';
     const range=phase==='match'?850:360;
     for(const [id,voice] of voicePeers){
       if(village.active){
-        const volume=talk?1:0;
-        if(talk&&voice.meter&&!voice.audio.paused)speech.set(id,level(voice.meter));
+        const volume=village.hear(id)?1:0;
+        if(volume&&voice.meter&&!voice.audio.paused)speech.set(id,level(voice.meter));
         if(voice.audio.volume!==volume)voice.audio.volume=volume;
       }else{
         const peer=remotePlayers.get(id);
@@ -1017,7 +1017,9 @@ import {createSettings} from './settings.js';
       try{
         voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
         voiceAnalyser=meter(voiceStream);
-        for(const voice of voicePeers.values())voice.transceiver.sender.replaceTrack(voiceStream.getAudioTracks()[0]);
+        for(const [id,voice] of voicePeers){
+          if(!village.active||village.hear(id))voice.transceiver.sender.replaceTrack(voiceStream.getAudioTracks()[0]);
+        }
         await voiceContext.resume();
         voiceEnabled=true;
         if(village.active&&multiplayer.socket?.readyState===WebSocket.OPEN){
@@ -1243,7 +1245,6 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const entryGate=document.getElementById('entryGate');
   const entryCode=document.getElementById('entryCode');
   const entryError=document.getElementById('entryError');
-  const firstName=document.getElementById('firstName');
   function playMusic(){if(entryGate.hidden&&!mainMenu.classList.contains('hidden'))mainMusic.play().catch(()=>{});}
   document.getElementById('entryForm').addEventListener('submit',event=>{
     event.preventDefault();
@@ -1252,21 +1253,6 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       entryCode.focus();
       entryCode.select();
       return;
-    }
-    if(!nicknameInput.value){
-      if(firstName.hidden){
-        entryError.textContent='';
-        entryCode.hidden=entryCode.disabled=true;
-        entryCode.labels[0].hidden=true;
-        firstName.hidden=firstName.disabled=false;
-        firstName.labels[0].hidden=false;
-        firstName.focus();
-        return;
-      }
-      const name=sanitizeNickname(firstName.value);
-      if(!name){firstName.focus();return;}
-      nicknameInput.value=nicknameInput.defaultValue=name;
-      settings.save();
     }
     entryGate.hidden=true;
     mainMenu.inert=false;
@@ -1300,7 +1286,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const nicknameInput=document.getElementById('nicknameInput');
   function sanitizeNickname(value){ return String(value||'').replace(/[\r\n\t]/g,' ').replace(/\s+/g,' ').trim().slice(0,12); }
   function getNickname(){
-    nicknameInput.value=sanitizeNickname(nicknameInput.value)||nicknameInput.defaultValue;
+    nicknameInput.value=sanitizeNickname(nicknameInput.value)||nicknameInput.defaultValue||nicknameInput.placeholder;
     nicknameInput.defaultValue=nicknameInput.value;
   }
   const roomHud=document.getElementById('roomHud');
@@ -1645,16 +1631,24 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           myColor=me.color;
           try{localStorage.setItem('risungColor',String(myColor));}catch{}
         }
+        village.receive(message);
         if(typeof RTCPeerConnection!=='undefined'){
-          const audible=new Set(message.players.filter(p=>!p.dead&&!p.bot&&(me.mic||p.mic)).map(p=>p.id));
+          const audible=new Set(message.players.filter(p=>!me.dead&&!p.dead&&!p.bot&&(me.mic||p.mic)).map(p=>p.id));
+          const track=voiceStream?.getAudioTracks()[0];
           for(const [id,peer] of voicePeers){
-            if(audible.has(id))continue;
-            dropVoice(id,peer);
+            if(!audible.has(id)){
+              dropVoice(id,peer);
+              continue;
+            }
+            const enabled=village.hear(id);
+            const sender=peer.transceiver.sender;
+            const next=enabled&&track||null;
+            if(sender.track!==next)sender.replaceTrack(next);
+            if(!enabled)peer.audio.volume=0;
           }
-          for(const id of audible)ensureVoicePeer(id);
+          for(const id of audible)if(village.hear(id))ensureVoicePeer(id);
         }
-      }
-      village.receive(message);
+      }else village.receive(message);
     });
     socket.addEventListener('close',()=>{
       if(multiplayer.socket===socket){
