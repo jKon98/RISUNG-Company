@@ -153,8 +153,6 @@ body.inVillage #matchFade.opening{animation:enterVillage .95s ease-in-out}
   display:grid;place-items:center;width:1.85em;height:1.85em;
   border-radius:50%;font-size:.85em;font-weight:700;color:white;background:#e34549;
 }
-#town.waiting :is(#toggleTalk,#talkSlot){left:auto;right:1.6vw}
-#town.waiting #talkSlot{width:clamp(220px,34vw,480px)}
 @media(max-height:480px),(max-width:800px){
   #hall[open]{width:95vw;height:91dvh;gap:1vw}
   #hall .strip button,#hall .duration button{width:max(27px,5.5dvh)}
@@ -171,15 +169,37 @@ body.inVillage #matchFade.opening{animation:enterVillage .95s ease-in-out}
   #hall .strip,#hall .card{margin-bottom:1.35vw}
   #players{max-height:40dvh}
 }
-#talk,#talkSlot{min-height:0;min-width:0}
-#talk{display:grid;grid-template-rows:1fr max(26px,5dvh);gap:1dvh;height:100%;font-size:max(12px,.68em)}
-#talk input{width:100%;min-width:0;border:1px solid #ccc;border-radius:.65vw;padding:0 .64em;background:#fff;color:#393435;font:inherit}
-#lines{overflow-wrap:anywhere;line-height:1.65}
+#town{
+  --chatKey:clamp(38px,5.6dvh,60px);
+  --chatWidth:min(90vw,clamp(260px,29vw,490px));
+}
+#talk{
+  display:grid;grid-template-rows:minmax(0,1fr) var(--chatKey);gap:.45em;height:100%;
+  font-size:clamp(14px,2.18dvh,23px);
+}
+#talk input{
+  box-sizing:border-box;min-width:0;width:calc(100% - var(--chatKey) - .4em);
+  justify-self:end;border:0;border-radius:.6em;padding:0 .7em;
+  background:#ffffffdf;color:#181b17;font:inherit;
+}
+#lines{min-height:0;display:flex;flex-direction:column;gap:.24em;line-height:1.35}
+#lines>div{
+  display:flex;align-items:center;gap:.5em;flex:none;
+  width:fit-content;max-width:100%;box-sizing:border-box;
+  padding:.24em .67em .24em .3em;border-radius:.5em;
+  background-image:linear-gradient(#ffffff54,#ffffff54);color:#111;
+}
+#lines>div:first-child{margin-top:auto}
+#lines canvas{flex:none;width:1.82em;height:1.27em}
+#lines strong{
+  flex:none;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:#101a17a6;font-weight:500;font-size:.87em;
+}
+#lines span{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
 #village .mayor::after{
   content:"";display:inline-block;width:1em;height:1.05em;vertical-align:-.12em;
   margin-left:.2em;background:url('/mayor.png') center/contain no-repeat;
 }
-#lines strong{margin-right:.5em;color:#332b39}
 body.inVillage :is(#settingsButton,#voiceToggle){
   display:grid;place-items:center;top:calc(5.15dvh - var(--control)/2);right:2.1vw;left:auto;transform:none;
   z-index:22;width:var(--control);height:var(--control);background:#fff;border-radius:50%;box-shadow:0 .27dvh #53443b80;
@@ -204,7 +224,7 @@ body.inVillage #voiceLevel{display:none}
   font-size:max(15px,3.5dvh);font-weight:700;color:white;font-variant-numeric:tabular-nums;
   pointer-events:none;
 }
-#town #toggleTalk,#hallNotice{
+#hallNotice{
   position:absolute;top:1.9dvh;display:flex;gap:.52em;align-items:center;
   min-height:max(28px,6.3dvh);padding:.27em .85em;
   border-radius:1em;background:#332738eb;color:#fff;font-weight:650;
@@ -212,9 +232,24 @@ body.inVillage #voiceLevel{display:none}
 }
 #hallNotice{left:50%;transform:translateX(-50%);white-space:nowrap}
 #hallNotice{top:auto;bottom:3dvh;text-align:center;white-space:normal;width:max-content;max-width:86vw;justify-content:center}
-#town #toggleTalk{top:auto;bottom:2dvh;left:1.6vw;cursor:pointer}
-#town #talkSlot{position:absolute;bottom:max(42px,10dvh);left:1.55vw;width:clamp(210px,24vw,440px);height:46dvh;border-radius:1vw;background:#fffc;padding:.5vw}
-#town #lines{background:transparent}
+#town #talkSlot,#town #toggleTalk{position:absolute;bottom:2dvh;left:1.6vw}
+#town #talkSlot{width:var(--chatWidth);height:42dvh}
+#town #toggleTalk{
+  z-index:1;width:var(--chatKey);height:var(--chatKey);
+  display:grid;place-items:center;background:white;border-radius:10px;
+}
+#toggleTalk::before{
+  content:"";width:28%;aspect-ratio:1;border:solid #222;
+  border-width:0 max(3px,.4dvh) max(3px,.4dvh) 0;
+  transform:translateY(18%) rotate(225deg);
+}
+#toggleTalk[aria-expanded=true]::before{transform:translateY(-18%) rotate(45deg)}
+#toggleTalk.unread::after{
+  content:"";position:absolute;right:5%;top:5%;width:20%;aspect-ratio:1;border-radius:50%;background:#e34549;
+}
+#town.waiting #talkSlot,#town.waiting #toggleTalk{left:auto;right:1.6vw}
+#town.waiting #talk input{justify-self:start}
+#town.waiting:has(#toggleTalk[aria-expanded=true]) #players{max-height:43dvh}
 body.inVillage #voiceToggle[hidden]{display:none}
 body.inVillage #joy.running{
   display:block!important;z-index:20;pointer-events:auto;touch-action:none;
