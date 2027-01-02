@@ -1,7 +1,7 @@
-*{ box-sizing: border-box; }
+*{ box-sizing:border-box; -webkit-user-select:none; user-select:none; }
 html,body{ margin: 0; width: 100%; height: 100%; overflow: hidden; }
-body{ background: #000000; user-select: none; -webkit-user-select: none; }
-input{ user-select: text; -webkit-user-select: text; }
+body{ background: #000000; }
+input:not([type=range]),textarea,[contenteditable=true]{ -webkit-user-select:text; user-select:text; }
 img{ -webkit-user-drag: none; user-drag: none; }
 canvas{ display: block; width: 100vw; height: 100dvh; touch-action:none; }
 #world{display:none}
@@ -246,7 +246,7 @@ body.game-active #readyButton:not([hidden]){display:block}
 #emergencyHand[hidden],#reportBodyCanvas[hidden]{display:none}
 @keyframes emergencySlide{0%{transform:translateX(-100%)} 13%,87%{transform:translateX(0)} 100%{transform:translateX(100%)}}
 #entryGate{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#000;color:#fff;font:16px system-ui,sans-serif}
-#entryGate[hidden]{display:none}
+#entryGate[hidden],#entryForm [hidden]{display:none}
 #entryForm{display:grid;gap:12px;width:min(260px,85vw)}
 #entryForm input,#entryForm button{color:inherit;background:#000;font:inherit;padding:8px;border:1px solid #fff}
 #entryForm button{cursor:pointer}

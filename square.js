@@ -105,7 +105,8 @@ function avatar(ctx,skin,x,y,h,pose){
     const open=blink<.19?9-8*rest*Math.sin(blink*Math.PI/.19)**2:9;
     const look=dx*weight*4;
     ctx.drawImage(skin.body,34,10,22,9,-11+look,-13.5-open/2,22,open);
-    ctx.drawImage(skin.body,39,20,13,7,-6+look*.8,-8,13,7);
+    const jaw=pose.voice>.012?Math.min(1,pose.voice*16)*(1.8+1.6*Math.sin(time*38)):0;
+    ctx.drawImage(skin.body,39,20,13,7,-6+look*.8,-8+jaw,13,7);
   }
   ctx.restore();
 }
@@ -264,7 +265,7 @@ function simulate(engine,dolls,doll,ms,beats=[]){
   }
 }
 
-export function createSquare(canvas,badge,send,stab,punch,open){
+export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map()){
   const ctx=canvas.getContext('2d');
   const backdrop=document.createElement('canvas');
   const skins=[],homes=new Map(),dolls=new Map();
@@ -280,7 +281,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
   field.src='/field.webp';
   let lastFrame,view,engine,duration,center,done=false,struck=-1;
   const houses=new Image(),sheet=new Image(),actions=new Image(),icons=new Image();
-  let state,me,seats=[],trips=[],menu,hit,w,h,size,height,font,nameWidth,dpr,dirty=true,loaded=false;
+  let state,me,seats=[],circle=[],trips=[],menu,hit,w,h,size,height,font,nameWidth,dpr,dirty=true,loaded=false;
   houses.src='/houses.webp';sheet.src='/villager.webp';actions.src='/action.webp';
   icons.src='/roles.webp';
   const cross=new Image();
@@ -550,6 +551,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
         }
       }
     }
+    circle=[...seats].sort((a,b)=>a.cy-b.cy);
     trips=[];
     let guest;
     if(state.phase==='visit'){
@@ -740,8 +742,8 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       ctx.drawImage(backdrop,x,y);
       ctx.restore();
     }
-    for(const s of seats){
-      if(!s.p.dead)avatar(ctx,skins[s.p.color],s.cx,s.cy,height,{time:now*s.rate+s.delay});
+    for(const s of circle){
+      if(!s.p.dead)avatar(ctx,skins[s.p.color],s.cx,s.cy,height,{time:now*s.rate+s.delay,voice:speech.get(s.p.id)||0});
     }
   }
   function background(shade,pad=0,c=ctx){
@@ -753,6 +755,14 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       c.globalAlpha=shade;
       c.drawImage(dusk,x,y,width,height);
       c.globalAlpha=1;
+    }
+  }
+  function drawHome({p,x,y},shade,edge,door){
+    if(shade<1)ctx.drawImage(home(p,false,edge,door),x-size/2,y-size/2,size*352/330,size);
+    if(shade){
+      ctx.globalAlpha=shade;
+      ctx.drawImage(home(p,true,edge,door),x-size/2,y-size/2,size*352/330,size);
+      ctx.globalAlpha=1;
     }
   }
   function doorAt(ms){
@@ -876,12 +886,13 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       camera(x,y,zoom);
     }
     background(1);
-    for(const s of seats){
-      const {p,x,y}=s;
+    function house(s){
+      const {p}=s;
       const door=p.fallen?2:s===trip?.from?leaving:s===trip?.to?entering:0;
-      ctx.drawImage(home(p,true,null,door),x-size/2,y-size/2,size*352/330,size);
+      drawHome(s,1,null,door);
       if(p.fallen||p.exiled)body(s);
     }
+    for(const s of seats)if(!actor||s.y+size*.43<=actor.y)house(s);
     if(trip?.attack&&inside>=0&&inside<3400)attack(trip,inside);
     if(actor){
       const skin=skins[trip.from?me.color:palette.length];
@@ -893,6 +904,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
         ctx.globalAlpha=actor.alpha;
         ctx.drawImage(visitor,actor.x-height/2,actor.y-height*156/144,height,height*168/144);
       }
+      for(const s of seats)if(s.y+size*.43>actor.y)house(s);
     }
     if(trip?.heal){
       const {x,y}=trip.to;
@@ -935,7 +947,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       if(age-beats[struck]<150)punch();
     }
     const doll=age>=0?fall(target,age,beats):null;
-    if(doll)actors.push({p:target.p,doll:target,y:center+doll.torso.position.y*height/107});
+    if(doll)actors.push({p:target.p,doll:target,y:center+doll.y*height/107});
     else actors.push({p:target.p,x,y,pose:{time:now*target.rate+target.delay}});
     const half=Math.ceil(crowd.length/2);
     for(const [i,s] of crowd.entries()){
@@ -987,7 +999,8 @@ export function createSquare(canvas,badge,send,stab,punch,open){
     for(const s of seats){
       const {p}=s,r=state.run[p.id];
       const house=state.places[s.index];
-      layers.push({s,x:w/2+house.x*unit,y:center+house.y*unit,depth:house.y+67});
+      const base=center+house.y*unit;
+      layers.push({s,x:w/2+house.x*unit,y:base,depth:base+size*.43});
       if(!r)continue;
       const vx=r.down==null?r.vx||0:0,vy=r.down==null?r.vy||0:0;
       s.rx=(s.rx??r.x)*(1-k)+(r.x+vx*ahead)*k;
@@ -1013,9 +1026,10 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       const d=Math.hypot(s.vx,s.vy);
       s.stride=(s.stride||0)+d*dt/(1000*38);
       const pose={time:now*s.rate+s.delay,weight:clamp(d/140),dx:d?s.vx/d:0,dy:d?s.vy/d:0,phase:s.stride,reach:28};
-      layers.push({s,x,y,r,pose,age,depth:s.ry+36});
+      pose.voice=speech.get(p.id)||0;
+      layers.push({s,x,y,r,pose,age,depth:y+height/2});
     }
-    if(lobby)layers.push({x:w/2-103*unit,y:center,depth:34});
+    if(lobby)layers.push({x:w/2-103*unit,y:center,depth:center+height*.85*(147/139-.62)});
     else if(dolls.size){
       let advanced=0;
       for(const {s,age} of layers){
@@ -1219,14 +1233,17 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       const door=s===scene?doorAt(Math.min(ms-300,0)):fallen?2:moving&&!p.dead?doorAt(travel):0;
       const chosen=night?action===p.id:state.vote===p.id;
       const edge=target(p)?(chosen?'#ff3e47':state.vote?null:'#4bff4e'):null;
-      if(shade<1)ctx.drawImage(home(p,false,edge,door),x-size/2,y-size/2,size*352/330,size);
-      if(shade){
-        ctx.globalAlpha=shade;
-        ctx.drawImage(home(p,true,edge,door),x-size/2,y-size/2,size*352/330,size);
-        ctx.globalAlpha=1;
+      if(moving){
+        actors.push({house:s,y:y+size*.43,door,step,fallen});
+        if(step>0&&!p.dead){
+          const actor=walkPath(s.path,step,going,now*s.rate+s.delay);
+          actors.push({...actor,p,step,tag:s.tag});
+        }
+        continue;
       }
-      if(p.dead||p.id===out||night||going&&step===0){
-        label(p,x,y-size*.52,size*1.25,skins[p.color].face);
+      drawHome(s,shade,edge,door);
+      if(p.dead||p.id===out||night){
+        label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:skins[p.color].face);
       }
       if(p.dead&&p.id!==out){
         if(fallen||p.exiled&&s!==focus)body(s);
@@ -1238,22 +1255,27 @@ export function createSquare(canvas,badge,send,stab,punch,open){
         ctx.transform(1,.37,-.5,.88,0,0);
         ctx.font='900 '+size*.24+'px system-ui,"Noto Sans CJK KR",sans-serif';
         ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.fillStyle='#fff';ctx.fillText(votes[p.id]||0,0,0,size*.316);
+        ctx.fillStyle='#fff';ctx.fillText(Math.floor(votes[p.id]||0),0,0,size*.316);
         ctx.restore();
       }
       if(night){
         if(chosen)ability(x,y-size*.215,Math.max(25,size*.365));
       }else if(still){
         label(p,s.tag,s.cy-height-font*.68,nameWidth);
-      }else if(step>0&&!out){
-        const time=now*s.rate+s.delay;
-        const actor=walkPath(s.path,step,going,time);
-        actors.push({...actor,p,step,tag:s.tag});
+      }else if(!out){
+        actors.push({p,x:s.cx,y:s.cy,pose:{time:now*s.rate+s.delay},step,tag:s.tag});
       }
       if(menu===p.id&&target(p))selection=s;
     }
-    actors.sort((a,b)=>Number(a.p===focus?.p)-Number(b.p===focus?.p)||a.y-b.y);
+    actors.sort((a,b)=>focus&&(Number(a.p===focus.p)-Number(b.p===focus.p))||a.y-b.y);
     for(const a of actors){
+      if(a.house){
+        const {p,x,y}=a.house;
+        drawHome(a.house,shade,null,a.door);
+        if(p.dead||going&&a.step===0)label(p,x,y-size*.52,size*1.25,p.dead?skins[p.color].dead:skins[p.color].face);
+        if(a.fallen||p.exiled)body(a.house);
+        continue;
+      }
       const {x,y,p,step}=a;
       const front=p===focus?.p;
       if(front)reveal(focus,cardMs,1-pull);
@@ -1276,11 +1298,11 @@ export function createSquare(canvas,badge,send,stab,punch,open){
     dirty=false;
   }
   return {
-    async portrait(canvas,color){
+    async portrait(canvas,color,dead){
       await ready;
       canvas.width=43;
       canvas.height=30;
-      canvas.getContext('2d').drawImage(skins[color].face,0,0);
+      canvas.getContext('2d').drawImage(dead?skins[color].dead:skins[color].face,0,0);
     },
     result(face,icon,p,won){
       const skin=skins[p.color];
@@ -1300,14 +1322,14 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       if(changed){done=false;struck=-1;view=null;}
       const first=!state||changed&&(msg.phase==='lobby'||msg.day===1&&msg.phase==='out');
       state=msg;
-      if(first){dolls.clear();engine=null;seats=[];nearby.length=0;}
+      if(first){dolls.clear();engine=null;seats=[];circle=[];nearby.length=0;}
       if(first&&loaded&&msg.phase!=='lobby')drawRoles();
       me=msg.players.find(p=>p.id===msg.id);
       if(first||seats.length!==msg.players.length||changed&&msg.phase==='visit')layout();
       else seats.forEach((s,i)=>s.p=msg.players[i]);
       dirty=true;
     },
-    clear(){dolls.clear();engine=null;state=me=menu=hit=null;seats=[];trips=[];duration=undefined;done=false;},
+    clear(){dolls.clear();engine=null;state=me=menu=hit=null;seats=[];circle=[];trips=[];duration=undefined;done=false;},
     draw
   };
 }
