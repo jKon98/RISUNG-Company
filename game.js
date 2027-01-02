@@ -1462,7 +1462,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
     apply(sfx,music){
       for(const sound of [pencilSound,clickSound,yaySound,walkSound,killSound,successSound,trashSound,buttonClickSound,emergencySound,reportSound,shocked1Sound,conanSound,pageFlipSound,foundSound,dingSound,dripSound,wrongSound,deathSound,mafiaSound,mafiaWinSound,innocentWinSound,grassSound,lockedSound,voteCountdown,voteCrush,voteSound,shockSound,stabSound])sound.volume=sfx;
       mainMusic.volume=music;
-      village.volume(music);
+      village.volume(music,sfx);
     }
   });
   function getPlayerCount() { return remotePlayers.size + (gameActive ? 1 : 0); }

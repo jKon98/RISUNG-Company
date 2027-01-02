@@ -156,3 +156,10 @@ body.inVillage #voiceLevel{display:none}
 body.inVillage #voiceToggle[hidden]{display:none}
 #hall .card>i .symbol{border-radius:0}
 #village #hall #roster{grid-row:2 / 4}
+body.inVillage #joy.running{
+  display:block!important;z-index:20;pointer-events:auto;touch-action:none;
+  width:clamp(104px,24dvh,158px);height:clamp(104px,24dvh,158px);
+  bottom:6dvh;left:4vw;top:auto;transform:none;
+}
+body.inVillage #joy.running #joyKnob{width:45%;height:45%}
+#square{touch-action:none}

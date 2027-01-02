@@ -46,7 +46,7 @@ function publish(room,only){
   }));
   const team=room.seats?.filter(p=>p.role==='impostor').map(p=>p.id);
   const packet={
-    type:'village',phase:room.phase,players,ownerId:room.ownerId,settings:room.settings,
+    type:'village',phase:room.phase,players,places:room.places,run:room.run,ownerId:room.ownerId,settings:room.settings,
     roles:lobby?undefined:room.roles,
     day:room.day,elapsed:Date.now()-room.start,span:room.span,result:room.result,
     votes:room.phase==='vote'?tally(living(room),'vote'):room.votes
@@ -58,10 +58,126 @@ function publish(room,only){
   }
 }
 
+function places(n){
+  const rx=590,ry=310;
+  const side=n>14?3:2;
+  const top=Math.ceil(n/2)-side,bottom=n-top-side*2;
+  const offset=n<6||(n>=11?top:n)%2?0:.5;
+  return Array.from({length:n},(_,i)=>{
+    const angle=-Math.PI/2+(i+offset)*Math.PI*2/n;
+    const a=angle+.135*Math.sin(2*angle);
+    const ring=n===10?angle+.18*Math.sin(2*angle):a;
+    let x=rx*Math.cos(ring),y=ry*Math.sin(ring);
+    if(n>=11){
+      const j=(i+Math.floor(top/2))%n;
+      if(j<top||j>=top+side&&j<n-side){
+        const up=j<top;
+        const count=up?top:bottom;
+        const t=up?j:n-side-1-j;
+        x=rx*((t+1)*2/(count+1)-1);
+        y=(up?-1:1)*ry*Math.sqrt(1-(side===3?.78:1.1)*(x/rx)**2);
+      }else{
+        const right=j<top+side;
+        y=((right?j-top:n-1-j)-(side-1)/2)*ry*.73;
+        x=(right?1:-1)*rx*(1-(side===3?.01:.045)*(y/ry)**2);
+      }
+    }
+    return {x,y,angle:a};
+  });
+}
+
+function chase(room){
+  room.run={};
+  for(const [i,p] of room.seats.entries()){
+    if(p.dead)continue;
+    const {angle}=room.places[i];
+    const x=280*Math.cos(angle),y=146*Math.sin(angle)+10;
+    room.run[p.id]={x,y,knife:p.role==='impostor',aim:Math.atan2(-y,-x),swing:-1000};
+    p.dx=p.dy=0;
+  }
+  phase(room,'chase',1000000);
+  room.tick=room.start;
+  room.botTimer=setTimeout(()=>run(room),40);
+}
+
+function swing(room,p,angle){
+  const a=room.run[p.id];
+  a.swing=Date.now()-room.start;
+  a.aim=angle;
+  for(const other of living(room)){
+    const b=room.run[other.id];
+    if(b.knife)continue;
+    const x=b.x-a.x,y=b.y-a.y;
+    const d=Math.hypot(x,y);
+    if(d<=96&&(d<22||x*Math.cos(angle)+y*Math.sin(angle)>=d*.48)){
+      other.dead=true;
+      b.down=a.swing;
+    }
+  }
+}
+
+function run(room){
+  const now=Date.now(),dt=Math.min(100,now-room.tick)/1000;
+  room.tick=now;
+  const alive=living(room);
+  for(const p of alive){
+    if(p.dead)continue;
+    const a=room.run[p.id];
+    if(p.bot){
+      let near=Infinity,target;
+      for(const q of alive){
+        const b=room.run[q.id];
+        if(q.dead||a.knife===b.knife)continue;
+        const dist=Math.hypot(b.x-a.x,b.y-a.y);
+        if(dist<near){near=dist;target=b;}
+      }
+      if(!target)continue;
+      let angle=Math.atan2(target.y-a.y,target.x-a.x);
+      if(a.knife&&near<85&&now-room.start-a.swing>520)swing(room,p,angle);
+      if(!a.knife){
+        angle+=Math.PI;
+        if(Math.hypot(a.x,a.y)>685)angle=Math.atan2(-a.y,-a.x)+1.36;
+      }
+      for(const house of room.places){
+        const x=house.x-a.x,y=house.y-a.y;
+        if(Math.hypot(x,y)>132||x*Math.cos(angle)+y*Math.sin(angle)<=0)continue;
+        const cross=x*Math.sin(angle)-y*Math.cos(angle);
+        if(Math.abs(cross)<82)angle=Math.atan2(y,x)+(cross>=0?1:-1)*1.6;
+      }
+      p.dx=Math.cos(angle);
+      p.dy=Math.sin(angle);
+    }
+    const step=(a.knife?231:220)*dt;
+    a.x+=p.dx*step;
+    a.y+=p.dy*step;
+    for(const house of room.places){
+      const x=a.x-house.x,y=a.y-house.y,d=Math.hypot(x,y);
+      if(d<78){
+        a.x=house.x+78*x/d;
+        a.y=house.y+78*y/d;
+      }
+    }
+    const scale=Math.max(1,Math.hypot(a.x,a.y)/750);
+    a.x/=scale;
+    a.y/=scale;
+  }
+  const left=living(room);
+  const enemies=left.filter(p=>p.role==='impostor').length;
+  if(!enemies||enemies===left.length)return phase(room,'end',4500,{winner:enemies?'임포스터':'시민'});
+  const frame=JSON.stringify({type:'run',run:room.run});
+  for(const p of room.players.values())if(!p.bot)sendFrame(p.socket,frame);
+  room.botTimer=setTimeout(()=>run(room),40);
+}
+
 function finish(room,next){
   const alive=living(room);
   const enemies=alive.filter(p=>p.role==='impostor').length;
-  if(!enemies||enemies*2>=alive.length){
+  const citizens=alive.length-enemies;
+  if(citizens&&enemies>citizens){
+    if(['dawn','reveal','verdict','vote'].includes(room.phase))return chase(room);
+    return next();
+  }
+  if(!enemies||!citizens||enemies===citizens){
     phase(room,'end',4500,{winner:enemies?'임포스터':'시민'});
   }else next();
 }
@@ -79,6 +195,7 @@ function chooseBots(room){
 function phase(room,name,span=0,result){
   clearTimeout(room.timer);
   clearTimeout(room.botTimer);
+  if(name==='end'&&room.run)result.at=Date.now()-room.start;
   room.phase=name;
   room.start=Date.now();
   room.span=span;
@@ -88,10 +205,14 @@ function phase(room,name,span=0,result){
   if(name!=='verdict')room.votes=null;
   if(name==='lobby'){
     room.seats=null;
+    room.places=room.run=undefined;
     room.day=0;
     for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,exiled:undefined,role:null,slot:null,vote:null,action:null,visit:undefined});
   }
-  if(name==='out')room.day++;
+  if(name==='out'){
+    room.day++;
+    if(room.day===1)room.places=places(room.seats.length);
+  }
   if(name==='vote'||name==='night'){
     for(const p of room.seats){p.vote=null;p.action=null;}
     room.botTimer=setTimeout(()=>{
@@ -171,6 +292,7 @@ function advance(room){
       }
       return phase(room,'out',0,{victims});
     }
+    case 'chase':return phase(room,'end',4500,{winner:'시민'});
     case 'end':return phase(room,'lobby',0);
   }
 }
@@ -190,6 +312,10 @@ function removeClient(client){
   if(room.ownerId===client.id)room.ownerId=host.id;
   if(room.phase==='lobby')return publish(room);
   client.dead=true;
+  if(room.phase==='chase'){
+    delete room.run[client.id];
+    return;
+  }
   for(const p of room.seats){
     if(p.vote===client.id)p.vote=null;
     if(p.action===client.id)p.action=null;
@@ -243,6 +369,16 @@ function handleMessage(p,text){
         chooseBots(room);
         advance(room);
       }
+      return;
+    }
+    if(room.phase==='chase'){
+      if(p.dead||Date.now()>=room.start+room.span)return;
+      if(msg.type==='move'&&Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
+        const length=Math.max(1,Math.hypot(msg.x,msg.y));
+        p.dx=msg.x/length;
+        p.dy=msg.y/length;
+      }
+      if(msg.type==='swing'&&p.role==='impostor'&&Number.isFinite(msg.angle))swing(room,p,msg.angle);
       return;
     }
     if(p.dead||!target||target.dead||Date.now()>=room.start+room.span)return;
@@ -327,7 +463,7 @@ function handleMessage(p,text){
 }
 function readFrames(client,chunk){client.buffer=Buffer.concat([client.buffer,chunk]);while(client.buffer.length>=2){const b0=client.buffer[0],b1=client.buffer[1],opcode=b0&15,masked=(b1&128)!==0;let length=b1&127,offset=2;if(length===126){if(client.buffer.length<4)return;length=client.buffer.readUInt16BE(2);offset=4;}else if(length===127){if(client.buffer.length<10)return;const n=client.buffer.readBigUInt64BE(2);if(n>1048576n){client.socket.destroy();return;}length=Number(n);offset=10;}if(!masked){client.socket.destroy();return;}if(client.buffer.length<offset+4+length)return;const mask=client.buffer.subarray(offset,offset+4);offset+=4;const payload=Buffer.from(client.buffer.subarray(offset,offset+length));for(let i=0;i<payload.length;i++)payload[i]^=mask[i%4];client.buffer=client.buffer.subarray(offset+length);if(opcode===8){client.socket.end();removeClient(client);return;}if(opcode===9){sendFrame(client.socket,payload,10);continue;}if(opcode===1)handleMessage(client,payload.toString('utf8'));}}
 function readBody(req,res,callback){let body='';req.on('data',chunk=>{body+=chunk;if(body.length>65536)req.destroy();});req.on('end',()=>{try{callback(body?JSON.parse(body):{});}catch{sendJson(res,400,{error:'요청 형식이 올바르지 않습니다.'});}});}
-const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost');if(req.method==='GET'&&['/weasel.mp3','/builder.mp3','/crusade.mp3','/snitch.mp3','/stab.mp3','/MAIN.mp3','/Door.mp3','/Pencil.mp3','/Click.mp3','/WalkHard.mp3','/WalkGrass.mp3','/Kill.mp3','/Success.mp3','/Trash.mp3','/ButtonClick.mp3','/gongseubgyeongbo.mp3','/GTADeath.mp3','/Locked.mp3','/Countdown.mp3','/Crush.mp3','/Vote.mp3','/Shocked.mp3','/Mafia.mp3','/MafiaWin.mp3','/InnocentWin.mp3','/Shocked1.mp3','/Conan.mp3','/PageFlip.mp3','/Found.mp3','/Ding.mp3','/Drip.mp3','/Wrong.mp3','/small-water-drop.mp3','/electric-shock.mp3','/wire-connect.mp3'].includes(url.pathname)){const file=path.join(__dirname,url.pathname.slice(1));fs.stat(file,(err,stat)=>{if(err)return sendJson(res,404,{error:'파일을 찾을 수 없습니다.'});const range=req.headers.range;if(range){const match=/bytes=(\d*)-(\d*)/.exec(range);if(match){const start=match[1]?Number(match[1]):0;const end=match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1;if(start<=end&&end<stat.size){res.writeHead(206,{'Content-Type':'audio/mpeg','Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Content-Length':end-start+1});fs.createReadStream(file,{start,end}).pipe(res);return;}}}res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':stat.size,'Accept-Ranges':'bytes'});fs.createReadStream(file).pipe(res);});return;}if(req.method==='GET'&&['/matter.min.js','/village.js','/village.css','/square.js','/editor','/editor.html','/editor.js','/editor.css','/editor-missions.js','/missions/blocks.js','/map-data.js','/map-images.js','/mission-data.js','/game.js','/media.js','/mission-art.js','/missions.js','/missions/bin.js','/missions/paint.js','/missions/wire.js','/missions/fountain.js','/missions/mop.js','/world.js','/settings.js','/game.css','/settings.css'].includes(url.pathname)){const name=url.pathname==='/editor'?'editor.html':url.pathname.slice(1);fs.readFile(path.join(__dirname,name),(err,data)=>{if(err)return sendJson(res,404,{error:'파일을 찾을 수 없습니다.'});res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'application/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(data);});return;}if(req.method==='GET'&&url.pathname==='/health')return sendJson(res,200,{ok:true,rooms:rooms.size});if(req.method==='POST'&&url.pathname==='/api/rooms/create')return readBody(req,res,()=>{const code=createCode();rooms.set(code,createRoom(code));sendJson(res,201,{code});});if(req.method==='POST'&&url.pathname==='/api/rooms/join')return readBody(req,res,data=>{const code=String(data.code||'').trim().toUpperCase(),room=rooms.get(code);if(!/^[A-Z0-9]{6}$/.test(code)||!room)return sendJson(res,404,{error:'코드에 맞는 방이 없습니다.'});if(room.phase!=='lobby')return sendJson(res,409,{error:'이미 게임이 시작되었습니다.'});if(room.players.size>=16)return sendJson(res,409,{error:'방 인원이 가득 찼습니다.'});sendJson(res,200,{code});});
+const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost');if(req.method==='GET'&&['/chase.mp3','/kick1.mp3','/kick2.mp3','/kick3.mp3','/weasel.mp3','/builder.mp3','/crusade.mp3','/snitch.mp3','/stab.mp3','/MAIN.mp3','/Door.mp3','/Pencil.mp3','/Click.mp3','/WalkHard.mp3','/WalkGrass.mp3','/Kill.mp3','/Success.mp3','/Trash.mp3','/ButtonClick.mp3','/gongseubgyeongbo.mp3','/GTADeath.mp3','/Locked.mp3','/Countdown.mp3','/Crush.mp3','/Vote.mp3','/Shocked.mp3','/Mafia.mp3','/MafiaWin.mp3','/InnocentWin.mp3','/Shocked1.mp3','/Conan.mp3','/PageFlip.mp3','/Found.mp3','/Ding.mp3','/Drip.mp3','/Wrong.mp3','/small-water-drop.mp3','/electric-shock.mp3','/wire-connect.mp3'].includes(url.pathname)){const file=path.join(__dirname,url.pathname.slice(1));fs.stat(file,(err,stat)=>{if(err)return sendJson(res,404,{error:'파일을 찾을 수 없습니다.'});const range=req.headers.range;if(range){const match=/bytes=(\d*)-(\d*)/.exec(range);if(match){const start=match[1]?Number(match[1]):0;const end=match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1;if(start<=end&&end<stat.size){res.writeHead(206,{'Content-Type':'audio/mpeg','Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Content-Length':end-start+1});fs.createReadStream(file,{start,end}).pipe(res);return;}}}res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':stat.size,'Accept-Ranges':'bytes'});fs.createReadStream(file).pipe(res);});return;}if(req.method==='GET'&&['/matter.min.js','/village.js','/village.css','/square.js','/editor','/editor.html','/editor.js','/editor.css','/editor-missions.js','/missions/blocks.js','/map-data.js','/map-images.js','/mission-data.js','/game.js','/media.js','/mission-art.js','/missions.js','/missions/bin.js','/missions/paint.js','/missions/wire.js','/missions/fountain.js','/missions/mop.js','/world.js','/settings.js','/game.css','/settings.css'].includes(url.pathname)){const name=url.pathname==='/editor'?'editor.html':url.pathname.slice(1);fs.readFile(path.join(__dirname,name),(err,data)=>{if(err)return sendJson(res,404,{error:'파일을 찾을 수 없습니다.'});res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'application/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(data);});return;}if(req.method==='GET'&&url.pathname==='/health')return sendJson(res,200,{ok:true,rooms:rooms.size});if(req.method==='POST'&&url.pathname==='/api/rooms/create')return readBody(req,res,()=>{const code=createCode();rooms.set(code,createRoom(code));sendJson(res,201,{code});});if(req.method==='POST'&&url.pathname==='/api/rooms/join')return readBody(req,res,data=>{const code=String(data.code||'').trim().toUpperCase(),room=rooms.get(code);if(!/^[A-Z0-9]{6}$/.test(code)||!room)return sendJson(res,404,{error:'코드에 맞는 방이 없습니다.'});if(room.phase!=='lobby')return sendJson(res,409,{error:'이미 게임이 시작되었습니다.'});if(room.players.size>=16)return sendJson(res,409,{error:'방 인원이 가득 찼습니다.'});sendJson(res,200,{code});});
   if(req.method==='GET'&&['/knife.webp','/blood.webp','/field.webp','/roles.webp','/options.webp','/houses.webp','/villager.webp','/action.webp'].includes(url.pathname)){
     res.writeHead(200,{'Content-Type':'image/webp'});
     fs.createReadStream(path.join(__dirname,url.pathname.slice(1))).pipe(res);
