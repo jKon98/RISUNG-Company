@@ -216,6 +216,39 @@ export function createVillage({send,leave,stab}){
     if(data.remove)send({type:'removeBot',id:data.remove});
     if(data.key)send({type:'adjust',key:data.key,step:+data.step});
   };
+  const news=el('news');
+  el('exitMatch').onclick=leave;
+  el('returnHall').onclick=()=>{
+    if(state.phase==='end')send({type:'lobby'});
+    news.close();
+  };
+  news.oncancel=e=>{
+    e.preventDefault();
+    el('returnHall').click();
+  };
+  function results(){
+    const {players,result,role}=state;
+    const won=job=>(job==='impostor')===(result.winner==='임포스터');
+    news.className=won(role)?'win':'loss';
+    el('outcome').textContent=won(role)?'승리':'패배';
+    const rows=el('standings');
+    rows.replaceChildren();
+    for(const p of [...players].sort((a,b)=>won(b.role)-won(a.role))){
+      const row=document.createElement('div');
+      const face=document.createElement('canvas'),icon=document.createElement('canvas');
+      const name=document.createElement('span'),job=document.createElement('b');
+      const win=won(p.role);
+      row.className=p.role==='impostor'?'enemy':'citizen';
+      if(win)row.classList.add('crowned');
+      name.textContent=p.nickname;
+      job.textContent=p.role==='impostor'?'임포스터':p.role==='doctor'?'의사':'시민';
+      square.result(face,icon,p,win);
+      row.append(face,name,icon,job);
+      rows.append(row);
+    }
+    news.showModal();
+    rows.scrollTop=0;
+  }
   const toggle=el('toggleTalk'),slot=el('talkSlot');
   toggle.onclick=()=>{
     slot.hidden=!slot.hidden;
@@ -312,7 +345,7 @@ export function createVillage({send,leave,stab}){
     const changed=state?.phase!==msg.phase;
     const wasHome=state?.phase==='lobby';
     state=msg;
-    const {phase,players,id,result}=msg;
+    const {phase,players,id}=msg;
     const me=players.find(p=>p.id===id);
     const home=phase==='lobby';
     solo=id===msg.ownerId&&players.every(p=>p.id===id||p.bot);
@@ -330,6 +363,7 @@ export function createVillage({send,leave,stab}){
     if(changed){
       controls(msg.run);
       if(phase==='out'){
+        if(news.open)news.close();
         const alive=players.filter(p=>!p.dead).length;
         const late=alive<=Math.max(3,players.length*.4);
         const middle=alive<=players.length*.7||msg.day>=3;
@@ -350,10 +384,8 @@ export function createVillage({send,leave,stab}){
     if(home)return lobby();
     start=performance.now()-msg.elapsed;
     toggle.hidden=phase!=='vote';
-    const news=el('news');
-    news.hidden=phase!=='end';
-    if(!news.hidden)news.textContent=result.winner+' 승리';
     square.update(msg,changed);
+    if(changed&&phase==='end')results();
   }
   return {
     volume(value,sfx){
@@ -375,6 +407,7 @@ export function createVillage({send,leave,stab}){
     },
     close(){
       solo=false;
+      if(news.open)news.close();
       role=digits='';
       if(test.open)test.close();
       current=null;
