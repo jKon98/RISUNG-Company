@@ -189,6 +189,9 @@ body.inVillage #matchFade.opening{animation:enterVillage .95s ease-in-out}
   padding:.24em .67em .24em .3em;border-radius:.5em;
   background-image:linear-gradient(#ffffff54,#ffffff54);color:#111;
 }
+#lines .round,#lines .dead{background:none!important;color:white}
+#lines .round{padding-left:0}
+#lines .dead strong{color:inherit}
 #lines>div:first-child{margin-top:auto}
 #lines canvas{flex:none;width:1.82em;height:1.27em}
 #lines strong{
@@ -224,6 +227,16 @@ body.inVillage #voiceLevel{display:none}
   font-size:max(15px,3.5dvh);font-weight:700;color:white;font-variant-numeric:tabular-nums;
   pointer-events:none;
 }
+#dayBar.glass::before{
+  content:"";display:block;width:1.12em;height:1.12em;
+  background:url('/hourglass.webp') center/contain no-repeat;
+  animation:turnGlass 2s ease-in-out infinite;
+}
+@keyframes turnGlass{
+  0%,26%{transform:rotate(0deg)}
+  50%,76%{transform:rotate(180deg)}
+  100%{transform:rotate(360deg)}
+}
 #hallNotice{
   position:absolute;top:1.9dvh;display:flex;gap:.52em;align-items:center;
   min-height:max(28px,6.3dvh);padding:.27em .85em;
@@ -233,7 +246,9 @@ body.inVillage #voiceLevel{display:none}
 #hallNotice{left:50%;transform:translateX(-50%);white-space:nowrap}
 #hallNotice{top:auto;bottom:3dvh;text-align:center;white-space:normal;width:max-content;max-width:86vw;justify-content:center}
 #town #talkSlot,#town #toggleTalk{position:absolute;bottom:2dvh;left:1.6vw}
-#town #talkSlot{width:var(--chatWidth);height:42dvh}
+#town #talkSlot{width:var(--chatWidth);height:42dvh;pointer-events:none}
+#town #talk input,#town #lines>div{pointer-events:auto}
+#town #lines .round{pointer-events:none}
 #town #toggleTalk{
   z-index:1;width:var(--chatKey);height:var(--chatKey);
   display:grid;place-items:center;background:white;border-radius:10px;
@@ -247,7 +262,7 @@ body.inVillage #voiceLevel{display:none}
 #toggleTalk.unread::after{
   content:"";position:absolute;right:5%;top:5%;width:20%;aspect-ratio:1;border-radius:50%;background:#e34549;
 }
-#town.waiting #talkSlot,#town.waiting #toggleTalk{left:auto;right:1.6vw}
+#town:is(.waiting,.chasing) :is(#talkSlot,#toggleTalk){left:auto;right:1.6vw}
 #town.waiting #talk input{justify-self:start}
 #town.waiting:has(#toggleTalk[aria-expanded=true]) #players{max-height:43dvh}
 body.inVillage #voiceToggle[hidden]{display:none}

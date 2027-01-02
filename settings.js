@@ -1,7 +1,7 @@
 export function createSettings(env){
   const key='risungPersonalSettings',values={sfx:70,music:55};
   const overlay=document.getElementById('settingsOverlay'),effects=document.getElementById('effectsVolumeSlider'),music=document.getElementById('musicVolumeSlider');
-  const name=document.getElementById('personalName'),nickname=document.getElementById('nicknameInput');
+  const nickname=document.getElementById('nicknameInput');
   const general=document.getElementById('generalOptions'),sound=document.getElementById('soundOptions');
   function save(){try{localStorage.setItem(key,JSON.stringify({...values,nickname:nickname.value,shirtFit:env.fit(),shirtFitVersion:env.fitVersion}));}catch{}}
   function apply(next={}){
@@ -31,7 +31,6 @@ export function createSettings(env){
   function open(){
     if(!env.canOpen())return;
     env.stop();
-    name.value=nickname.value;
     tab(false);
     apply();
     overlay.classList.add('open');
@@ -39,18 +38,12 @@ export function createSettings(env){
     general.focus();
   }
   function close(){
-    name.blur();
     env.closeFit();
     overlay.classList.remove('open');
     overlay.setAttribute('aria-hidden','true');
   }
   general.onclick=()=>tab(false);
   sound.onclick=()=>tab(true);
-  name.onchange=()=>{
-    name.value=env.rename(name.value.trim()||nickname.value);
-    save();
-  };
-  name.onkeydown=event=>{if(event.key==='Enter'&&!event.isComposing)name.blur();};
   document.getElementById('settingsButton').addEventListener('click',open);document.getElementById('closeSettings').addEventListener('click',close);
   effects.addEventListener('input',()=>{apply({sfx:effects.value});save();});music.addEventListener('input',()=>{apply({music:music.value});save();});
   document.getElementById('leaveRoomButton').addEventListener('click',env.leave);

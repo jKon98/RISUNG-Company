@@ -1,6 +1,6 @@
 import {createSquare,palette} from './square.js';
 
-export function createVillage({send,leave,stab}){
+export function createVillage({send,leave,stab,speech}){
   const el=id=>document.getElementById(id);
   const root=el('village'),hall=el('hall'),town=el('town');
   const talk=el('talk'),input=talk.querySelector('input'),lines=el('lines');
@@ -10,7 +10,7 @@ export function createVillage({send,leave,stab}){
   const square=createSquare(el('square'),badge,send,stab,punch,panel=>{
     if(stick!==null||keys.size)release();
     el(panel).showModal();
-  });
+  },speech);
   let state,code,start,toast,canTalk=false;
   const levels={weasel:.54,builder:.23,crusade:.15,snitch:.25,chase:.22};
   const tracks=new Map();
@@ -276,11 +276,11 @@ export function createVillage({send,leave,stab}){
     slot.hidden=!slot.hidden;
     toggle.setAttribute('aria-expanded',String(!slot.hidden));
     toggle.classList.remove('unread');
-    if(!slot.hidden){lines.scrollTop=lines.scrollHeight;input.focus();}
+    if(!slot.hidden){lines.scrollTop=lines.scrollHeight;if(!input.hidden)input.focus();}
   };
   talk.onsubmit=event=>{
     event.preventDefault();
-    if(canTalk&&input.value.trim())send({type:'chat',body:input.value});
+    if(!input.hidden&&input.value.trim())send({type:'chat',body:input.value});
     input.value='';
   };
   const joy=el('joy'),knob=el('joyKnob');
@@ -332,6 +332,12 @@ export function createVillage({send,leave,stab}){
     joy.classList.toggle('running',!!active);
     if(!active&&(stick!==null||keys.size))release();
   }
+  function append(line){
+    lines.append(line);
+    if(lines.childElementCount>100)lines.firstChild.remove();
+    if(slot.hidden)toggle.classList.add('unread');
+    else lines.scrollTop=lines.scrollHeight;
+  }
   function receive(msg){
     if(msg.type==='run'){
       if(state?.phase==='chase'||state?.phase==='lobby'){
@@ -363,14 +369,13 @@ export function createVillage({send,leave,stab}){
       name.textContent=msg.name;
       if(msg.mayor)name.className='mayor';
       const face=document.createElement('canvas'),text=document.createElement('span');
-      square.portrait(face,msg.color);
+      line.dataset.id=msg.id;
+      if(msg.dead)line.className='dead';
+      square.portrait(face,msg.color,msg.dead);
       line.style.backgroundColor=palette[msg.color]+'b8';
       text.textContent=msg.body;
       line.append(face,name,text);
-      lines.append(line);
-      if(lines.childElementCount>100)lines.firstChild.remove();
-      lines.scrollTop=lines.scrollHeight;
-      if(!town.hidden&&slot.hidden)toggle.classList.add('unread');
+      append(line);
       return;
     }
     const changed=state?.phase!==msg.phase;
@@ -389,10 +394,9 @@ export function createVillage({send,leave,stab}){
     el('voteAddBot').hidden=!home||id!==msg.ownerId;
     el('voteAddBot').disabled=players.length>=14;
     el('voteAddBot').textContent='봇 추가 ('+players.length+'/14)';
-    el('personalName').disabled=!home;
     canTalk=home||phase==='vote'&&!me.dead;
     el('voiceToggle').hidden=!canTalk;
-    input.disabled=!canTalk;
+    input.hidden=!home&&phase!=='vote';
     if(changed){
       controls(msg.run);
       el('matchFade').classList.toggle('opening',phase==='out'&&msg.day===1);
@@ -407,16 +411,38 @@ export function createVillage({send,leave,stab}){
       }else if(phase==='in')music('snitch');
       else if(phase==='chase')music('chase');
       else if(home||phase==='end'&&msg.run)music();
-      clock.hidden=phase==='visit';
+      clock.hidden=home||phase==='end';
+      const timed=phase==='vote'||phase==='night'||phase==='chase';
+      clock.classList.toggle('glass',!clock.hidden&&!timed);
+      if(!timed)clock.textContent='';
       notice.hidden=true;
       town.hidden=false;
       el('invite').hidden=el('players').hidden=!home;
       town.classList.toggle('waiting',home);
-      slot.hidden=true;
-      toggle.setAttribute('aria-expanded','false');
-      toggle.classList.remove('unread');
-      slot.append(talk);
+      town.classList.toggle('chasing',phase==='chase');
+      if(!previous){
+        slot.append(talk);
+        slot.hidden=false;
+        toggle.setAttribute('aria-expanded','true');
+        toggle.classList.remove('unread');
+      }
+      if(phase==='out'&&msg.day===1||phase==='end'){
+        const line=document.createElement('div');
+        line.className='round';
+        line.textContent=phase==='end'?'라운드 종료':'라운드 시작';
+        append(line);
+      }
       lines.scrollTop=lines.scrollHeight;
+    }
+    if(!home&&previous){
+      for(const p of players){
+        if(!p.dead||previous.find(old=>old.id===p.id)?.dead)continue;
+        for(const line of lines.children){
+          if(line.dataset.id!==p.id)continue;
+          line.className='dead';
+          square.portrait(line.firstChild,p.color,true);
+        }
+      }
     }
     if(home){
       const roster=changed||previous.length!==players.length||players.some((p,i)=>
@@ -429,9 +455,8 @@ export function createVillage({send,leave,stab}){
     button.className=home||!me.dead&&!msg.vote?'available':msg.vote==='skip'?'selected':'';
     el('actionText').textContent=home?'시작':'건너뛰기';
     count.hidden=!voting;
-    count.textContent=msg.votes?.skip||0;
+    count.textContent=Math.floor(msg.votes?.skip||0);
     start=performance.now()-msg.elapsed;
-    toggle.hidden=!home&&!voting;
     square.update(msg,changed);
     if(changed&&phase==='end')results();
   }
@@ -468,7 +493,6 @@ export function createVillage({send,leave,stab}){
       }
       root.hidden=true;
       el('voteAddBot').hidden=true;
-      el('personalName').disabled=false;
       document.body.classList.remove('inVillage');
       el('voiceToggle').hidden=false;
       controls(null);
@@ -484,8 +508,7 @@ export function createVillage({send,leave,stab}){
       const opening=state.phase==='out'&&state.day===1;
       if(opening&&elapsed<340)return;
       square.draw(opening?Math.max(0,elapsed-720):elapsed,now);
-      const hidden=state.phase==='lobby'||state.phase==='visit'||!!badge.hidden;
-      if(clock.hidden!==hidden)clock.hidden=hidden;
+      if(clock.hidden||clock.classList.contains('glass'))return;
       const seconds=Math.max(0,Math.ceil(((square.duration??state.span)-elapsed)/1000));
       if(clock.textContent!==String(seconds)){
         clock.textContent=String(seconds);

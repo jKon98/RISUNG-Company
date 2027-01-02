@@ -121,9 +121,10 @@ import {createSettings} from './settings.js';
   const player = { x: 0, y: 0, angle: 0, distance: 0, facing: 1 };  let gameActive = false, roomCode = null;
   const remotePlayers = new Map();
   const multiplayer = { socket: null, id: null, networkTimer: 0 };
-  const voicePeers=new Map();
+  const voicePeers=new Map(),speech=new Map();
+  const voiceSamples=new Uint8Array(256);
   const voiceButton=document.getElementById('voiceToggle'),voiceIcon=document.getElementById('voiceIcon'),voiceLevel=document.getElementById('voiceLevel');
-  let voiceStream=null,voiceContext=null,voiceAnalyser=null,voiceSamples=null,voiceEnabled=false;
+  let voiceStream=null,voiceContext=null,voiceAnalyser=null,voiceEnabled=false;
   const keys = new Set();
   const defaultRoomSettings = {"speed":175,"vision":85,"interaction":1,"mode":"mafia","mafia":{"count":1,"cooldown":30,"discussionTime":14.8,"voteTime":60,"missions":missionData.list.filter(Boolean).length,"roles":{"doctor":false,"sheriff":false,"detective":false,"elder":false,"child":false}}};
   let roomSettings = JSON.parse(JSON.stringify(defaultRoomSettings));
@@ -904,11 +905,36 @@ import {createSettings} from './settings.js';
       }
     }
     for(const id of [...remotePlayers.keys()]) if(!seen.has(id)){remotePlayers.delete(id);petTracks.delete(id);tracks.delete(id);}
-    for(const [id,voice] of voicePeers)if(!seen.has(id)){voice.pc.close();voice.audio.pause();voice.audio.srcObject=null;voice.audio.remove();voicePeers.delete(id);}
+    for(const [id,voice] of voicePeers)if(!seen.has(id))dropVoice(id,voice);
     for(const id of seen)ensureVoicePeer(id);
   }
   function sendVoice(id,signal){
     if(multiplayer.socket?.readyState===WebSocket.OPEN)multiplayer.socket.send(JSON.stringify({type:'voiceSignal',to:id,signal}));
+  }
+  function meter(stream){
+    voiceContext??=new (window.AudioContext||window.webkitAudioContext)();
+    const source=voiceContext.createMediaStreamSource(stream);
+    const analyser=voiceContext.createAnalyser();
+    analyser.fftSize=voiceSamples.length;
+    source.connect(analyser);
+    return {source,analyser};
+  }
+  function level(mic){
+    mic.analyser.getByteTimeDomainData(voiceSamples);
+    let total=0;
+    for(const sample of voiceSamples){
+      const n=(sample-128)/128;
+      total+=n*n;
+    }
+    return Math.sqrt(total/voiceSamples.length);
+  }
+  function dropVoice(id,voice){
+    voice.meter?.source.disconnect();
+    voice.pc.close();
+    voice.audio.pause();
+    voice.audio.srcObject=null;
+    voice.audio.remove();
+    voicePeers.delete(id);
   }
   function ensureVoicePeer(id){
     if(!id||id===multiplayer.id||id.startsWith('B')||voicePeers.has(id))return;
@@ -921,7 +947,12 @@ import {createSettings} from './settings.js';
     const voice={pc,transceiver,audio,pending:[]};
     voicePeers.set(id,voice);
     pc.onicecandidate=event=>{if(event.candidate)sendVoice(id,{candidate:event.candidate});};
-    pc.ontrack=event=>{audio.srcObject=event.streams[0];audio.play().catch(()=>{});};
+    pc.ontrack=event=>{
+      audio.srcObject=event.streams[0]||new MediaStream([event.track]);
+      audio.play().catch(()=>{});
+      voice.meter?.source.disconnect();
+      voice.meter=meter(audio.srcObject);
+    };
     pc.onnegotiationneeded=async()=>{
       if(multiplayer.id>=id)return;
       try{
@@ -952,16 +983,18 @@ import {createSettings} from './settings.js';
     }catch{}
   }
   function updateVoice(){
-    if(!village.active&&voiceEnabled&&voiceAnalyser&&voiceSamples){
-      voiceAnalyser.getByteTimeDomainData(voiceSamples);
-      let total=0;
-      for(const sample of voiceSamples){const n=(sample-128)/128;total+=n*n;}
-      voiceLevel.style.height=Math.min(100,Math.sqrt(total/voiceSamples.length)*500)+'%';
+    speech.clear();
+    const talk=village.active&&village.canTalk;
+    if(voiceEnabled&&voiceAnalyser&&(!village.active||talk)){
+      const value=level(voiceAnalyser);
+      if(talk)speech.set(multiplayer.id,value);
+      else voiceLevel.style.height=Math.min(100,value*500)+'%';
     }else if(!village.active)voiceLevel.style.height='0%';
     const range=phase==='match'?850:360;
     for(const [id,voice] of voicePeers){
       if(village.active){
-        const volume=village.canTalk?1:0;
+        const volume=talk?1:0;
+        if(talk&&voice.meter&&!voice.audio.paused)speech.set(id,level(voice.meter));
         if(voice.audio.volume!==volume)voice.audio.volume=volume;
       }else{
         const peer=remotePlayers.get(id);
@@ -971,10 +1004,9 @@ import {createSettings} from './settings.js';
     }
   }
   function closeVoice(){
-    for(const voice of voicePeers.values()){voice.pc.close();voice.audio.pause();voice.audio.srcObject=null;voice.audio.remove();}
-    voicePeers.clear();
+    for(const [id,voice] of voicePeers)dropVoice(id,voice);
     voiceStream?.getTracks().forEach(track=>track.stop());
-    voiceStream=null;voiceContext?.close();voiceContext=null;voiceAnalyser=null;voiceSamples=null;voiceEnabled=false;
+    voiceStream=null;voiceContext?.close();voiceContext=null;voiceAnalyser=null;speech.clear();voiceEnabled=false;
     voiceIcon.src=media[53];
     voiceButton.setAttribute('aria-label','마이크 켜기');
     voiceLevel.style.height='0%';
@@ -984,11 +1016,7 @@ import {createSettings} from './settings.js';
       if(!navigator.mediaDevices?.getUserMedia){voiceButton.title='HTTPS 또는 localhost에서 마이크를 사용할 수 있습니다.';return;}
       try{
         voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
-        const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-        voiceContext=new AudioContextClass();
-        voiceAnalyser=voiceContext.createAnalyser();voiceAnalyser.fftSize=256;
-        voiceContext.createMediaStreamSource(voiceStream).connect(voiceAnalyser);
-        voiceSamples=new Uint8Array(voiceAnalyser.fftSize);
+        voiceAnalyser=meter(voiceStream);
         for(const voice of voicePeers.values())voice.transceiver.sender.replaceTrack(voiceStream.getAudioTracks()[0]);
         await voiceContext.resume();
         voiceEnabled=true;
@@ -1215,6 +1243,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const entryGate=document.getElementById('entryGate');
   const entryCode=document.getElementById('entryCode');
   const entryError=document.getElementById('entryError');
+  const firstName=document.getElementById('firstName');
   function playMusic(){if(entryGate.hidden&&!mainMenu.classList.contains('hidden'))mainMusic.play().catch(()=>{});}
   document.getElementById('entryForm').addEventListener('submit',event=>{
     event.preventDefault();
@@ -1223,6 +1252,21 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
       entryCode.focus();
       entryCode.select();
       return;
+    }
+    if(!nicknameInput.value){
+      if(firstName.hidden){
+        entryError.textContent='';
+        entryCode.hidden=entryCode.disabled=true;
+        entryCode.labels[0].hidden=true;
+        firstName.hidden=firstName.disabled=false;
+        firstName.labels[0].hidden=false;
+        firstName.focus();
+        return;
+      }
+      const name=sanitizeNickname(firstName.value);
+      if(!name){firstName.focus();return;}
+      nicknameInput.value=nicknameInput.defaultValue=name;
+      settings.save();
     }
     entryGate.hidden=true;
     mainMenu.inert=false;
@@ -1254,11 +1298,11 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const joinDialog=document.getElementById('joinDialog'), joinForm=document.getElementById('joinPanel');
   const roomCodeInput=document.getElementById('roomCodeInput'), joinError=document.getElementById('joinError');
   const nicknameInput=document.getElementById('nicknameInput');
-  const nicknameSeeds=['유리한','구본수','이사무엘','차원대','구민재','김태율','김주혁','조현준'];
-  function randomDefaultNickname(){ return nicknameSeeds[Math.floor(Math.random()*nicknameSeeds.length)] + '똥'; }
   function sanitizeNickname(value){ return String(value||'').replace(/[\r\n\t]/g,' ').replace(/\s+/g,' ').trim().slice(0,12); }
-  function getNickname(){ const name=sanitizeNickname(nicknameInput.value); if(!name){ const fallback=randomDefaultNickname(); nicknameInput.value=fallback; return fallback; } nicknameInput.value=name; return name; }
-  nicknameInput.value=randomDefaultNickname();
+  function getNickname(){
+    nicknameInput.value=sanitizeNickname(nicknameInput.value)||nicknameInput.defaultValue;
+    nicknameInput.defaultValue=nicknameInput.value;
+  }
   const roomHud=document.getElementById('roomHud');
   const readyButton=document.getElementById('readyButton');
   const endRound=document.getElementById('endRound');
@@ -1452,6 +1496,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
 
   const stabSound=new Audio('/stab.mp3');
   const village=createVillage({
+    speech,
     stab:()=>playSound(stabSound),
     leave:leaveRoom,
     send(data){
@@ -1461,12 +1506,6 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   const settings=createSettings({
     fitVersion:shirtFitVersion,fit(){return shirtFit;},setFit(value){shirtFit=value;},
     canOpen(){return village.active||!gameActive||!inputLocked();},stop(){stopJoy();keys.clear();},closeFit:closeShirtFit,leave:leaveRoom,
-    rename(value){
-      nicknameInput.value=value;
-      const nickname=getNickname();
-      if(village.active&&multiplayer.socket?.readyState===WebSocket.OPEN)multiplayer.socket.send(JSON.stringify({type:'nickname',nickname}));
-      return nickname;
-    },
     apply(sfx,music){
       for(const sound of [pencilSound,clickSound,yaySound,walkSound,killSound,successSound,trashSound,buttonClickSound,emergencySound,reportSound,shocked1Sound,conanSound,pageFlipSound,foundSound,dingSound,dripSound,wrongSound,deathSound,mafiaSound,mafiaWinSound,innocentWinSound,grassSound,lockedSound,voteCountdown,voteCrush,voteSound,shockSound,stabSound])sound.volume=sfx;
       mainMusic.volume=music;
@@ -1610,7 +1649,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
           const audible=new Set(message.players.filter(p=>!p.dead&&!p.bot&&(me.mic||p.mic)).map(p=>p.id));
           for(const [id,peer] of voicePeers){
             if(audible.has(id))continue;
-            peer.pc.close();peer.audio.remove();voicePeers.delete(id);
+            dropVoice(id,peer);
           }
           for(const id of audible)ensureVoicePeer(id);
         }
@@ -1762,11 +1801,13 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   joinForm.addEventListener('submit',event=>{event.preventDefault();joinRoom();});
   document.getElementById('cancelJoin').addEventListener('click',()=>{joinDialog.classList.remove('open');joinDialog.setAttribute('aria-hidden','true');});
   roomCodeInput.addEventListener('input',()=>{roomCodeInput.value=roomCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
-  nicknameInput.addEventListener('blur',getNickname);
+  nicknameInput.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing)nicknameInput.blur();});
   nicknameInput.addEventListener('change',()=>{getNickname();settings.save();});
   mainMenu.addEventListener('mousemove',event=>{ if(mainMenu.classList.contains('hidden')) return; const rect=mainMenu.getBoundingClientRect(); const mx=((event.clientX-rect.left)/rect.width-.5)*2; const my=((event.clientY-rect.top)/rect.height-.5)*2; mainMenu.style.setProperty('--mx', mx.toFixed(4)); mainMenu.style.setProperty('--my', my.toFixed(4)); });
   mainMenu.addEventListener('mouseleave',()=>{ mainMenu.style.setProperty('--mx','0'); mainMenu.style.setProperty('--my','0'); });
-  document.addEventListener('dragstart',event=>{if(event.target instanceof HTMLImageElement)event.preventDefault();});
+  document.addEventListener('selectstart',event=>{
+    if(!event.target.closest?.('input,textarea,[contenteditable=true]'))event.preventDefault();
+  });
 
 
   document.getElementById('closeWardrobe').addEventListener('click',closeWardrobe);
@@ -1774,6 +1815,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
   window.addEventListener('keydown',event=>{if(event.key==='Escape'){if(!caseOverlay.hidden){closeCase();return;}if(!inspectOverlay.hidden){closeInspect();return;}if(!fitPanel.hidden){closeShirtFit();openFit.focus();return;}if(!paintOverlay.hidden){paintOverlay.hidden=true;return;}if(!emergencyAlert.hidden||emergencyTimer!==null)return;if(!emergencyPanel.hidden){if(!emergencyCall.disabled)closeEmergency();return;}if(missions.busy){missions.close();return;}if(tableOverlay.classList.contains('open')){closeTable();return;}if(settings.opened){settings.close(); return;} if(wardrobeOverlay.classList.contains('open'))closeWardrobe();}});
   applyRoomSettings(defaultRoomSettings);
   settings.load();
+  nicknameInput.defaultValue=nicknameInput.value;
   settings.apply();
   syncSettingsPermissions();
   function interact(){
