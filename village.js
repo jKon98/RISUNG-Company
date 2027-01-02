@@ -11,7 +11,7 @@ export function createVillage({send,leave,stab,speech}){
     if(stick!==null||keys.size)release();
     el(panel).showModal();
   },speech);
-  let state,code,start,toast,canTalk=false;
+  let state,code,start,toast,canTalk=false,nightIds;
   const levels={weasel:.54,builder:.23,crusade:.15,snitch:.25,chase:.62};
   const tracks=new Map();
   let audio,bus,current,volume=.55,sound=1;
@@ -102,7 +102,11 @@ export function createVillage({send,leave,stab,speech}){
     el('testPlay').hidden=home;
     if(home){
       const {doctor,random,impostor,watcher=0,illusion=0,spy=0,police=0,rogue=0}=state.settings;
-      const counts={doctor:doctor+random,impostor,watcher,illusion,spy,police,rogue,citizen:state.players.length-doctor-random-impostor-watcher-illusion-spy-police-rogue};
+      const counts={
+        doctor:doctor+random,watcher:watcher+random,illusion:illusion+random,police:police+random,
+        impostor,spy:spy+impostor,rogue:rogue+impostor,
+        citizen:state.players.length-doctor-random-impostor-watcher-illusion-spy-police-rogue
+      };
       if(counts[role]<=0)role='';
       for(const button of pick.children){
         const key=button.dataset.role;
@@ -402,7 +406,8 @@ export function createVillage({send,leave,stab,speech}){
     el('voteAddBot').hidden=!home||id!==msg.ownerId;
     el('voteAddBot').disabled=players.length>=14;
     el('voteAddBot').textContent='봇 추가 ('+players.length+'/14)';
-    const privateChat=phase==='night'&&!me.dead&&enemy(msg.role);
+    const privateChat=phase==='night'&&(me.dead||enemy(msg.role));
+    nightIds=privateChat?players.filter(p=>me.dead?p.dead:!p.dead&&msg.mates.includes(p.id)).map(p=>p.id):null;
     canTalk=home||phase==='vote'&&!me.dead||privateChat;
     el('voiceToggle').hidden=!canTalk;
     input.hidden=!home&&phase!=='vote'&&!privateChat;
@@ -478,7 +483,7 @@ export function createVillage({send,leave,stab,speech}){
     },
     get active(){return !root.hidden;},
     get canTalk(){return canTalk;},
-    hear(id){return canTalk&&(state.phase!=='night'||state.mates.includes(id));},
+    hear(id){return canTalk&&(!nightIds||nightIds.includes(id));},
     open(value){
       code=value;
       el('secret').textContent='******';

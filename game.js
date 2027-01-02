@@ -1633,7 +1633,7 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         }
         village.receive(message);
         if(typeof RTCPeerConnection!=='undefined'){
-          const audible=new Set(message.players.filter(p=>!me.dead&&!p.dead&&!p.bot&&(me.mic||p.mic)).map(p=>p.id));
+          const audible=new Set(message.players.filter(p=>!p.bot&&me.dead===p.dead&&(!me.dead||message.phase==='night')&&(me.mic||p.mic)).map(p=>p.id));
           const track=voiceStream?.getAudioTracks()[0];
           for(const [id,peer] of voicePeers){
             if(!audible.has(id)){

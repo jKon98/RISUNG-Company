@@ -34,6 +34,10 @@ function police(p){
   return p.role==='police'||p.role==='rogue';
 }
 
+function nightPeers(p,other){
+  return p.dead?other.dead:!other.dead&&enemy(p)&&enemy(other);
+}
+
 function living(room){
   return room.seats.filter(p=>!p.dead);
 }
@@ -94,7 +98,7 @@ function publish(room,only){
     const fake=p.fake&&!p.dead&&room.phase!=='end';
     const role=fake?p.fake:p.role;
     const slot=fake?p.mask:p.slot;
-    sendObject(p.socket,{...packet,id:p.id,role,slot,mates,vote:p.vote,action:p.action,lastTarget:room.phase==='night'?p.lastTarget:undefined,visit:p.visit});
+    sendObject(p.socket,{...packet,id:p.id,role,slot,mates,vote:p.vote,action:p.action,kill:p.kill,lastTarget:room.phase==='night'?p.lastTarget:undefined,visit:p.visit});
   }
 }
 
@@ -240,8 +244,9 @@ function chooseBots(room){
   const key=room.phase==='vote'?'vote':'action';
   for(const bot of alive){
     if(!bot.bot||bot[key]||key==='action'&&(bot.fake||bot.role)==='citizen')continue;
-    const targets=alive.filter(p=>p!==bot&&(key==='vote'||p.id!==bot.lastTarget)&&
-      (key==='action'&&watching(bot)||!enemy(bot)||!enemy(p)));
+    if(key==='action'&&enemy(bot))bot.kill=bot.role==='impostor'||crypto.randomInt(2)===1;
+    const targets=alive.filter(p=>p!==bot&&(key==='vote'||bot.kill||p.id!==bot.lastTarget)&&
+      (key==='action'&&!bot.kill&&watching(bot)||!enemy(bot)||!enemy(p)));
     if(targets.length)bot[key]=targets[crypto.randomInt(targets.length)].id;
   }
 }
@@ -263,7 +268,7 @@ function phase(room,name,span=0,result){
     room.mayor=undefined;
     room.places=room.run=undefined;
     room.day=0;
-    for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,exiled:undefined,role:null,fake:null,mask:null,slot:null,vote:null,action:null,lastTarget:undefined,visit:undefined});
+    for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,exiled:undefined,role:null,fake:null,mask:null,slot:null,vote:null,action:null,kill:false,lastTarget:undefined,visit:undefined});
   }
   if(name==='out'){
     room.run=undefined;
@@ -271,7 +276,7 @@ function phase(room,name,span=0,result){
     if(room.day===1)room.places=places(room.seats.length);
   }
   if(name==='vote'||name==='night'){
-    for(const p of room.seats){p.vote=null;p.action=null;}
+    for(const p of room.seats){p.vote=null;p.action=null;p.kill=false;}
     room.botTimer=setTimeout(()=>{
       chooseBots(room);
       checkTime(room);
@@ -325,13 +330,13 @@ function advance(room){
     case 'reveal':return finish(room,()=>phase(room,'in'));
     case 'in':return phase(room,'night',room.settings.night*1000);
     case 'night':{
-      const cops=alive.filter(p=>p.action&&police(p));
+      const cops=alive.filter(p=>p.action&&!p.kill&&police(p));
       const blocks=tally(cops,'action');
-      for(const p of alive)if(blocks[p.id]&&!police(p))p.action=null;
-      const killers=alive.filter(p=>p.action&&p.role==='impostor');
+      for(const p of alive)if(blocks[p.id]&&(p.kill||!police(p)))p.action=null;
+      const killers=alive.filter(p=>p.action&&p.kill);
       const attacks=tally(killers,'action');
       for(const p of alive){
-        if(attacks[p.id]&&!police(p)&&p.role!=='impostor')p.action=null;
+        if(attacks[p.id]&&!police(p)&&!p.kill)p.action=null;
       }
       const doctors=alive.filter(p=>p.action&&p.role==='doctor');
       const heals=new Set(doctors.map(p=>p.action));
@@ -339,7 +344,7 @@ function advance(room){
       const counts=tally(guests.filter(p=>p.fake!=='watcher'),'action');
       for(const p of alive){
         const job=p.fake||p.role;
-        if(p.action&&(job==='doctor'||job==='police'||job==='rogue'))p.lastTarget=p.action;
+        p.lastTarget=!p.kill&&(job==='doctor'||job==='police'||job==='rogue')?p.action:null;
         p.visit={
           count:counts[p.id]||0,
           cops:blocks[p.id]||0,
@@ -350,7 +355,7 @@ function advance(room){
         if(p.fake==='watcher'&&p.action){
           const others=alive.filter(v=>v!==p&&v.id!==p.action&&v.action!==p.action);
           p.visit.colors=others.length?[others[crypto.randomInt(others.length)].color]:[];
-        }else if(watching(p)&&p.action){
+        }else if(watching(p)&&!p.kill&&p.action){
           p.visit.colors=guests.filter(v=>v.action===p.action).map(v=>v.color);
           p.visit.patrol=blocks[p.action]||0;
         }
@@ -368,6 +373,7 @@ function advance(room){
       }
       for(const p of room.seats){
         p.action=null;
+        p.kill=false;
         p.visit=undefined;
       }
       return phase(room,'out',0,{victims});
@@ -433,18 +439,21 @@ function handleMessage(p,text){
   }
   if(msg.type==='voiceSignal'){
     const peer=players.get(msg.to);
-    if(room.phase==='night'&&(!peer||p.dead||peer.dead||!enemy(p)||!enemy(peer)))return;
-    if(peer&&!peer.bot&&peer!==p&&msg.signal)sendObject(peer.socket,{type:'voiceSignal',from:p.id,signal:msg.signal});
+    if(!peer||!!p.dead!==!!peer.dead)return;
+    if(room.phase==='night'&&!nightPeers(p,peer))return;
+    if(!peer.bot&&peer!==p&&msg.signal)sendObject(peer.socket,{type:'voiceSignal',from:p.id,signal:msg.signal});
     return;
   }
   if(msg.type==='chat'){
     const night=room.phase==='night';
-    if(night?p.dead||!enemy(p):room.phase!=='lobby'&&room.phase!=='vote')return;
+    if(!night&&room.phase!=='lobby'&&room.phase!=='vote')return;
+    if(night&&!p.dead&&!enemy(p))return;
     const body=String(msg.body||'').trim().slice(0,120);
     if(!body)return;
     const line={type:'chat',id:p.id,dead:!!p.dead,name:p.nickname,color:p.color,mayor:p.id===room.mayor,body};
     for(const peer of players.values()){
-      if(peer.bot||p.dead&&!peer.dead||night&&(peer.dead||!enemy(peer)))continue;
+      if(peer.bot||p.dead&&!peer.dead)continue;
+      if(night&&!nightPeers(p,peer))continue;
       sendObject(peer.socket,line);
     }
     return;
@@ -484,7 +493,10 @@ function handleMessage(p,text){
       p.vote=msg.id;
       checkTime(room);
     }
-    if(room.phase==='night'&&msg.type==='action'&&target&&!target.dead&&target!==p&&target.id!==p.lastTarget&&(p.fake||p.role)!=='citizen'){
+    if(room.phase==='night'&&msg.type==='action'&&target&&!target.dead&&target!==p&&(p.fake||p.role)!=='citizen'){
+      const kill=p.role==='impostor'||msg.kill===true;
+      if(kill&&!enemy(p)||!kill&&target.id===p.lastTarget)return;
+      p.kill=kill;
       p.action=target.id;
       checkTime(room,p);
     }
@@ -532,13 +544,14 @@ function handleMessage(p,text){
       if(error)return sendObject(p.socket,{type:'notice',body:error});
       room.day=0;
       room.seats=[...players.values()];
-      const pools={random:['doctor'],randomImpostor:[]};
+      const active=['doctor','watcher','police'];
+      const pools={random:[...active,'illusion'],randomImpostor:['spy','rogue']};
       room.roles=[
         ...Array(doctor).fill('doctor'),
         ...Array(illusion).fill('illusion'),
         ...Array(random).fill('random'),
         ...Array(spare).fill('citizen'),
-        ...Array(impostor).fill(pools.randomImpostor.length?'randomImpostor':'impostor'),
+        ...Array(impostor).fill('randomImpostor'),
         ...Array(watcher).fill('watcher'),
         ...Array(spy).fill('spy'),
         ...Array(police).fill('police'),
@@ -550,14 +563,29 @@ function handleMessage(p,text){
         const job=room.roles[seat.slot],pool=pools[job];
         seat.role=pool?pool[crypto.randomInt(pool.length)]:job;
       }
-      if(msg.role&&solo(room,p)){
-        const other=room.seats.find(v=>v.role===msg.role);
+      const testRole=solo(room,p)&&msg.role;
+      if(testRole){
+        let other=room.seats.find(v=>v.role===testRole);
+        if(!other){
+          const pool=testRole==='impostor'||pools.randomImpostor.includes(testRole)?'randomImpostor':'random';
+          if(testRole==='impostor'||pools[pool].includes(testRole)){
+            other=room.seats.find(v=>room.roles[v.slot]===pool);
+            if(other)other.role=testRole;
+          }
+        }
         if(other&&other!==p){
           [p.slot,other.slot]=[other.slot,p.slot];
           [p.role,other.role]=[other.role,p.role];
         }
       }
-      const options=room.seats.filter(p=>p.role==='doctor'||p.role==='watcher'||p.role==='police');
+      const options=room.seats.filter(p=>active.includes(p.role));
+      if(!options.length){
+        const seat=room.seats.find(v=>room.roles[v.slot]==='random'&&!(v===p&&testRole==='illusion'));
+        if(seat){
+          seat.role=active[crypto.randomInt(active.length)];
+          options.push(seat);
+        }
+      }
       const plain=room.seats.find(p=>p.role==='citizen');
       for(const p of room.seats){
         if(p.role!=='illusion')continue;
