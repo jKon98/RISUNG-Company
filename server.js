@@ -19,7 +19,7 @@ function sendObject(socket,value){sendFrame(socket,JSON.stringify(value));}
 function sanitizeNickname(value){const text=String(value||'').replace(/[\r\n\t]/g,' ').replace(/\s+/g,' ').trim().slice(0,12);return text||'이름없음';}
 
 function createRoom(code){
-  return {code,phase:'lobby',players:new Map(),ownerId:null,settings:{doctor:1,random:0,impostor:1,seconds:180}};
+  return {code,phase:'lobby',players:new Map(),ownerId:null,settings:{doctor:1,random:0,impostor:1,seconds:180,night:30}};
 }
 
 function living(room){
@@ -46,9 +46,8 @@ function publish(room,only){
     ...(room.phase==='end'?{role:p.role}:{})
   }));
   if(lobby&&room.places?.length!==players.length){
-    const next=places(players.length);
+    room.places=places(players.length);
     const old=room.run||{};
-    const from=[];
     room.run={};
     for(const [i,{id}] of players.entries()){
       const p=room.players.get(id);
@@ -64,17 +63,11 @@ function publish(room,only){
           }
         }
       }
-      from.push(old[id]?room.places[p.index]:next[i]);
-      p.index=i;
     }
-    if(room.places){
-      room.shift={from,next,start:Date.now()};
-      room.places=from;
-      if(!room.botTimer){
-        room.tick=Date.now();
-        room.botTimer=setTimeout(()=>run(room),40);
-      }
-    }else room.places=next;
+    if(!room.botTimer&&Object.keys(old).length){
+      room.tick=Date.now();
+      room.botTimer=setTimeout(()=>run(room),40);
+    }
   }
   const team=room.seats?.filter(p=>p.role==='impostor').map(p=>p.id);
   const packet={
@@ -153,16 +146,6 @@ function run(room){
   room.tick=now;
   const lobby=room.phase==='lobby';
   const alive=lobby?[...room.players.values()]:living(room);
-  let layout;
-  if(room.shift){
-    const {start,from,next}=room.shift;
-    const t=Math.min(1,(now-start)/530);
-    const k=t*t*(3-2*t);
-    layout=room.places=next.map(({x,y,angle},i)=>({
-      x:from[i].x*(1-k)+x*k,y:from[i].y*(1-k)+y*k,angle
-    }));
-    if(t===1)room.shift=null;
-  }
   for(const p of alive){
     if(p.dead)continue;
     const a=room.run[p.id];
@@ -192,6 +175,7 @@ function run(room){
     }
     if(a.knife&&(p.dx||p.dy)&&now-room.start-a.swing>395)a.aim=Math.atan2(p.dy,p.dx);
     const step=(a.knife?231:220)*dt;
+    const x0=a.x,y0=a.y;
     a.x+=p.dx*step;
     a.y+=p.dy*step;
     for(const house of room.places){
@@ -204,15 +188,19 @@ function run(room){
     const scale=Math.max(1,Math.hypot(a.x,a.y)/750);
     a.x/=scale;
     a.y/=scale;
+    const dx=a.x-x0,dy=a.y-y0;
+    const moving=dt&&Math.hypot(dx,dy)<=step+.001;
+    a.vx=moving?Math.round(dx/dt):0;
+    a.vy=moving?Math.round(dy/dt):0;
   }
   if(!lobby){
     const left=living(room);
     const enemies=left.filter(p=>p.role==='impostor').length;
     if(!enemies||enemies===left.length)return phase(room,'end',4500,{winner:enemies?'임포스터':'시민'});
   }
-  const frame=JSON.stringify({type:'run',run:room.run,places:layout});
+  const frame=JSON.stringify({type:'run',run:room.run});
   for(const p of room.players.values())if(!p.bot)sendFrame(p.socket,frame);
-  room.botTimer=lobby&&!room.shift&&!alive.some(p=>p.dx||p.dy)?null:setTimeout(()=>run(room),40);
+  room.botTimer=lobby&&!alive.some(p=>p.dx||p.dy)?null:setTimeout(()=>run(room),40);
 }
 
 function finish(room,next){
@@ -241,7 +229,7 @@ function chooseBots(room){
 function phase(room,name,span=0,result){
   clearTimeout(room.timer);
   clearTimeout(room.botTimer);
-  room.botTimer=room.shift=null;
+  room.botTimer=null;
   if(name==='end'&&room.run)result.at=Date.now()-room.start;
   room.phase=name;
   room.start=Date.now();
@@ -312,7 +300,7 @@ function advance(room){
       return phase(room,'reveal',3000,{id:out.id,role:out.role});
     }
     case 'reveal':return finish(room,()=>phase(room,'in'));
-    case 'in':return phase(room,'night',30000);
+    case 'in':return phase(room,'night',room.settings.night*1000);
     case 'night':{
       const counts=tally(alive,'action');
       const attacks=tally(alive.filter(p=>p.role==='impostor'),'action');
@@ -470,8 +458,8 @@ function handleMessage(p,text){
       break;
     case 'adjust':{
       const {key,step}=msg;
-      if(!['doctor','random','impostor','seconds'].includes(key)||![1,-1].includes(step))return;
-      const [min,max,delta]=key==='seconds'?[10,300,10]:key==='impostor'?[0,7,1]:[0,15,1];
+      if(!['doctor','random','impostor','seconds','night'].includes(key)||![1,-1].includes(step))return;
+      const [min,max,delta]=key==='seconds'||key==='night'?[10,300,10]:key==='impostor'?[0,7,1]:[0,15,1];
       settings[key]=Math.max(min,Math.min(max,settings[key]+step*delta));
       break;
     }
