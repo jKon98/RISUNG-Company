@@ -960,9 +960,14 @@ import {createSettings} from './settings.js';
     }else voiceLevel.style.height='0%';
     const range=phase==='match'?850:360;
     for(const [id,voice] of voicePeers){
-      const peer=remotePlayers.get(id);
-      const distance=peer?Math.hypot(player.x-peer.x,player.y-peer.y):Infinity;
-      voice.audio.volume=village.active?(village.canTalk?1:0):distance<range?Math.max(0,1-distance/range):0;
+      if(village.active){
+        const volume=village.canTalk?1:0;
+        if(voice.audio.volume!==volume)voice.audio.volume=volume;
+      }else{
+        const peer=remotePlayers.get(id);
+        const distance=peer?Math.hypot(player.x-peer.x,player.y-peer.y):Infinity;
+        voice.audio.volume=distance<range?Math.max(0,1-distance/range):0;
+      }
     }
   }
   function closeVoice(){
@@ -1591,12 +1596,14 @@ const wardrobeOverlay = document.getElementById('wardrobeOverlay');
         multiplayer.id=message.id;
         isRoomOwner=message.ownerId===message.id;
         const me=message.players.find(p=>p.id===message.id);
-        myColor=me.color;
-        try{localStorage.setItem('risungColor',String(myColor));}catch{}
+        if(myColor!==me.color){
+          myColor=me.color;
+          try{localStorage.setItem('risungColor',String(myColor));}catch{}
+        }
         if(typeof RTCPeerConnection!=='undefined'){
-          const audible=message.players.filter(p=>!p.dead).map(p=>p.id);
+          const audible=new Set(message.players.filter(p=>!p.dead&&!p.bot).map(p=>p.id));
           for(const [id,peer] of voicePeers){
-            if(audible.includes(id))continue;
+            if(audible.has(id))continue;
             peer.pc.close();peer.audio.remove();voicePeers.delete(id);
           }
           for(const id of audible)ensureVoicePeer(id);

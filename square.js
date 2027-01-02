@@ -394,7 +394,7 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
       doll.x=x;
       doll.y=y;
     }
-    simulate(engine,dolls,doll,ms,beats);
+    if(ms)simulate(engine,dolls,doll,ms,beats);
     return doll;
   }
 
@@ -490,10 +490,13 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
 
   function layout(){
     w=canvas.clientWidth;h=canvas.clientHeight;
-    dpr=Math.min(window.devicePixelRatio||1,2);
-    canvas.width=Math.round(w*dpr);
-    canvas.height=Math.round(h*dpr);
-    ctx.scale(dpr,dpr);
+    dpr=Math.min(window.devicePixelRatio||1,2,Math.max(1,Math.sqrt(2073600/(w*h))));
+    const width=Math.round(w*dpr),pixels=Math.round(h*dpr);
+    if(canvas.width!==width||canvas.height!==pixels){
+      canvas.width=width;
+      canvas.height=pixels;
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
     if(!w||!h)return;
     const n=state.players.length;
     const unit=Math.min(h,w*.68);
@@ -503,6 +506,9 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
     const rx=Math.min(w*.4,h*.59),ry=h*.31,mid=h*.5;
     center=mid;
     if(state.phase==='lobby'){
+      backdrop.width=canvas.width+2*Math.ceil(canvas.width*.12);
+      backdrop.height=canvas.height+2*Math.ceil(canvas.height*.18);
+      backdrop.x=undefined;
       seats=state.players.map((p,i)=>{
         const s=seats.find(s=>s.p.id===p.id);
         return {...s,p,index:i,rate:.00094+p.color*.000008,delay:p.color*2.37};
@@ -729,15 +735,15 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
       if(!s.p.dead)avatar(ctx,skins[s.p.color],s.cx,s.cy,height,{time:now*s.rate+s.delay});
     }
   }
-  function background(shade,pad=0){
+  function background(shade,pad=0,c=ctx){
     const scale=Math.max((w+pad)/(field.width*.962),(h+pad)/(field.height*.906),Math.min(h*.00192,w*.00119));
     const width=field.width*scale,height=field.height*scale;
     const x=w*.5-width*.481,y=center-height*.453;
-    if(shade<1)ctx.drawImage(field,x,y,width,height);
+    if(shade<1)c.drawImage(field,x,y,width,height);
     if(shade){
-      ctx.globalAlpha=shade;
-      ctx.drawImage(dusk,x,y,width,height);
-      ctx.globalAlpha=1;
+      c.globalAlpha=shade;
+      c.drawImage(dusk,x,y,width,height);
+      c.globalAlpha=1;
     }
   }
   function doorAt(ms){
@@ -964,7 +970,6 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
     const zoom=lobby?1.28:1+1.28*blend;
     const k=1-Math.exp(-dt/38);
     const ahead=Math.min(90,Math.max(0,now-(state.at??now)))/1000;
-    nearby.length=0;
     const layers=[];
     let cx=0,cy=0;
     for(const s of seats){
@@ -983,7 +988,7 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
       const age=r.down==null?-1:ms-r.down-149;
       if(age>=0){
         if(!dolls.has(p.id))stab();
-        fall(s,Math.min(2400,age));
+        fall(s,0);
       }
       s.vx=(s.vx||0)*(1-k)+vx*k;
       s.vy=(s.vy||0)*(1-k)+vy*k;
@@ -993,23 +998,59 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
       layers.push({s,x,y,r,pose,age,depth:s.ry+36});
     }
     if(lobby)layers.push({x:w/2-103*unit,y:center,depth:34});
+    else if(dolls.size){
+      let advanced=0;
+      for(const {s,age} of layers){
+        if(!(age>=0))continue;
+        const doll=dolls.get(s.p.id);
+        const before=doll.steps;
+        doll.steps+=advanced;
+        simulate(engine,dolls,doll,Math.min(2400,age));
+        advanced=doll.steps-before;
+      }
+    }
+    const left=w/2+cx*blend,top=center+cy*blend;
+    function prop(c,s,x,y,near){
+      if(s)c.drawImage(home(s.p,false,near?'white':null,0),x-size/2,y-size/2,size*352/330,size);
+      else{
+        const a=height*.85;
+        c.drawImage(near?canEdge:can,x-a*.5,y-a*.62,a,a*147/139);
+      }
+    }
+    if(lobby){
+      nearby.length=0;
+      const mx=(backdrop.width-canvas.width)/2,my=(backdrop.height-canvas.height)/2;
+      const scale=dpr*zoom;
+      if(backdrop.x===undefined||Math.abs(left-backdrop.x)*scale>mx||Math.abs(top-backdrop.y)*scale>my){
+        backdrop.x=left;
+        backdrop.y=top;
+        const b=backdrop.getContext('2d');
+        b.setTransform(scale,0,0,scale,backdrop.width/2-left*scale,backdrop.height/2-top*scale);
+        background(0,Math.max(0,1500*unit-h*(1-1/zoom)),b);
+        for(const o of layers)if(!o.r)prop(b,o.s,o.x,o.y,false);
+      }
+      ctx.save();
+      ctx.resetTransform();
+      ctx.drawImage(backdrop,(backdrop.x-left)*scale-mx,(backdrop.y-top)*scale-my);
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(w/2,center);
     ctx.scale(zoom,zoom);
-    ctx.translate(-w/2-cx*blend,-center-cy*blend);
-    background(0,lobby?Math.max(0,1500*unit-h*(1-1/zoom)):0);
-    layers.sort((a,b)=>a.depth-b.depth);
-    for(const {s,x,y,r,pose,age} of layers){
+    ctx.translate(-left,-top);
+    if(!lobby)background(0);
+    const visible=layers.filter(o=>!o.r&&!lobby||
+      Math.abs(o.x-left)<w/(2*zoom)+size&&Math.abs(o.y-top)<h/(2*zoom)+size);
+    visible.sort((a,b)=>a.depth-b.depth);
+    for(const {s,x,y,r,pose,age,depth} of visible){
       if(lobby&&!r){
-        const dx=x-w/2-cx,dy=y-center-cy;
+        const dx=x-left,dy=y-top;
         const near=Math.hypot(dx,dy)<(s?169:124)*unit;
         if(near)nearby.push({panel:s?'hall':'paintPot',x:w/2+dx*zoom,y:center+dy*zoom,r:Math.max(24,(s?size*.48:height*.39)*zoom)});
-        if(!s){
-          const a=height*.85;
-          ctx.drawImage(near?canEdge:can,x-a*.5,y-a*.62,a,a*147/139);
-          continue;
+        const pad=s?size*.56:height*.55;
+        if(near||visible.some(o=>o.r&&o.depth<depth&&Math.abs(o.x-x)<pad+size*.55&&Math.abs(o.y-y)<pad+height)){
+          prop(ctx,s,x,y,near);
         }
-        ctx.drawImage(home(s.p,false,near?'white':null,0),x-size/2,y-size/2,size*352/330,size);
         continue;
       }
       const {p}=s;
@@ -1063,7 +1104,7 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
     const {phase,span,action,votes,result}=state;
     if(state.run){
       duration=undefined;
-      badge.hidden=phase==='lobby';
+      if(badge.hidden!==(phase==='lobby'))badge.hidden=phase==='lobby';
       pursuit(elapsed+(result?.at||0),now);
       return;
     }

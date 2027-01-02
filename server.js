@@ -146,6 +146,7 @@ function run(room){
   room.tick=now;
   const lobby=room.phase==='lobby';
   const alive=lobby?[...room.players.values()]:living(room);
+  const updates=lobby?{}:room.run;
   for(const p of alive){
     if(p.dead)continue;
     const a=room.run[p.id];
@@ -189,6 +190,7 @@ function run(room){
     a.x/=scale;
     a.y/=scale;
     const dx=a.x-x0,dy=a.y-y0;
+    if(lobby&&(dx||dy||a.vx||a.vy))updates[p.id]=a;
     const moving=dt&&Math.hypot(dx,dy)<=step+.001;
     a.vx=moving?Math.round(dx/dt):0;
     a.vy=moving?Math.round(dy/dt):0;
@@ -198,8 +200,10 @@ function run(room){
     const enemies=left.filter(p=>p.role==='impostor').length;
     if(!enemies||enemies===left.length)return phase(room,'end',4500,{winner:enemies?'임포스터':'시민'});
   }
-  const frame=JSON.stringify({type:'run',run:room.run});
-  for(const p of room.players.values())if(!p.bot)sendFrame(p.socket,frame);
+  if(!lobby||Object.keys(updates).length){
+    const frame=Buffer.from(JSON.stringify({type:'run',run:updates}));
+    for(const p of room.players.values())if(!p.bot)sendFrame(p.socket,frame);
+  }
   room.botTimer=lobby&&!alive.some(p=>p.dx||p.dy)?null:setTimeout(()=>run(room),40);
 }
 
