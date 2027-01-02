@@ -24,21 +24,22 @@ function avatar(ctx,skin,x,y,h,pose){
     ctx.restore();
     return;
   }
-  const {phase=0,reach=0,weight=0,jump=0,time,dx=0,dy=0}=pose;
+  const {phase=0,reach=0,weight=0,time,dx=0,dy=0,kick=0,extend=0,guard=0,fall=0,hit=0}=pose;
   const turn=Math.abs(dx)*weight;
   const swing=Math.cos(phase*Math.PI);
   const lift=Math.sin(phase*Math.PI);
-  const fly=Math.sin(jump*Math.PI);
-  const rest=(1-weight)*(1-fly);
+  const rest=(1-weight)*(1-guard)*(1-kick);
   const breath=time*1.73;
   const sway=rest*(Math.sin(time*1.09)*3.2+Math.sin(time*.63)*1.1);
-  const waist=45+sway;
-  const hip=72+weight*(3-4*lift*lift)+rest*.8*Math.cos(time*2.18);
-  const neck=45+dx*weight*4+sway*.73+rest*Math.sin(breath-.4)*.7;
-  const top=hip-43-rest*1.65*Math.sin(breath);
-  ctx.translate(45,hip);
-  ctx.rotate(jump*Math.PI*2);
-  ctx.translate(-45,-hip);
+  const waist=45+sway+dx*extend*5;
+  const hip=72+weight*(3-4*lift*lift)+rest*.8*Math.cos(time*2.18)+guard*19;
+  const neck=45+dx*weight*4+sway*.73+rest*Math.sin(breath-.4)*.7-dx*extend*9+hit*6;
+  const top=hip-43-rest*1.65*Math.sin(breath)+guard*17+Math.abs(hit)*5;
+  if(fall){
+    ctx.translate(45-16*fall,hip-3*fall);
+    ctx.rotate(fall*1.53);
+    ctx.translate(-45,-hip);
+  }
   ctx.lineJoin='round';
   ctx.lineWidth=4.5;
   ctx.strokeStyle='#070707';
@@ -47,9 +48,17 @@ function avatar(ctx,skin,x,y,h,pose){
     const beat=(phase+(side+1)/2)%2;
     const air=Math.max(0,side*lift);
     const stride=(beat<1?1-2*beat:-side*swing)*reach;
-    const foot=45+side*(30-13*weight-13*turn)+dx*stride*weight;
-    const floor=109-weight*(air*11-dy*stride*.13)-fly*(7-side*5);
     const root=waist+side*(9-4*turn);
+    const raised=side*dx>0?kick:0;
+    const foot=45+side*(30-13*weight-13*turn-9*kick)+dx*stride*weight;
+    const floor=109-weight*(air*11-dy*stride*.13);
+    if(guard)continue;
+    if(raised){
+      const toe=foot+(45+dx*(12+42*extend)-foot)*raised;
+      const sole=floor-(32-54*dy*extend)*raised;
+      limb(ctx,root,hip,(root+toe)/2+dx*raised*(19-15*extend),(hip+sole)/2-raised*(20-16*extend),toe,sole,10);
+      continue;
+    }
     const vx=foot-root,vy=floor-hip;
     const knee=Math.sqrt(Math.max(0,21*21/(vx*vx+vy*vy)-.25))*weight*(.63*dx+side*(1-Math.abs(dx))*.24);
     limb(ctx,root,hip,root+vx*.5+vy*knee,hip+vy*.5-vx*knee,foot,floor,10);
@@ -57,23 +66,39 @@ function avatar(ctx,skin,x,y,h,pose){
   function arm(side){
     const wave=rest*.076*Math.sin(breath-.55+side*.22);
     const swingArm=swing*weight*(side*dx*.96+(1-Math.abs(dx))*.4);
-    const angle=side*(.66*weight-.63*turn+.69*rest+2.17*fly+wave)+swingArm-sway*.019;
-    const elbow=angle+weight*(.39*dx+side*.24*lift)-side*rest*(.23+.08*Math.cos(breath-.8));
+    const angle=side*(.66*weight-.63*turn+.69*rest+kick*.95+wave)+swingArm-sway*.019-dx*extend*.52;
+    const elbow=angle+side*kick*.82+weight*(.39*dx+side*.24*lift)-side*rest*(.23+.08*Math.cos(breath-.8));
     const sx=neck+side*13*(1-turn)-dx*weight*2,sy=top+8+side*(swing*weight+sway*.24);
+    if(guard){
+      const cover=guard*(1-fall*.87);
+      limb(ctx,sx,sy,sx+side*13,sy+10-28*cover,sx+side*(15-22*cover),sy+24-55*cover,6,true);
+      return;
+    }
     const mx=sx+14*Math.sin(angle),my=sy+14*Math.cos(angle);
     limb(ctx,sx,sy,mx,my,mx+14*Math.sin(elbow),my+14*Math.cos(elbow),6,true);
   }
   const near=turn<.5?0:dx<0?1:-1;
-  if(!pose.armed&&near!==-1)arm(-1);
-  if(near!==1)arm(1);
+  if(!guard&&!pose.armed&&near!==-1)arm(-1);
+  if(!guard&&near!==1)arm(1);
   ctx.beginPath();
   ctx.moveTo(waist-19+4*turn,hip);
   ctx.quadraticCurveTo(neck-16,top+9,neck-13,top-2);
   ctx.lineTo(neck+13,top-2);
   ctx.quadraticCurveTo(neck+16,top+9,waist+19-4*turn,hip);
+  if(guard){
+    ctx.quadraticCurveTo(waist,hip+14,waist-19,hip);
+    ctx.closePath();
+  }
   ctx.stroke();
   ctx.lineTo(waist,hip+6);
   ctx.fill();
+  if(guard){
+    for(const side of [-1,1]){
+      const x=waist+side*(9+guard*9);
+      const y=hip-guard*10;
+      limb(ctx,x,y,x+side*5,y+14,waist+side*(30-18*guard),109,10);
+    }
+  }
   ctx.fillRect(neck-13,top-4,26,12);
   if(near)arm(near);
   if(turn<.5){
@@ -84,21 +109,26 @@ function avatar(ctx,skin,x,y,h,pose){
       ctx.fill();
     }
   }
+  ctx.save();
   ctx.translate(neck,top+rest*.6*Math.sin(breath+.45));
   ctx.rotate(weight*(.045*swing-.055*dx)+rest*.038*Math.sin(time*1.09-.5));
   const front=1-dx*weight;
   ctx.transform(1,0,.16*front,1,2*front,0);
   if(pose.face){
     ctx.drawImage(pose.face,-21,-25);
-    ctx.restore();
-    return;
+  }else{
+    ctx.drawImage(skin.head,-21,-25);
+    const blink=time%4.37;
+    const open=blink<.19?9-8*rest*Math.sin(blink*Math.PI/.19)**2:9;
+    const look=dx*weight*4;
+    ctx.drawImage(skin.body,34,10,22,9,-11+look,-13.5-open/2,22,open);
+    ctx.drawImage(skin.body,39,20,13,7,-6+look*.8,-8,13,7);
   }
-  ctx.drawImage(skin.head,-21,-25);
-  const blink=time%4.37;
-  const open=blink<.19?9-8*rest*Math.sin(blink*Math.PI/.19)**2:9;
-  const look=dx*weight*4;
-  ctx.drawImage(skin.body,34,10,22,9,-11+look,-13.5-open/2,22,open);
-  ctx.drawImage(skin.body,39,20,13,7,-6+look*.8,-8,13,7);
+  ctx.restore();
+  if(guard){
+    arm(-1);
+    arm(1);
+  }
   ctx.restore();
 }
 
@@ -410,7 +440,7 @@ export function createSquare(canvas,badge,send,ready,stab){
       ctx.textBaseline='middle';
       ctx.fillStyle='#111';
       ctx.font='bold 36px system-ui,"Noto Sans CJK KR",sans-serif';
-      ctx.fillText(p.dead?p.nickname+'의 직업:':'당신의 직업:',0,-164,462);
+      ctx.fillText(state.phase==='intro'?'당신의 직업:':p.nickname+'의 직업:',0,-164,462);
       const pop=smooth((ms-880)/250),slide=smooth((ms-1240)/440);
       const width=42*name.length+17;
       ctx.translate(-width*.5*slide,159);
@@ -521,7 +551,7 @@ export function createSquare(canvas,badge,send,ready,stab){
       trip.walk=trip.path.at(-1).d/speed;
       trip.start=start;
       trip.enter=300+trip.walk;
-      trip.span=trip.enter*2+(trip.attack?3400:1200);
+      trip.span=trip.enter*2+(trip.attack?3400:trip.heal?1200:1700);
       start+=trip.span;
     }
     dirty=true;
@@ -784,7 +814,7 @@ export function createSquare(canvas,badge,send,ready,stab){
         actor=walkPath(path,dt/walk,local>span/2,now*.001);
         actor.alpha=from?1:smooth(dt/430);
       }
-      const close=smooth((leg-trip.enter)/(trip.attack?510:350));
+      const close=trip.attack||trip.heal?smooth((leg-trip.enter)/(trip.attack?510:350)):0;
       const zoom=1+1.12*smooth(leg/480)+1.88*close;
       const focus=actor||(dt<=0?path[0]:path.at(-1));
       const x=focus.x*(1-close)+trip.to.x*close;
@@ -794,7 +824,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     background(1);
     for(const s of seats){
       const {p,x,y}=s;
-      const door=s===trip?.from?leaving:s===trip?.to?entering:0;
+      const door=p.fallen?2:s===trip?.from?leaving:s===trip?.to?entering:0;
       ctx.drawImage(home(p,true,null,door),x-size/2,y-size/2,size*352/330,size);
       if(p.fallen)body(s);
     }
@@ -824,6 +854,55 @@ export function createSquare(canvas,badge,send,ready,stab){
     for(const {p,x,y} of seats)label(p,x,y-size*.52,size*1.25);
     ctx.restore();
   }
+  function verdict(id,ms,now){
+    const {phase,span}=state;
+    const target=seats.find(s=>s.p.id===id);
+    const crowd=seats.filter(s=>s!==target&&!s.p.dead);
+    const x=w/2,y=center+height/2;
+    function walk(s,tx,ty,travel,limit,back){
+      const d=Math.hypot(tx-s.cx,ty-s.cy);
+      const step=clamp(travel/Math.min(d/(height*.0019),limit));
+      const path=[{x:s.cx,y:s.cy,d:0},{x:tx,y:ty,d}];
+      return walkPath(path,step,back,now*s.rate+s.delay);
+    }
+    const victim=walk(target,x,y,phase==='verdict'?ms-180:span,2100,false);
+    const actors=[{...victim,p:target.p,step:1}];
+    if(phase!=='kick'){
+      for(const s of crowd){
+        actors.push({p:s.p,x:s.cx,y:s.cy,tag:s.tag,step:1,pose:{time:now*s.rate+s.delay}});
+      }
+      return actors;
+    }
+    const pose=victim.pose,skin=skins[target.p.color];
+    pose.guard=smooth((ms-950)/600);
+    pose.fall=smooth((ms-4080)/480);
+    if(pose.guard)pose.face=ms<4450?skin.hurt:skin.dead;
+    let hitSide=0;
+    const half=Math.ceil(crowd.length/2);
+    for(const [i,s] of crowd.entries()){
+      const right=i<half;
+      const count=right?half:crowd.length-half;
+      const slot=right?i:crowd.length-1-i;
+      const angle=(slot-(count-1)/2)*Math.min(.69,2.25/Math.max(1,count-1))-.24;
+      const dx=(right?-1:1)*Math.cos(angle),dy=-Math.sin(angle)*.67;
+      const r=height*(.95+count*.088);
+      const actor=walk(s,x-r*dx,y-r*dy,Math.min(ms,span-ms),1700,ms>span/2);
+      const beat=ms-1700-(i*239)%570;
+      if(beat>=0&&beat<2130){
+        const cycle=beat%710;
+        const kick=smooth(cycle/200)*(1-smooth((cycle-355)/270));
+        const extend=smooth((cycle-150)/130)*(1-smooth((cycle-320)/145));
+        const lunge=(r-height*.66)*kick;
+        actor.x+=dx*lunge;
+        actor.y+=dy*lunge;
+        Object.assign(actor.pose,{dx,dy,kick,extend});
+        hitSide+=dx*smooth((cycle-250)/55)*(1-smooth((cycle-305)/150));
+      }
+      actors.push({...actor,p:s.p,step:1,tag:s.tag});
+    }
+    pose.hit=Math.max(-1,Math.min(1,hitSide));
+    return actors;
+  }
   function draw(elapsed,now=elapsed){
     if(!loaded||!state)return;
     if(w!==canvas.clientWidth||h!==canvas.clientHeight)layout();
@@ -835,12 +914,14 @@ export function createSquare(canvas,badge,send,ready,stab){
     const scene=length?seats.find(s=>s.p.id===victims[index]):null;
     const ms=elapsed-index*length;
     const voted=phase==='reveal';
+    const kicking=phase==='kick';
+    const out=(phase==='verdict'||voted||kicking)&&result.id;
     const cardMs=scene?ms-3500:elapsed;
     let focus=cardMs>=0?scene:null;
     if(phase==='intro')focus=seats.find(s=>s.p===me);
     if(voted)focus=seats.find(s=>s.p.id===result.id);
     const show=!!scene||!!focus;
-    const hide=show||phase==='out'&&state.day===1;
+    const hide=show||kicking||phase==='out'&&state.day===1;
     if(badge.hidden!==hide)badge.hidden=hide;
     if(dirty){
       if(phase==='visit')duration=trips.length?trips.at(-1).start+trips.at(-1).span:span;
@@ -861,8 +942,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     }
     const going=phase==='in',leaving=phase==='out',night=phase==='night';
     const moving=going||leaving;
-    const eject=phase==='verdict'&&result.id;
-    const still=!night&&!moving&&!eject&&!show;
+    const still=!night&&!moving&&!out&&!show;
     if(!dirty&&(night||still)){
       if(still)idle(now);
       return;
@@ -870,25 +950,25 @@ export function createSquare(canvas,badge,send,ready,stab){
     const t=clamp(elapsed/(duration||span));
     const shade=night?1:going?t:leaving&&state.day>1?1-t:0;
     const pull=smooth((cardMs-2650)/350);
-    const blend=focus?smooth(cardMs/500)*(1-pull):0;
-    const lift=height*1.4;
-    if(focus){
-      const x=scene?scene.x+size*.26+(scene.x<w/2?1:-1)*27*height/107:focus.cx;
-      const y=scene?scene.y+size*.51+height*(.82-19/107):focus.cy-height*.5-(voted?lift:0);
+    const blend=kicking?smooth((span-elapsed)/1450):smooth(cardMs/500)*(voted?1:1-pull);
+    if(focus||kicking){
+      const x=voted||kicking?w/2:scene?scene.x+size*.26+(scene.x<w/2?1:-1)*27*height/107:focus.cx;
+      const y=voted||kicking?center:scene?scene.y+size*.51+height*(.82-19/107):focus.cy-height*.5;
       const zoom=2.4;
       ctx.save();
       ctx.translate((w/2-x*zoom)*blend,(h/2-y*zoom)*blend);
       ctx.scale(1+(zoom-1)*blend,1+(zoom-1)*blend);
     }
     background(shade);
-    const actors=[];
+    const actors=out?verdict(out,elapsed,now):[];
     let selection;
     hit=null;
     for(const s of seats){
       const {p,x,y}=s;
       const travel=going?s.walk-elapsed:elapsed-300;
       const step=moving&&!done?clamp(travel/s.walk):going?0:1;
-      const door=s===scene?doorAt(ms-300):moving&&!p.dead?doorAt(travel):0;
+      const fallen=p.fallen&&(!victims||victims.indexOf(p.id)<index);
+      const door=s===scene?doorAt(Math.min(ms-300,0)):fallen?2:moving&&!p.dead?doorAt(travel):0;
       const chosen=night?action===p.id:state.vote===p.id;
       const edge=target(p)?(chosen?'#ff3e47':'#4bff4e'):null;
       if(shade<1)ctx.drawImage(home(p,false,edge,door),x-size/2,y-size/2,size*352/330,size);
@@ -897,11 +977,11 @@ export function createSquare(canvas,badge,send,ready,stab){
         ctx.drawImage(home(p,true,edge,door),x-size/2,y-size/2,size*352/330,size);
         ctx.globalAlpha=1;
       }
-      if(p.dead||p.id===eject||night||going&&step===0){
+      if(p.dead||p.id===out||night||going&&step===0){
         label(p,x,y-size*.52,size*1.25,skins[p.color].face);
       }
-      if(p.dead&&!(voted&&s===focus)){
-        if(p.fallen&&(!victims||victims.indexOf(p.id)<index))body(s);
+      if(p.dead&&p.id!==out){
+        if(fallen)body(s);
         continue;
       }
       if(phase==='vote'||phase==='verdict'){
@@ -917,25 +997,25 @@ export function createSquare(canvas,badge,send,ready,stab){
         if(chosen)ability(x,y-size*.215,Math.max(25,size*.365));
       }else if(still){
         label(p,s.tag,s.cy-height-font*.68,nameWidth);
-      }else if(step>0){
-        const jump=eject===p.id?clamp((t-.19)/.66):voted&&s===focus?1:0;
-        const actor=walkPath(s.path,step,going,now*s.rate+s.delay);
-        actor.pose.jump=jump;
-        if(voted&&s===focus)actor.pose.face=skins[p.color].dead;
-        actors.push({...actor,p,jump,step,tag:s.tag});
+      }else if(step>0&&!out){
+        const time=now*s.rate+s.delay;
+        const actor=walkPath(s.path,step,going,time);
+        actors.push({...actor,p,step,tag:s.tag});
       }
       if(menu===p.id&&target(p))selection=s;
     }
     actors.sort((a,b)=>Number(a.p===focus?.p)-Number(b.p===focus?.p)||a.y-b.y);
     for(const a of actors){
-      const {x,y,jump,p,step}=a;
+      const {x,y,p,step}=a;
       const front=p===focus?.p;
-      const py=y-lift*jump*jump-(voted&&front?h*1.27*pull:0);
       if(front)reveal(focus,cardMs,1-pull);
-      avatar(ctx,skins[p.color],x,py,height,a.pose);
-      if(step>.77&&p.id!==eject&&!p.dead){
-        if(front)ctx.globalAlpha=1-blend;
-        label(p,step===1?a.tag:x,py-height-font*.68,nameWidth);
+      if(kicking&&p.id===out)ctx.globalAlpha=1-smooth((elapsed-4890)/390);
+      avatar(ctx,skins[p.color],x,y,height,a.pose);
+      ctx.globalAlpha=1;
+      if(step>.77&&p.id!==out){
+        if(kicking)ctx.globalAlpha=1-smooth(Math.min(elapsed,span-elapsed)/360);
+        else if(front)ctx.globalAlpha=1-blend;
+        label(p,step===1?a.tag:x,y-height-font*.68,nameWidth);
         ctx.globalAlpha=1;
       }
     }
@@ -943,7 +1023,7 @@ export function createSquare(canvas,badge,send,ready,stab){
       if(focus)reveal(scene,cardMs,1-pull);
       body(scene,ms);
     }
-    if(focus)ctx.restore();
+    if(focus||kicking)ctx.restore();
     if(selection)panel(selection,night);
     if(still)idle(now);
     dirty=false;

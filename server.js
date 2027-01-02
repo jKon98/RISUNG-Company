@@ -134,14 +134,16 @@ function advance(room){
     case 'verdict':{
       const out=alive.find(p=>p.id===room.result.id);
       if(!out)return finish(room,()=>phase(room,'in'));
-      out.dead=true;
       return phase(room,'reveal',3000,{id:out.id,role:out.role});
     }
-    case 'reveal':return finish(room,()=>phase(room,'in'));
+    case 'reveal':return phase(room,'kick',6300,room.result);
+    case 'kick':{
+      room.seats.find(p=>p.id===room.result.id).dead=true;
+      return finish(room,()=>phase(room,'in'));
+    }
     case 'in':return phase(room,'night',30000);
     case 'night':{
       const counts=tally(alive,'action');
-      if(!Object.keys(counts).length)return phase(room,'out');
       const attacks=tally(alive.filter(p=>p.role==='impostor'),'action');
       for(const p of alive){
         p.visit={
@@ -150,7 +152,7 @@ function advance(room){
           saved:p.role==='doctor'&&!!attacks[p.action]
         };
       }
-      return phase(room,'visit',4000);
+      return phase(room,'visit',Object.keys(counts).length?4000:500);
     }
     case 'visit':{
       const victims=[];
@@ -190,7 +192,7 @@ function removeClient(client){
     if(p.vote===client.id)p.vote=null;
     if(p.action===client.id)p.action=null;
   }
-  if(['end','verdict','reveal','dawn'].includes(room.phase))return publish(room);
+  if(['end','verdict','reveal','kick','dawn'].includes(room.phase))return publish(room);
   room.waiting?.delete(client);
   finish(room,()=>{
     if(room.waiting?.size===0)return advance(room);
