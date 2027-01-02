@@ -18,29 +18,58 @@
   </form>
 </div>
 <section id="village" hidden>
-  <dialog id="hall" aria-label="로비">
-    <header>
-      <strong>로비</strong>
-      <div class="duration">투표
-        <button class="host" data-key="seconds" data-step="-1" aria-label="투표 시간 줄이기">−</button>
-        <b id="seconds"></b>
-        <button class="host" data-key="seconds" data-step="1" aria-label="투표 시간 늘리기">+</button>
-      </div>
-      <span>밤 30초</span>
-      <button id="closeHall" aria-label="닫기">×</button>
-    </header>
-    <section>
-      <h2>플레이어 <b id="guestCount"></b><button class="host" data-do="addBot">＋ 봇 추가</button></h2>
+  <dialog id="hall" aria-label="게임 설정">
+    <section class="players">
+      <h2>
+        <svg viewBox="0 0 28 24" fill="currentColor" aria-hidden="true">
+          <circle cx="10" cy="7" r="5"/><path d="M1 20c0-9 18-9 18 0v2H1zM17 4a4.4 4.4 0 1 1 0 7q2-3.5 0-7M18 14q9-1 9 6v2h-6q.5-5-3-8"/>
+        </svg>
+        플레이어 <b id="guestCount"></b>
+      </h2>
       <div id="guests"></div>
-    </section>
-    <section>
-      <h2>역할 <b id="roleTotal"></b><button class="host" data-do="auto">자동 배정</button></h2>
-      <div id="jobs">
-        <div id="available"></div>
-        <div id="roster"></div>
+      <div class="actions">
+        <button id="exitHall">퇴장</button>
+        <button class="host" data-do="addBot">＋ 봇 추가</button>
       </div>
     </section>
-    <button id="exitHall">퇴장</button>
+    <section class="rules">
+      <header>
+        <h2>게임 설정</h2>
+        <button class="host" data-do="auto">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 6h3c6 0 7 12 13 12h3m-3-3 3 3-3 3M2 18h3c2 0 3-1 4-3m5-6q2-3 4-3h3m-3-3 3 3-3 3"/>
+          </svg>
+          자동 배정
+        </button>
+        <button id="closeHall" aria-label="닫기">×</button>
+      </header>
+      <div id="jobs">
+        <section class="team">
+          <h3>시민</h3>
+          <div id="available"></div>
+          <div id="randomJob"></div>
+        </section>
+        <section class="team enemy">
+          <h3>임포스터</h3>
+          <div id="enemyJob"></div>
+        </section>
+        <div class="timing">
+          <div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/>
+            </svg>
+            투표 시간
+            <button class="host minus" data-key="seconds" data-step="-1" aria-label="투표 시간 줄이기">−</button>
+            <b id="seconds"></b>
+            <button class="host plus" data-key="seconds" data-step="1" aria-label="투표 시간 늘리기">+</button>
+          </div>
+          <div>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.7 14A10 10 0 1 1 10 2.3 9.1 9.1 0 0 0 21.7 14"/></svg>
+            밤 <b>30초</b>
+          </div>
+        </div>
+      </div>
+    </section>
   </dialog>
   <dialog id="paintPot" aria-label="색상">
     <header><strong>색상</strong><button id="closePot" aria-label="닫기">×</button></header>

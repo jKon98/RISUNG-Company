@@ -1002,9 +1002,9 @@ export function createSquare(canvas,badge,send,ready,stab,punch,open){
       if(lobby&&!r){
         const dx=x-w/2-cx,dy=y-center-cy;
         const near=Math.hypot(dx,dy)<(s?169:124)*unit;
-        if(near)nearby.push({panel:s?'hall':'paintPot',x:w/2+dx*zoom,y:center+dy*zoom,r:Math.max(24,(s?size*.48:height*.55)*zoom)});
+        if(near)nearby.push({panel:s?'hall':'paintPot',x:w/2+dx*zoom,y:center+dy*zoom,r:Math.max(24,(s?size*.48:height*.39)*zoom)});
         if(!s){
-          const a=height*1.21;
+          const a=height*.85;
           ctx.drawImage(near?canEdge:can,x-a*.5,y-a*.62,a,a*147/139);
           continue;
         }

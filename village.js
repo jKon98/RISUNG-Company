@@ -154,36 +154,33 @@ export function createVillage({send,leave,stab}){
       const name=document.createElement('span');
       name.textContent=p.nickname;
       row.append(icon,name);
-      if(p.id===state.ownerId)row.insertAdjacentHTML('beforeend','<svg viewBox="0 0 40 34" aria-label="방장"><path d="M3 8L13 13 20 2 28 13 38 7 34 30H8Z" stroke="#271d20" stroke-width="3" fill="#ffce13" stroke-linejoin="round"/></svg>');
+      if(p.id===state.ownerId)row.insertAdjacentHTML('beforeend','<img src="/crown.png" alt="방장">');
       if(p.bot&&state.ownerId===state.id)row.insertAdjacentHTML('beforeend','<button data-remove="'+p.id+'" aria-label="봇 제거">−</button>');
       box.append(row);
     }
   }
-  function card(key,count){
-    if(count===0)return '';
-    const add=count===undefined;
-    const enemy=key==='impostor';
-    const name=key==='doctor'?'의사':'무작위';
-    const amount=count>1?' <b>x'+count+'</b>':'';
-    const title=key==='doctor'?name:(enemy?'임포스터':'시민')+' 무작위';
-    return '<div class="card '+(enemy?'enemy':'')+'">'+
-      '<i><i class="symbol '+(key==='doctor'?'doctor':'impostor')+'"></i></i><span>'+name+amount+'</span>'+
-      '<button class="host '+(add?'plus':'minus')+'" data-key="'+key+'" data-step="'+(add?1:-1)+'" aria-label="'+title+(add?' 추가':' 제거')+'">'+(add?'+':'−')+'</button></div>';
+  function card(key,name){
+    const title=key==='doctor'?name:(key==='impostor'?'임포스터':'시민')+' '+name;
+    return '<i class="symbol '+key+'"></i><span>'+name+'</span>'+
+      '<button class="host minus" data-key="'+key+'" data-step="-1" aria-label="'+title+' 제거">−</button>'+
+      '<b id="'+key+'Count"></b>'+
+      '<button class="host plus" data-key="'+key+'" data-step="1" aria-label="'+title+' 추가">+</button>';
   }
-  el('available').innerHTML=card('doctor');
+  el('available').innerHTML=card('doctor','의사');
+  el('randomJob').innerHTML=card('random','무작위');
+  el('enemyJob').innerHTML=card('impostor','무작위');
   function lobby(){
     const {players,settings,id,ownerId}=state;
-    const {doctor,random,impostor,seconds}=settings;
-    el('guestCount').textContent=players.length;
-    el('roleTotal').textContent=doctor+random+impostor;
-    el('seconds').textContent=seconds+'초';
+    el('guestCount').textContent=players.length+' / 16';
+    for(const key of ['doctor','random','impostor'])el(key+'Count').textContent='×'+settings[key];
+    el('seconds').textContent=settings.seconds+'초';
     guests();
-    el('roster').innerHTML='<div class="strip"><b>'+(doctor+random)+'</b>시민<button class="host" data-key="random" data-step="1" aria-label="시민 무작위 추가">+</button></div>'+
-      card('doctor',doctor)+card('random',random)+
-      '<div class="strip enemy"><b>'+impostor+'</b>임포스터<button class="host" data-key="impostor" data-step="1" aria-label="임포스터 무작위 추가">+</button></div>'+
-      card('impostor',impostor);
     for(const button of hall.querySelectorAll('.host')){
-      button.disabled=ownerId!==id||button.dataset.do==='addBot'&&players.length===16;
+      const {key,step,do:action}=button.dataset;
+      const min=key==='seconds'?10:0;
+      const max=key==='seconds'?300:key==='impostor'?7:15;
+      button.disabled=ownerId!==id||action==='addBot'&&players.length===16||
+        step==='-1'&&settings[key]<=min||step==='1'&&settings[key]>=max;
     }
     const box=el('swatches');
     box.replaceChildren();
