@@ -24,22 +24,17 @@ function avatar(ctx,skin,x,y,h,pose){
     ctx.restore();
     return;
   }
-  const {phase=0,reach=0,weight=0,time,dx=0,dy=0,kick=0,extend=0,guard=0,fall=0,hit=0}=pose;
+  const {phase=0,reach=0,weight=0,time,dx=0,dy=0,kick=0,extend=0,toeX=0,toeY=0}=pose;
   const turn=Math.abs(dx)*weight;
   const swing=Math.cos(phase*Math.PI);
   const lift=Math.sin(phase*Math.PI);
-  const rest=(1-weight)*(1-guard)*(1-kick);
+  const rest=(1-weight)*(1-kick);
   const breath=time*1.73;
   const sway=rest*(Math.sin(time*1.09)*3.2+Math.sin(time*.63)*1.1);
   const waist=45+sway+dx*extend*5;
-  const hip=72+weight*(3-4*lift*lift)+rest*.8*Math.cos(time*2.18)+guard*19;
-  const neck=45+dx*weight*4+sway*.73+rest*Math.sin(breath-.4)*.7-dx*extend*9+hit*6;
-  const top=hip-43-rest*1.65*Math.sin(breath)+guard*17+Math.abs(hit)*5;
-  if(fall){
-    ctx.translate(45-16*fall,hip-3*fall);
-    ctx.rotate(fall*1.53);
-    ctx.translate(-45,-hip);
-  }
+  const hip=72+weight*(3-4*lift*lift)+rest*.8*Math.cos(time*2.18);
+  const neck=45+dx*weight*4+sway*.73+rest*Math.sin(breath-.4)*.7-dx*extend*9;
+  const top=hip-43-rest*1.65*Math.sin(breath);
   ctx.lineJoin='round';
   ctx.lineWidth=4.5;
   ctx.strokeStyle='#070707';
@@ -49,14 +44,15 @@ function avatar(ctx,skin,x,y,h,pose){
     const air=Math.max(0,side*lift);
     const stride=(beat<1?1-2*beat:-side*swing)*reach;
     const root=waist+side*(9-4*turn);
-    const raised=side*dx>0?kick:0;
+    const raised=side*(toeX-45)>0?kick:0;
     const foot=45+side*(30-13*weight-13*turn-9*kick)+dx*stride*weight;
     const floor=109-weight*(air*11-dy*stride*.13);
-    if(guard)continue;
     if(raised){
-      const toe=foot+(45+dx*(12+42*extend)-foot)*raised;
-      const sole=floor-(32-54*dy*extend)*raised;
-      limb(ctx,root,hip,(root+toe)/2+dx*raised*(19-15*extend),(hip+sole)/2-raised*(20-16*extend),toe,sole,10);
+      const kneeX=root+dx*raised*25+side*5;
+      const kneeY=hip+18-raised*26;
+      const toe=foot+(root+dx*6-foot)*raised;
+      const sole=floor-15*raised;
+      limb(ctx,root,hip,kneeX,kneeY,toe+(toeX-toe)*extend,sole+(toeY-sole)*extend,10);
       continue;
     }
     const vx=foot-root,vy=floor-hip;
@@ -69,36 +65,20 @@ function avatar(ctx,skin,x,y,h,pose){
     const angle=side*(.66*weight-.63*turn+.69*rest+kick*.95+wave)+swingArm-sway*.019-dx*extend*.52;
     const elbow=angle+side*kick*.82+weight*(.39*dx+side*.24*lift)-side*rest*(.23+.08*Math.cos(breath-.8));
     const sx=neck+side*13*(1-turn)-dx*weight*2,sy=top+8+side*(swing*weight+sway*.24);
-    if(guard){
-      const cover=guard*(1-fall*.87);
-      limb(ctx,sx,sy,sx+side*13,sy+10-28*cover,sx+side*(15-22*cover),sy+24-55*cover,6,true);
-      return;
-    }
     const mx=sx+14*Math.sin(angle),my=sy+14*Math.cos(angle);
     limb(ctx,sx,sy,mx,my,mx+14*Math.sin(elbow),my+14*Math.cos(elbow),6,true);
   }
   const near=turn<.5?0:dx<0?1:-1;
-  if(!guard&&!pose.armed&&near!==-1)arm(-1);
-  if(!guard&&near!==1)arm(1);
+  if(!pose.armed&&near!==-1)arm(-1);
+  if(near!==1)arm(1);
   ctx.beginPath();
   ctx.moveTo(waist-19+4*turn,hip);
   ctx.quadraticCurveTo(neck-16,top+9,neck-13,top-2);
   ctx.lineTo(neck+13,top-2);
   ctx.quadraticCurveTo(neck+16,top+9,waist+19-4*turn,hip);
-  if(guard){
-    ctx.quadraticCurveTo(waist,hip+14,waist-19,hip);
-    ctx.closePath();
-  }
   ctx.stroke();
   ctx.lineTo(waist,hip+6);
   ctx.fill();
-  if(guard){
-    for(const side of [-1,1]){
-      const x=waist+side*(9+guard*9);
-      const y=hip-guard*10;
-      limb(ctx,x,y,x+side*5,y+14,waist+side*(30-18*guard),109,10);
-    }
-  }
   ctx.fillRect(neck-13,top-4,26,12);
   if(near)arm(near);
   if(turn<.5){
@@ -109,7 +89,6 @@ function avatar(ctx,skin,x,y,h,pose){
       ctx.fill();
     }
   }
-  ctx.save();
   ctx.translate(neck,top+rest*.6*Math.sin(breath+.45));
   ctx.rotate(weight*(.045*swing-.055*dx)+rest*.038*Math.sin(time*1.09-.5));
   const front=1-dx*weight;
@@ -123,11 +102,6 @@ function avatar(ctx,skin,x,y,h,pose){
     const look=dx*weight*4;
     ctx.drawImage(skin.body,34,10,22,9,-11+look,-13.5-open/2,22,open);
     ctx.drawImage(skin.body,39,20,13,7,-6+look*.8,-8,13,7);
-  }
-  ctx.restore();
-  if(guard){
-    arm(-1);
-    arm(1);
   }
   ctx.restore();
 }
@@ -199,22 +173,22 @@ function routes(seats,size,height,trips=[]){
   }
 }
 
-function ragdoll(){
-  const {Engine,Bodies,Body,Constraint,Composite}=Matter;
-  const engine=Engine.create({constraintIterations:5,positionIterations:8});
+function ragdoll(engine,x,y,color,dir){
+  const {Bodies,Body,Constraint,Composite}=Matter;
   const parts=[];
-  function part(x,y,w,h,angle=0){
-    const b=Bodies.rectangle(x,y,w,h,{
-      angle,friction:0.62,frictionAir:.02,restitution:.12,
-      chamfer:{radius:Math.min(4,h*.4)},collisionFilter:{group:-1,category:1,mask:1}
+  const category=1<<(color+1);
+  function part(px,py,w,h,angle=0){
+    const b=Bodies.rectangle(x+px,y+py,w,h,{
+      angle,friction:.62,frictionAir:.02,restitution:.12,
+      chamfer:{radius:Math.min(4,h*.4)},collisionFilter:{group:-color-1,category}
     });
     parts.push(b);
     return b;
   }
-  function pin(a,b,x,y){
+  function pin(a,b,px,py){
     const joint=Constraint.create({
-      bodyA:a,pointA:{x:x-a.position.x,y:y-a.position.y},
-      bodyB:b,pointB:{x:x-b.position.x,y:y-b.position.y},
+      bodyA:a,pointA:{x:x+px-a.position.x,y:y+py-a.position.y},
+      bodyB:b,pointB:{x:x+px-b.position.x,y:y+py-b.position.y},
       length:0,stiffness:.9,damping:.2
     });
     parts.push(joint);
@@ -234,14 +208,38 @@ function ragdoll(){
     arms.push(chain(side*12,-74,side*21,-63,side*28,-51,10));
     legs.push(chain(side*10,-38,side*19,-21,side*28,-3,14));
   }
-  parts.push(Bodies.rectangle(0,25,600,50,{isStatic:true,friction:.95}));
-  Composite.add(engine.world,parts);
-  Body.setVelocity(head,{x:2,y:.38});
-  Body.setVelocity(torso,{x:1.7,y:.5});
+  parts.push(Bodies.rectangle(x,y+25,2000,50,{isStatic:true,friction:.95,collisionFilter:{mask:category}}));
+  const group=Composite.create();
+  Composite.add(group,parts);
+  Composite.add(engine.world,group);
+  Body.setVelocity(head,{x:2*dir,y:.38});
+  Body.setVelocity(torso,{x:1.7*dir,y:.5});
+  const doll={head,torso,arms,legs,group,x,y,steps:0,next:0,hit:false};
+  Matter.Events.on(engine,'collisionStart',event=>{
+    if(event.pairs.some(pair=>pair.bodyA===head||pair.bodyB===head))doll.hit=true;
+  });
+  return doll;
+}
+
+function strikes(count){
+  const length=Math.max(7,count);
+  return Array.from({length},(_,i)=>i?650+1500*(i-1)/(length-2):0);
+}
+
+function simulate(engine,dolls,doll,ms,beats=[]){
   const step=1000/120;
-  const doll={head,torso,arms,legs,hit:false,advance(ms){
-    const time=Math.min(2400,ms);
-    while(engine.timing.timestamp+step<=time){
+  const end=Math.floor(ms/step);
+  while(doll.steps<end){
+    doll.steps++;
+    if(doll.next<beats.length&&doll.steps*step>=beats[doll.next]){
+      const i=doll.next++,dir=i%2?1:-1;
+      const {head,torso}=doll;
+      const lift=Math.min(3.6,20/(beats.length-2));
+      Matter.Body.setVelocity(torso,{x:dir*(i?1.8:1.2),y:i?-lift:0});
+      Matter.Body.setVelocity(head,{x:dir*(i?1.3:2.4),y:i?-lift*.6:0});
+      Matter.Body.setAngularVelocity(torso,dir*(i?.048:.22));
+    }
+    for(const {head,torso,arms,legs} of dolls.values()){
       const angle=head.angle-torso.angle;
       head.torque-=angle*.045+head.angularVelocity*.12;
       for(const {upper,lower,rest} of legs){
@@ -256,13 +254,9 @@ function ragdoll(){
         upper.torque-=0.0008*(upper.angle-torso.angle-rest);
         lower.torque-=0.001*(lower.angle-upper.angle);
       }
-      Engine.update(engine,step);
     }
-  }};
-  Matter.Events.on(engine,"collisionStart",event=>{
-    if(event.pairs.some(pair=>pair.bodyA===head||pair.bodyB===head))doll.hit=true;
-  });
-  return doll;
+    Matter.Engine.update(engine,step);
+  }
 }
 
 export function createSquare(canvas,badge,send,ready,stab){
@@ -275,7 +269,7 @@ export function createSquare(canvas,badge,send,ready,stab){
   const field=new Image();
   const dusk=document.createElement('canvas');
   field.src='/field.webp';
-  let duration,center,done=false,struck=-1;
+  let engine,duration,center,done=false,struck=-1;
   const houses=new Image(),sheet=new Image(),actions=new Image(),icons=new Image();
   let state,me,seats=[],trips=[],menu,hit,w,h,size,height,font,nameWidth,dpr,dirty=true,loaded=false;
   houses.src='/houses.webp';sheet.src='/villager.webp';actions.src='/action.webp';
@@ -371,6 +365,28 @@ export function createSquare(canvas,badge,send,ready,stab){
     });
   }
 
+  function fall(s,ms=2400,beats){
+    const {p}=s;
+    let doll=dolls.get(p.id);
+    if(p.exiled){
+      ms=4340;
+      beats=strikes(seats.filter(seat=>!seat.p.dead).length);
+    }
+    const x=beats?0:(s.x+size*.26-w/2)*107/height;
+    const y=beats?53.5:(s.y+size*.51-center)*107/height+107*.82;
+    if(!doll){
+      if(!engine)engine=Matter.Engine.create({constraintIterations:5,positionIterations:8});
+      doll=ragdoll(engine,x,y,p.color,x<0?1:-1);
+      dolls.set(p.id,doll);
+    }else if(x!==doll.x||y!==doll.y){
+      Matter.Composite.translate(doll.group,{x:x-doll.x,y:y-doll.y});
+      doll.x=x;
+      doll.y=y;
+    }
+    simulate(engine,dolls,doll,ms,beats);
+    return doll;
+  }
+
   function body(s,ms=3500){
     if(ms<300)return;
     const {p}=s,skin=skins[p.color];
@@ -383,14 +399,11 @@ export function createSquare(canvas,badge,send,ready,stab){
       });
       return;
     }
-    if(!dolls.has(p.id))dolls.set(p.id,ragdoll());
-    const doll=dolls.get(p.id);
-    doll.advance(ms-1100);
+    const doll=dolls.get(p.id)||fall(s);
     const {torso,head,arms,legs}=doll;
-    const dir=s.x<w/2?1:-1;
     ctx.save();
-    ctx.translate(x,y);
-    ctx.scale(dir*height/107,height/107);
+    ctx.translate(w/2,center);
+    ctx.scale(height/107,height/107);
     ctx.fillStyle=skin.color;
     ctx.strokeStyle='#070707';
     ctx.lineWidth=4.5;
@@ -416,7 +429,8 @@ export function createSquare(canvas,badge,send,ready,stab){
     draw(arms[0],true);
     ctx.translate(head.position.x,head.position.y);
     ctx.rotate(head.angle);
-    ctx.drawImage(doll.hit?skin.dead:skin.hurt,-21,-13);
+    const dead=doll.next?doll.steps>=300:doll.hit;
+    ctx.drawImage(dead?skin.dead:skin.hurt,-21,-13);
     ctx.restore();
   }
 
@@ -505,6 +519,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     backdrop.width=Math.ceil((innerX*2+height*.9)*dpr)+2;
     backdrop.height=Math.ceil((innerY*2+height*1.3)*dpr)+2;
     for(const s of seats){
+      if(s.p.fallen&&dolls.has(s.p.id))fall(s,0);
       s.rate=.00094+s.p.color*.000008;
       s.delay=s.p.color*2.37;
       s.cx=w*.5+innerX*Math.cos(s.angle);
@@ -826,7 +841,7 @@ export function createSquare(canvas,badge,send,ready,stab){
       const {p,x,y}=s;
       const door=p.fallen?2:s===trip?.from?leaving:s===trip?.to?entering:0;
       ctx.drawImage(home(p,true,null,door),x-size/2,y-size/2,size*352/330,size);
-      if(p.fallen)body(s);
+      if(p.fallen||p.exiled)body(s);
     }
     if(trip?.attack&&inside>=0&&inside<3400)attack(trip,inside);
     if(actor){
@@ -865,19 +880,20 @@ export function createSquare(canvas,badge,send,ready,stab){
       const path=[{x:s.cx,y:s.cy,d:0},{x:tx,y:ty,d}];
       return walkPath(path,step,back,now*s.rate+s.delay);
     }
-    const victim=walk(target,x,y,phase==='verdict'?ms-180:span,2100,false);
-    const actors=[{...victim,p:target.p,step:1}];
-    if(phase!=='kick'){
+    const actors=[];
+    if(phase==='verdict'){
+      const victim=walk(target,x,y,ms-180,2100,false);
+      actors.push({...victim,p:target.p,step:1});
       for(const s of crowd){
         actors.push({p:s.p,x:s.cx,y:s.cy,tag:s.tag,step:1,pose:{time:now*s.rate+s.delay}});
       }
       return actors;
     }
-    const pose=victim.pose,skin=skins[target.p.color];
-    pose.guard=smooth((ms-950)/600);
-    pose.fall=smooth((ms-4080)/480);
-    if(pose.guard)pose.face=ms<4450?skin.hurt:skin.dead;
-    let hitSide=0;
+    const age=Math.min(ms,span)-1960;
+    const beats=strikes(crowd.length);
+    const doll=age>=0?fall(target,age,beats):null;
+    if(doll)actors.push({p:target.p,doll:target,y:center+doll.torso.position.y*height/107});
+    else actors.push({p:target.p,x,y,pose:{time:now*target.rate+target.delay}});
     const half=Math.ceil(crowd.length/2);
     for(const [i,s] of crowd.entries()){
       const right=i<half;
@@ -886,21 +902,29 @@ export function createSquare(canvas,badge,send,ready,stab){
       const angle=(slot-(count-1)/2)*Math.min(.69,2.25/Math.max(1,count-1))-.24;
       const dx=(right?-1:1)*Math.cos(angle),dy=-Math.sin(angle)*.67;
       const r=height*(.95+count*.088);
-      const actor=walk(s,x-r*dx,y-r*dy,Math.min(ms,span-ms),1700,ms>span/2);
-      const beat=ms-1700-(i*239)%570;
-      if(beat>=0&&beat<2130){
-        const cycle=beat%710;
-        const kick=smooth(cycle/200)*(1-smooth((cycle-355)/270));
-        const extend=smooth((cycle-150)/130)*(1-smooth((cycle-320)/145));
-        const lunge=(r-height*.66)*kick;
-        actor.x+=dx*lunge;
-        actor.y+=dy*lunge;
-        Object.assign(actor.pose,{dx,dy,kick,extend});
-        hitSide+=dx*smooth((cycle-250)/55)*(1-smooth((cycle-305)/150));
+      let actor=walk(s,x-r*dx,y-r*dy,Math.min(ms,span-ms),1700,ms>span/2);
+      for(let j=right?0:1;j<beats.length;j+=2){
+        if((Math.floor(count/2)+(j>>1))%count!==slot)continue;
+        const t=age-beats[j];
+        if(t< -285||t>285)continue;
+        const kick=smooth((t+195)/125)*(1-smooth((t-70)/125));
+        const extend=smooth((t+105)/105)*(1-smooth((t-28)/112));
+        const tx=doll?doll.torso.position.x:0;
+        const ty=doll?doll.torso.position.y:-4.5;
+        const dir=right?-1:1;
+        const ax=x+(tx-dir*71)*height/107;
+        const ay=y+(Math.min(0,ty)-dy*27)*height/107;
+        const d=Math.hypot(ax-actor.x,ay-actor.y);
+        const u=smooth((285-Math.abs(t))/210);
+        actor=walkPath([{x:actor.x,y:actor.y,d:0},{x:ax,y:ay,d}],u,t>0,actor.pose.time);
+        const toeX=45+dir*59;
+        const toeY=111+(center-actor.y)*107/height+ty;
+        actor.pose.weight=(actor.pose.weight||0)*(1-kick);
+        actor.pose.dx=(actor.pose.dx||0)*(1-kick)+dir*kick;
+        Object.assign(actor.pose,{kick,extend,toeX,toeY});
       }
       actors.push({...actor,p:s.p,step:1,tag:s.tag});
     }
-    pose.hit=Math.max(-1,Math.min(1,hitSide));
     return actors;
   }
   function draw(elapsed,now=elapsed){
@@ -915,7 +939,7 @@ export function createSquare(canvas,badge,send,ready,stab){
     const ms=elapsed-index*length;
     const voted=phase==='reveal';
     const kicking=phase==='kick';
-    const out=(phase==='verdict'||voted||kicking)&&result.id;
+    const out=(phase==='verdict'||kicking)&&result.id;
     const cardMs=scene?ms-3500:elapsed;
     let focus=cardMs>=0?scene:null;
     if(phase==='intro')focus=seats.find(s=>s.p===me);
@@ -949,18 +973,28 @@ export function createSquare(canvas,badge,send,ready,stab){
     }
     const t=clamp(elapsed/(duration||span));
     const shade=night?1:going?t:leaving&&state.day>1?1-t:0;
+    if(scene&&ms>=1100)fall(scene,Math.min(2400,ms-1100));
+    const actors=out?verdict(out,elapsed,now):[];
+    if(voted&&dirty)fall(focus);
     const pull=smooth((cardMs-2650)/350);
-    const blend=kicking?smooth((span-elapsed)/1450):smooth(cardMs/500)*(voted?1:1-pull);
+    const blend=kicking?smooth(elapsed/500):voted?1-pull:smooth(cardMs/500)*(1-pull);
     if(focus||kicking){
-      const x=voted||kicking?w/2:scene?scene.x+size*.26+(scene.x<w/2?1:-1)*27*height/107:focus.cx;
-      const y=voted||kicking?center:scene?scene.y+size*.51+height*(.82-19/107):focus.cy-height*.5;
+      let x=w/2,y=center;
+      if(voted||scene&&focus){
+        const {torso,head}=dolls.get(focus.p.id);
+        const pan=voted?smooth(elapsed/500):1;
+        x+=(torso.position.x*.8+head.position.x*.2)*height/107*pan;
+        y+=(torso.position.y*.8+head.position.y*.2)*height/107*pan;
+      }else if(focus){
+        x=focus.cx;
+        y=focus.cy-height*.5;
+      }
       const zoom=2.4;
       ctx.save();
       ctx.translate((w/2-x*zoom)*blend,(h/2-y*zoom)*blend);
       ctx.scale(1+(zoom-1)*blend,1+(zoom-1)*blend);
     }
     background(shade);
-    const actors=out?verdict(out,elapsed,now):[];
     let selection;
     hit=null;
     for(const s of seats){
@@ -981,7 +1015,7 @@ export function createSquare(canvas,badge,send,ready,stab){
         label(p,x,y-size*.52,size*1.25,skins[p.color].face);
       }
       if(p.dead&&p.id!==out){
-        if(fallen)body(s);
+        if(fallen||p.exiled&&s!==focus)body(s);
         continue;
       }
       if(phase==='vote'||phase==='verdict'){
@@ -1009,9 +1043,8 @@ export function createSquare(canvas,badge,send,ready,stab){
       const {x,y,p,step}=a;
       const front=p===focus?.p;
       if(front)reveal(focus,cardMs,1-pull);
-      if(kicking&&p.id===out)ctx.globalAlpha=1-smooth((elapsed-4890)/390);
-      avatar(ctx,skins[p.color],x,y,height,a.pose);
-      ctx.globalAlpha=1;
+      if(a.doll)body(a.doll);
+      else avatar(ctx,skins[p.color],x,y,height,a.pose);
       if(step>.77&&p.id!==out){
         if(kicking)ctx.globalAlpha=1-smooth(Math.min(elapsed,span-elapsed)/360);
         else if(front)ctx.globalAlpha=1-blend;
@@ -1019,9 +1052,9 @@ export function createSquare(canvas,badge,send,ready,stab){
         ctx.globalAlpha=1;
       }
     }
-    if(scene){
-      if(focus)reveal(scene,cardMs,1-pull);
-      body(scene,ms);
+    if(scene||voted){
+      if(focus)reveal(focus,cardMs,1-pull);
+      body(scene||focus,scene?ms:3500);
     }
     if(focus||kicking)ctx.restore();
     if(selection)panel(selection,night);
@@ -1038,14 +1071,14 @@ export function createSquare(canvas,badge,send,ready,stab){
       if(changed){done=false;struck=-1;}
       const first=!state||msg.day===1&&changed&&msg.phase==='out';
       state=msg;
-      if(first)dolls.clear();
+      if(first){dolls.clear();engine=null;}
       if(first&&loaded)drawRoles();
       me=msg.players.find(p=>p.id===msg.id);
       if(first||seats.length!==msg.players.length||changed&&msg.phase==='visit')layout();
       else seats.forEach((s,i)=>s.p=msg.players[i]);
       dirty=true;
     },
-    clear(){dolls.clear();state=me=menu=hit=null;seats=[];trips=[];duration=undefined;done=false;},
+    clear(){dolls.clear();engine=null;state=me=menu=hit=null;seats=[];trips=[];duration=undefined;done=false;},
     draw
   };
 }

@@ -42,7 +42,7 @@ function leader(counts){
 function publish(room,only){
   const lobby=room.phase==='lobby';
   const players=(lobby?[...room.players.values()]:room.seats).map(p=>({
-    id:p.id,nickname:p.nickname,bot:!!p.bot,color:p.color,dead:!!p.dead,fallen:p.fallen
+    id:p.id,nickname:p.nickname,bot:!!p.bot,color:p.color,dead:!!p.dead,fallen:p.fallen,exiled:p.exiled
   }));
   const team=room.seats?.filter(p=>p.role==='impostor').map(p=>p.id);
   const packet={
@@ -89,7 +89,7 @@ function phase(room,name,span=0,result){
   if(name==='lobby'){
     room.seats=null;
     room.day=0;
-    for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,role:null,slot:null,vote:null,action:null,visit:undefined});
+    for(const p of room.players.values())Object.assign(p,{dead:false,fallen:undefined,exiled:undefined,role:null,slot:null,vote:null,action:null,visit:undefined});
   }
   if(name==='out')room.day++;
   if(name==='vote'||name==='night'){
@@ -134,13 +134,15 @@ function advance(room){
     case 'verdict':{
       const out=alive.find(p=>p.id===room.result.id);
       if(!out)return finish(room,()=>phase(room,'in'));
+      return phase(room,'kick',6300,{id:out.id});
+    }
+    case 'kick':{
+      const out=room.seats.find(p=>p.id===room.result.id);
+      out.dead=true;
+      out.exiled=true;
       return phase(room,'reveal',3000,{id:out.id,role:out.role});
     }
-    case 'reveal':return phase(room,'kick',6300,room.result);
-    case 'kick':{
-      room.seats.find(p=>p.id===room.result.id).dead=true;
-      return finish(room,()=>phase(room,'in'));
-    }
+    case 'reveal':return finish(room,()=>phase(room,'in'));
     case 'in':return phase(room,'night',30000);
     case 'night':{
       const counts=tally(alive,'action');
