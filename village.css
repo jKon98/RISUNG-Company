@@ -33,7 +33,7 @@ img,canvas{-webkit-touch-callout:none}
 #testJobs div{padding:8px 0}
 #testJobs div+div{border-top:1px solid #d8d4d9}
 #testJobs b{flex:none;color:#247631}
-#testJobs b:is([data-role=impostor],[data-role=spy]){color:#b82c32}
+#testJobs b:is([data-role=impostor],[data-role=spy],[data-role=rogue]){color:#b82c32}
 #village button:enabled:hover{filter:brightness(1.07)}
 #village button:enabled:active{translate:0 2px}
 #village b{font-weight:500;font-variant-numeric:tabular-nums}
@@ -93,6 +93,7 @@ img,canvas{-webkit-touch-callout:none}
 #hall .dual>div{height:calc(var(--key)*1.36);width:calc(var(--key)*.65);display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:.13em}
 #hall .card.dual button{height:100%;min-height:0;width:100%;aspect-ratio:auto;font-size:.95em}
 #hall .card:is(.spy,.watcher)>i::after{background:url('/watcher.png') center/contain no-repeat;width:72%;aspect-ratio:54/29}
+#hall .card:is(.police,.rogue)>i::after{background:url('/baton.png') center/contain no-repeat;width:76%;aspect-ratio:45/42}
 #hall .illusion>i::after{background:url('/illusion.png') center/contain no-repeat;width:78%;aspect-ratio:58/41}
 #hall .card b{font-size:.8em}
 #hall .card button,#hall .duration button,#hall .strip button{

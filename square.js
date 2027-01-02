@@ -73,8 +73,10 @@ function avatar(ctx,skin,x,y,h,pose){
     limb(ctx,sx,sy,mx,my,mx+14*Math.sin(elbow),my+14*Math.cos(elbow),6,true);
   }
   const near=pose.armed||turn<.025?0:dx<0?1:-1;
-  if(!pose.armed&&near!==-1)arm(-1);
-  if(near!==1)arm(1);
+  if(!pose.baton){
+    if(!pose.armed&&near!==-1)arm(-1);
+    if(near!==1)arm(1);
+  }
   ctx.beginPath();
   ctx.moveTo(waist-19+4*turn,hip);
   ctx.quadraticCurveTo(neck-16,top+9,neck-13,top-2);
@@ -84,7 +86,21 @@ function avatar(ctx,skin,x,y,h,pose){
   ctx.lineTo(waist,hip+6);
   ctx.fill();
   ctx.fillRect(neck-13,top-4,26,12);
-  if(near)arm(near);
+  if(pose.baton){
+    const lift=pose.ready;
+    const tap=pose.tap;
+    const grip=top+33-11*lift+tap*2;
+    const palm=grip+5+(tap-1)*lift*2;
+    limb(ctx,neck+13,top+8,neck+25,top+23,neck+12,palm,6,true);
+    limb(ctx,neck-13,top+8,neck-25,top+22,neck-16,grip,6,true);
+    ctx.save();
+    ctx.translate(neck-16,grip);
+    ctx.rotate(2.4*(1-lift)+lift*(.81-.68*(1-tap)));
+    ctx.scale(-1,1);
+    ctx.globalAlpha*=lift;
+    ctx.drawImage(pose.baton,-35,-32,45,42);
+    ctx.restore();
+  }else if(near)arm(near);
   if(turn<.5){
     for(const side of [-1,1]){
       if(side===-1&&pose.armed)continue;
@@ -103,7 +119,7 @@ function avatar(ctx,skin,x,y,h,pose){
     ctx.drawImage(skin.head,-21,-25);
     const blink=time%4.37;
     const open=blink<.19?9-8*rest*Math.sin(blink*Math.PI/.19)**2:9;
-    const look=dx*weight*4;
+    const look=pose.look??dx*weight*4;
     ctx.drawImage(skin.body,34,10,22,9,-11+look,-13.5-open/2,22,open);
     const jaw=pose.voice>.012?Math.min(1,pose.voice*16)*(1.8+1.6*Math.sin(time*38)):0;
     ctx.drawImage(skin.body,39,20,13,7,-6+look*.8,-8+jaw,13,7);
@@ -111,6 +127,7 @@ function avatar(ctx,skin,x,y,h,pose){
   ctx.restore();
 }
 
+const police=job=>job==='police'||job==='rogue';
 const watching=job=>job==='watcher'||job==='spy';
 const clamp=t=>Math.min(1,Math.max(0,t));
 function routes(seats,size,height,trips=[]){
@@ -126,7 +143,7 @@ function routes(seats,size,height,trips=[]){
     return {l,r,t,b,s,exit,end,door,rear};
   });
   for(const trip of trips){
-    if(!trip.from)nodes.push(trip.center);
+    if(!trip.from&&!nodes.includes(trip.center))nodes.push(trip.center);
   }
   for(const a of nodes){
     a.links=[];
@@ -176,13 +193,17 @@ function routes(seats,size,height,trips=[]){
   for(const {s,exit,end,door} of boxes)s.path=route(exit,end,door);
   for(const trip of trips){
     const from=boxes.find(b=>b.s===trip.from),to=boxes.find(b=>b.s===trip.to);
-    trip.path=route(from?.exit||trip.center,to.exit,from?.door,to.door);
-    if(trip.colors){
-      trip.entry=trip.path;
-      trip.path=route(trip.center,to.rear);
+    if(trip.guests){
+      trip.path=route(from.exit,to.rear,from.door);
       const x=to.s.x-size*.36,y=to.s.y-size*.012;
       const end=trip.path.at(-1);
       trip.path.push({x,y,d:end.d+Math.hypot(x-end.x,y-end.y)});
+    }else{
+      trip.path=route(from?.exit||trip.center,to.exit,from?.door,trip.cop?null:to.door);
+      if(trip.cop){
+        const end=trip.path.at(-1);
+        trip.path.push({x:end.x-height*.88,y:end.y,d:end.d+height*.88});
+      }
     }
   }
 }
@@ -300,11 +321,12 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
   blood.src='/blood.webp';
   const star=new Image();
   star.src='/mayor.png';
-  const eye=new Image(),gaze=new Image(),illusion=new Image();
+  const eye=new Image(),gaze=new Image(),illusion=new Image(),baton=new Image();
+  baton.src='/baton.png';
   illusion.src='/illusion.png';
   eye.src='/watcher.png';
   gaze.src='/watch-face.png';
-  const ready=Promise.all([eye.decode(),gaze.decode(),illusion.decode(),star.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
+  const ready=Promise.all([eye.decode(),gaze.decode(),illusion.decode(),baton.decode(),star.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
     canEdge=border(can,'white',6);
     dusk.width=field.width;
     dusk.height=field.height;
@@ -387,7 +409,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     const pixels=bar.getImageData(0,0,badge.width,badge.height);
     const data=pixels.data;
     const white=[255,255,255],green=[24,184,56],red=[238,44,54];
-    const dots={citizen:green,doctor:green,illusion:green,watcher:green,random:green,impostor:red,spy:red,randomImpostor:red};
+    const dots={citizen:green,doctor:green,illusion:green,watcher:green,police:green,rogue:red,random:green,impostor:red,spy:red,randomImpostor:red};
     const own=dots[roles[mine]]===red?red:[83,214,83];
     for(let i=0;i<data.length;i+=4){
       const slot=Math.floor(i/4%badge.width/66);
@@ -400,7 +422,8 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     roles.forEach((slot,i)=>{
       const job=i===mine?state.role:slot;
       const x=i*66;
-      if(watching(job))bar.drawImage(eye,x+9,15,44,24);
+      if(police(job))bar.drawImage(baton,x+9,6,44,41);
+      else if(watching(job))bar.drawImage(eye,x+9,15,44,24);
       else if(job==='illusion')bar.drawImage(illusion,x+9,12,44,31);
       else if(job==='doctor')bar.drawImage(icons,96,15,41,40,x+13,9,37,36);
       else if(i===mine&&job==='impostor')bar.drawImage(icons,96,76,33,35,x+14,8,35,37);
@@ -480,7 +503,8 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
   }
 
   function jobIcon(c,job){
-    if(watching(job))c.drawImage(eye,-37,-20,74,40);
+    if(police(job))c.drawImage(baton,-37,-35,74,69);
+    else if(watching(job))c.drawImage(eye,-37,-20,74,40);
     else if(job==='illusion')c.drawImage(illusion,-37,-26,74,52);
     else if(job==='doctor')c.drawImage(icons,96,15,41,40,-36,-35,72,70);
     else if(job==='impostor')c.drawImage(icons,96,76,33,35,-33,-35,66,70);
@@ -490,7 +514,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
   function reveal(s,ms,shrink){
     const {p}=s;
     const job=p.fallen||state.result?.role||state.role;
-    const name=job==='illusion'?'정신병자':watching(job)?'감시자':job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
+    const name=police(job)?'경찰':job==='illusion'?'정신병자':watching(job)?'감시자':job==='impostor'?'임포스터':job==='doctor'?'의사':'시민';
     const mayor=state.phase==='verdict';
     const fly=smooth((ms-(mayor?0:500))/430);
     const scale=Math.min(w*.89/532,h*.75/446);
@@ -522,7 +546,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       jobIcon(ctx,job);
       if(slide){
         ctx.globalAlpha=slide;
-        ctx.fillStyle=job==='impostor'||job==='spy'?'#d31826':'#00852c';
+        ctx.fillStyle=job==='impostor'||job==='spy'||job==='rogue'?'#d31826':'#00852c';
         ctx.font='bold 44px system-ui,"Noto Sans CJK KR",sans-serif';
         ctx.fillText(name,36+width/2+16*(1-slide),0);
       }
@@ -593,38 +617,42 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     }
     circle=[...seats].sort((a,b)=>a.cy-b.cy);
     trips=[];
-    let guest;
-    if(state.phase==='visit'){
+    const speed=height*.0019;
+    if(state.phase==='visit'&&state.visit){
       const self=seats.find(s=>s.p===me);
       const target=seats.find(s=>s.p.id===state.action);
+      const {count,cops=0,attacks,healed,saved,colors,patrol=0}=state.visit;
+      const center={x:w/2,y:mid+height/2};
       if(target&&watching(state.role)){
-        trips.push({center:{x:w/2,y:mid+height/2},to:target,colors:state.visit.colors});
-      }else if(target)trips.push({from:self,to:target,attack:state.role==='impostor',heal:state.visit.saved});
-      if(state.visit?.count){
-        guest={center:{x:w/2,y:mid+height/2},to:self};
-        trips.push(guest);
+        const guests=colors.map((color,i)=>({center,to:target,color,cop:i<patrol}));
+        trips.push({from:self,to:target,guests});
+      }else if(target){
+        trips.push({from:self,to:target,cop:police(state.role),attack:state.role==='impostor',heal:saved});
       }
-    }
-    routes(seats,size,height,trips);
-    if(guest){
-      const {count,attacks,healed}=state.visit;
-      trips.pop();
       for(let i=0;i<count;i++){
-        trips.push({...guest,attack:i<attacks,heal:healed&&attacks>0&&i===attacks});
+        trips.push({center,to:self,cop:i<cops,attack:i>=cops&&i<cops+attacks,heal:healed&&attacks>0&&i===cops+attacks});
       }
+      trips.sort((a,b)=>Number(b.cop)-Number(a.cop)||Number(b.attack)-Number(a.attack));
     }
-    const speed=height*.0019;
+    routes(seats,size,height,trips.flatMap(t=>t.guests?[t,...t.guests]:[t]));
     for(const s of seats)s.walk=s.path.at(-1).d/speed;
     let start=0;
     for(const trip of trips){
       trip.walk=trip.path.at(-1).d/speed;
       trip.start=start;
       trip.enter=300+trip.walk;
-      if(trip.colors){
-        trip.arrival=trip.entry.at(-1).d/speed;
-        trip.period=trip.arrival*2+2200;
-        trip.span=trip.enter*2+(trip.colors.length?1350+trip.period*trip.colors.length:4200);
-      }else trip.span=trip.enter*2+(trip.attack?3400:trip.heal?2400:1700);
+      let stay=trip.cop?3600:trip.attack?3400:trip.heal?2400:1700;
+      if(trip.guests){
+        let at=620;
+        for(const guest of trip.guests){
+          guest.walk=guest.path.at(-1).d/speed;
+          guest.start=at;
+          guest.span=guest.walk*2+(guest.cop?4600:2200);
+          at+=guest.span;
+        }
+        stay=trip.guests.length?at+730:4200;
+      }
+      trip.span=trip.enter*2+stay;
       start+=trip.span;
     }
     dirty=true;
@@ -754,7 +782,8 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     ctx.filter='brightness(1.31)';
     ctx.drawImage(actions,24,9,62,59,x-r/2,y-r/2,r,r);
     ctx.filter='none';
-    if(watching(state.role))ctx.drawImage(eye,x-r*.36,y-r*.24,r*.72,r*.39);
+    if(police(state.role))ctx.drawImage(baton,x-r*.37,y-r*.37,r*.74,r*.69);
+    else if(watching(state.role))ctx.drawImage(eye,x-r*.36,y-r*.24,r*.72,r*.39);
     else{
       const a=state.role==='doctor'?[110,19,41,40]:[110,80,33,35];
       ctx.drawImage(actions,...a,x-r*.323,y-r*.38,r*.646,r*.646);
@@ -913,7 +942,21 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     const trip=trips.find(t=>elapsed<t.start+t.span);
     hit=null;
     ctx.save();
-    let leaving=0,entering=0,inside,actor,hidden;
+    let leaving=0,entering=0,inside,actor,hidden,owner;
+    function patrol(officer,ms){
+      const post=officer.path.at(-1);
+      const door=officer.path.at(-2);
+      const rest=Math.min(ms,3600-ms);
+      const ready=smooth(rest/420);
+      const tap=Math.pow(.5+.5*Math.cos((ms-560)*Math.PI/260),2);
+      actor={x:post.x,y:post.y,alpha:1,color:officer.color,pose:{time:now*.001,baton,ready,tap,look:4*ready}};
+      const step=clamp((rest-820)/550);
+      entering=doorAt(rest-820);
+      if(step>0){
+        owner={x:door.x,y:trip.to.y+size*.082+height+(door.y-trip.to.y-size*.082-height)*step,
+          pose:{time:now*.001,dy:ms<1800?1:-1,look:-5*step,weight:Math.sin(step*Math.PI),phase:step*1.6,reach:13}};
+      }
+    }
     if(trip){
       const {from,path,walk,span}=trip;
       const local=elapsed-trip.start;
@@ -927,34 +970,39 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
         actor.alpha=from?1:smooth(dt/430);
       }
       const close=trip.attack||trip.heal?smooth((leg-trip.enter)/(trip.attack?510:350)):0;
-      const zoom=1+1.12*smooth(leg/480)+1.88*close;
+      let zoom=1+1.12*smooth(leg/480)+1.88*close;
       const focus=actor||(dt<=0?path[0]:path.at(-1));
       let x=focus.x*(1-close)+trip.to.x*close;
       let y=(focus.y-height/2)*(1-close)+trip.to.y*close;
-      if(trip.colors){
+      if(trip.cop){
+        entering=0;
+        if(dt>=walk)patrol(trip,inside);
+        const hold=smooth((dt-walk+360)/360);
+        zoom+=1.26*hold;
+        x+=height*.44*hold;
+        y-=height*.22*hold;
+      }
+      if(trip.guests){
         entering=0;
         if(dt>=walk){
           hidden=path.at(-1);
-          const {period,arrival}=trip;
-          const time=inside-620;
-          const color=trip.colors[Math.floor(time/period)];
-          if(color!==undefined){
-            const t=time%period;
-            const back=t>period/2;
-            const leg=Math.min(t,period-t);
+          const guest=trip.guests.find(g=>inside>=g.start&&inside<g.start+g.span);
+          if(guest){
+            const t=inside-guest.start;
+            const leg=Math.min(t,guest.span-t);
             const move=leg-500;
-            const guest=walkPath(trip.entry,clamp(move/arrival),back,now*.001);
+            const pos=walkPath(guest.path,clamp(move/guest.walk),t>guest.span/2,now*.001);
             const pan=smooth(leg/500);
-            x+=(guest.x-x)*pan;
-            y+=(guest.y-height/2-y)*pan;
-            entering=doorAt(arrival-move);
-            if(move>=0&&move<arrival){
-              actor=guest;
-              actor.color=color;
+            x+=(pos.x-x)*pan;
+            y+=(pos.y-height/2-y)*pan;
+            if(!guest.cop)entering=doorAt(guest.walk-move);
+            if(move>=0&&move<guest.walk){
+              actor=pos;
+              actor.color=guest.color;
               actor.alpha=smooth(move/350);
-            }
+            }else if(guest.cop&&move>=guest.walk)patrol(guest,t-500-guest.walk);
           }
-        }else if(actor)actor.color=me.color;
+        }
       }
       camera(x,y,zoom);
     }
@@ -970,6 +1018,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       if(p.fallen||p.exiled)body(s);
     }
     for(const s of seats)if(!actor||s.y+size*.43<=actor.y)house(s);
+    if(owner)avatar(ctx,dark[trip.to.p.color],owner.x,owner.y,height,owner.pose);
     if(trip?.attack&&inside>=0&&inside<3400)attack(trip,inside);
     if(actor){
       const skin=dark[actor.color??(trip.from?me.color:palette.length)];
