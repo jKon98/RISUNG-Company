@@ -278,7 +278,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
   const field=new Image();
   const dusk=document.createElement('canvas');
   field.src='/field.webp';
-  let lastFrame,engine,duration,center,done=false,struck=-1;
+  let lastFrame,view,engine,duration,center,done=false,struck=-1;
   const houses=new Image(),sheet=new Image(),actions=new Image(),icons=new Image();
   let state,me,seats=[],trips=[],menu,hit,w,h,size,height,font,nameWidth,dpr,dirty=true,loaded=false;
   houses.src='/houses.webp';sheet.src='/villager.webp';actions.src='/action.webp';
@@ -290,7 +290,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
   blood.src='/blood.webp';
   const star=new Image();
   star.src='/mayor.png';
-  Promise.all([star.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
+  const ready=Promise.all([star.decode(),knife.decode(),blood.decode(),houses.decode(),sheet.decode(),actions.decode(),icons.decode(),cross.decode(),field.decode(),can.decode()]).then(()=>{
     canEdge=border(can,'white',6);
     dusk.width=field.width;
     dusk.height=field.height;
@@ -576,7 +576,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       trip.walk=trip.path.at(-1).d/speed;
       trip.start=start;
       trip.enter=300+trip.walk;
-      trip.span=trip.enter*2+(trip.attack?3400:trip.heal?1200:1700);
+      trip.span=trip.enter*2+(trip.attack?3400:trip.heal?2400:1700);
       start+=trip.span;
     }
     dirty=true;
@@ -726,7 +726,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.font='bold '+r*.38+'px system-ui,"Noto Sans CJK KR",sans-serif';
       ctx.fillStyle='#302434';
-      ctx.fillText(state.day===1?'시장 투표':'투표하기',x,y,width*.91);
+      ctx.fillText('투표',x,y,width*.91);
     }
   }
   function idle(now){
@@ -897,7 +897,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
     if(trip?.heal){
       const {x,y}=trip.to;
       for(let i=0;i<11;i++){
-        const age=(inside-110-(i%4)*110)/1300;
+        const age=(inside-110-(i%4)*110)/1900;
         if(age<0||age>1)continue;
         const r=size*(.075+.016*(i%3));
         ctx.globalAlpha=Math.min(1,age*8,(1-age)*3);
@@ -975,8 +975,11 @@ export function createSquare(canvas,badge,send,stab,punch,open){
     lastFrame=now;
     const unit=height/73;
     const lobby=state.phase==='lobby';
-    const blend=lobby?1:state.run[me.id]?smooth(ms/520):0;
-    const zoom=lobby?1.28:1+1.28*blend;
+    const self=state.run[me.id];
+    const watch=!lobby&&(!self||self.down!=null);
+    const blend=lobby?1:smooth(ms/520);
+    let zoom=lobby?1.28:1+1.28*blend;
+    let x1=Infinity,x2=-Infinity,y1=Infinity,y2=-Infinity;
     const k=1-Math.exp(-dt/38);
     const ahead=Math.min(90,Math.max(0,now-(state.at??now)))/1000;
     const layers=[];
@@ -990,6 +993,12 @@ export function createSquare(canvas,badge,send,stab,punch,open){
       s.rx=(s.rx??r.x)*(1-k)+(r.x+vx*ahead)*k;
       s.ry=(s.ry??r.y)*(1-k)+(r.y+vy*ahead)*k;
       const x=w/2+s.rx*unit,y=center+s.ry*unit;
+      if(watch&&r.down==null){
+        x1=Math.min(x1,s.rx);
+        x2=Math.max(x2,s.rx);
+        y1=Math.min(y1,s.ry);
+        y2=Math.max(y2,s.ry);
+      }
       if(p===me){
         cx=x-w/2;
         cy=y-center;
@@ -1017,6 +1026,18 @@ export function createSquare(canvas,badge,send,stab,punch,open){
         simulate(engine,dolls,doll,Math.min(2400,age));
         advanced=doll.steps-before;
       }
+    }
+    if(watch&&x1<=x2){
+      const x=(x1+x2)/2,y=(y1+y2)/2;
+      const fit=Math.min(2.28,w*.91/((x2-x1)*unit+size*1.15),h*.84/((y2-y1)*unit+height+font*2));
+      view??=self?{x:self.x,y:self.y,zoom:2.28}:{x,y,zoom:fit};
+      const pan=1-Math.exp(-dt/125);
+      view.x+=(x-view.x)*pan;
+      view.y+=(y-view.y)*pan;
+      view.zoom+=(fit-view.zoom)*pan;
+      cx=view.x*unit;
+      cy=view.y*unit;
+      zoom=1+(view.zoom-1)*blend;
     }
     const left=w/2+cx*blend,top=center+cy*blend;
     function prop(c,s,x,y,near){
@@ -1047,7 +1068,10 @@ export function createSquare(canvas,badge,send,stab,punch,open){
     ctx.translate(w/2,center);
     ctx.scale(zoom,zoom);
     ctx.translate(-left,-top);
-    if(!lobby)background(0);
+    if(!lobby){
+      const pad=watch?Math.max(0,2*Math.abs(cx)*blend+w/zoom-w,2*Math.abs(cy)*blend+h/zoom-h):0;
+      background(0,pad);
+    }
     const visible=layers.filter(o=>!o.r&&!lobby||
       Math.abs(o.x-left)<w/(2*zoom)+size&&Math.abs(o.y-top)<h/(2*zoom)+size);
     visible.sort((a,b)=>a.depth-b.depth);
@@ -1252,6 +1276,12 @@ export function createSquare(canvas,badge,send,stab,punch,open){
     dirty=false;
   }
   return {
+    async portrait(canvas,color){
+      await ready;
+      canvas.width=43;
+      canvas.height=30;
+      canvas.getContext('2d').drawImage(skins[color].face,0,0);
+    },
     result(face,icon,p,won){
       const skin=skins[p.color];
       face.width=52;
@@ -1267,7 +1297,7 @@ export function createSquare(canvas,badge,send,stab,punch,open){
     get duration(){return duration;},
     update(msg,changed){
       if(changed||msg.vote||state?.action!==msg.action){menu=null;hit=null;}
-      if(changed){done=false;struck=-1;}
+      if(changed){done=false;struck=-1;view=null;}
       const first=!state||changed&&(msg.phase==='lobby'||msg.day===1&&msg.phase==='out');
       state=msg;
       if(first){dolls.clear();engine=null;seats=[];nearby.length=0;}

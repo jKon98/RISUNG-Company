@@ -275,7 +275,7 @@ export function createVillage({send,leave,stab}){
   toggle.onclick=()=>{
     slot.hidden=!slot.hidden;
     toggle.setAttribute('aria-expanded',String(!slot.hidden));
-    toggle.textContent='채팅';
+    toggle.classList.remove('unread');
     if(!slot.hidden){lines.scrollTop=lines.scrollHeight;input.focus();}
   };
   talk.onsubmit=event=>{
@@ -362,11 +362,15 @@ export function createVillage({send,leave,stab}){
       const line=document.createElement('div'),name=document.createElement('strong');
       name.textContent=msg.name;
       if(msg.mayor)name.className='mayor';
-      line.append(name,msg.body);
+      const face=document.createElement('canvas'),text=document.createElement('span');
+      square.portrait(face,msg.color);
+      line.style.backgroundColor=palette[msg.color]+'b8';
+      text.textContent=msg.body;
+      line.append(face,name,text);
       lines.append(line);
       if(lines.childElementCount>100)lines.firstChild.remove();
       lines.scrollTop=lines.scrollHeight;
-      if(!town.hidden&&slot.hidden)toggle.textContent='채팅 •';
+      if(!town.hidden&&slot.hidden)toggle.classList.add('unread');
       return;
     }
     const changed=state?.phase!==msg.phase;
@@ -410,7 +414,7 @@ export function createVillage({send,leave,stab}){
       town.classList.toggle('waiting',home);
       slot.hidden=true;
       toggle.setAttribute('aria-expanded','false');
-      toggle.textContent='채팅';
+      toggle.classList.remove('unread');
       slot.append(talk);
       lines.scrollTop=lines.scrollHeight;
     }
