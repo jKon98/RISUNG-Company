@@ -141,6 +141,7 @@ function avatar(ctx,skin,x,y,h,pose){
   ctx.restore();
 }
 
+const redJob=job=>job==='spy'||job==='rogue';
 const police=job=>job==='police'||job==='rogue';
 const watching=job=>job==='watcher'||job==='spy';
 const clamp=t=>Math.min(1,Math.max(0,t));
@@ -560,7 +561,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       jobIcon(ctx,job);
       if(slide){
         ctx.globalAlpha=slide;
-        ctx.fillStyle=job==='impostor'||job==='spy'||job==='rogue'?'#d31826':'#00852c';
+        ctx.fillStyle=job==='impostor'||redJob(job)?'#d31826':'#00852c';
         ctx.font='bold 44px system-ui,"Noto Sans CJK KR",sans-serif';
         ctx.fillText(name,36+width/2+16*(1-slide),0);
       }
@@ -637,7 +638,9 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       const target=seats.find(s=>s.p.id===state.action);
       const {count,cops=0,attacks,healed,saved,colors,patrol=0}=state.visit;
       const center={x:w/2,y:mid+height/2};
-      if(target&&watching(state.role)){
+      if(target&&state.kill){
+        trips.push({from:self,to:target,attack:true});
+      }else if(target&&watching(state.role)){
         const guests=colors.map((color,i)=>({center,to:target,color,cop:i<patrol}));
         trips.push({from:self,to:target,guests});
       }else if(target){
@@ -739,7 +742,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
 
   function target(p){
     if(me.dead||p.dead)return false;
-    return state.phase==='vote'||(state.phase==='night'&&p!==me&&p.id!==state.lastTarget&&state.role!=='citizen');
+    return state.phase==='vote'||(state.phase==='night'&&p!==me&&state.role!=='citizen'&&(p.id!==state.lastTarget||redJob(state.role)));
   }
 
   function pick(event){
@@ -747,7 +750,8 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     const x=event.clientX-rect.left,y=event.clientY-rect.top;
     if(state?.phase==='lobby')return nearby.find(o=>Math.abs(x-o.x)<=o.r&&Math.abs(y-o.y)<=o.r);
     if(state?.vote)return;
-    if(hit&&Math.abs(x-hit.x)<hit.w/2&&Math.abs(y-hit.y)<hit.h/2)return hit;
+    const button=hit?.find(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(y-b.y)<b.h/2);
+    if(button)return button;
     return seats.find(s=>target(s.p)&&Math.abs(x-s.x)<size*.51&&Math.abs(y-s.y)<size*.51);
   }
   canvas.onpointerdown=e=>{
@@ -764,8 +768,8 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
       if(item)open(item.panel);
       return;
     }
-    if(hit&&item===hit){
-      send({type:state.phase==='vote'?'vote':'action',id:menu});
+    if(hit?.includes(item)){
+      send(state.phase==='vote'?{type:'vote',id:menu}:{type:'action',id:menu,kill:item.kill});
       menu=null;
     }else menu=item&&item.p.id!==menu?item.p.id:null;
     hit=null;
@@ -791,15 +795,15 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
     ctx.fillStyle=state.mates?.includes(p.id)?'#ff3030':'#fff';
     ctx.fillText(text,x,y,max);
   }
-  function ability(x,y,r){
+  function ability(x,y,r,job){
     ctx.save();
     ctx.filter='brightness(1.31)';
     ctx.drawImage(actions,24,9,62,59,x-r/2,y-r/2,r,r);
     ctx.filter='none';
-    if(police(state.role))ctx.drawImage(baton,x-r*.37,y-r*.37,r*.74,r*.69);
-    else if(watching(state.role))ctx.drawImage(eye,x-r*.36,y-r*.24,r*.72,r*.39);
+    if(police(job))ctx.drawImage(baton,x-r*.37,y-r*.37,r*.74,r*.69);
+    else if(watching(job))ctx.drawImage(eye,x-r*.36,y-r*.24,r*.72,r*.39);
     else{
-      const a=state.role==='doctor'?[110,19,41,40]:[110,80,33,35];
+      const a=job==='doctor'?[110,19,41,40]:[110,80,33,35];
       ctx.drawImage(actions,...a,x-r*.323,y-r*.38,r*.646,r*.646);
     }
     ctx.restore();
@@ -807,12 +811,20 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
   function panel(s,night){
     const x=s.x,y=s.y+size*.1;
     const r=Math.max(34,Math.min(size*.44,h*.082));
-    const width=night?r:Math.max(r*2.3,size*.9);
-    hit={x,y,w:width,h:r};
+    const dual=night&&redJob(state.role);
+    const both=dual&&s.p.id!==state.lastTarget;
+    const width=night?(both?r*2.14:r):Math.max(r*2.3,size*.9);
     ctx.fillStyle='#09070bc7';
     ctx.beginPath();ctx.roundRect(x-width*.59,y-r*.68,width*1.18,r*1.36,r*.23);ctx.fill();
-    if(night)ability(x,y,r);
-    else{
+    if(night){
+      const jobs=both?[state.role,'impostor']:[dual?'impostor':state.role];
+      hit=jobs.map((job,i)=>{
+        const cx=both?x+(i-.5)*r*1.14:x;
+        ability(cx,y,r,job);
+        return {x:cx,y,w:r,h:r,kill:job==='impostor'};
+      });
+    }else{
+      hit=[{x,y,w:width,h:r}];
       label(s.p,x,s.y-size*.54,width);
       ctx.fillStyle='#fffdf6';
       ctx.beginPath();ctx.roundRect(x-width/2,y-r/2,width,r,r*.15);ctx.fill();
@@ -1400,7 +1412,7 @@ export function createSquare(canvas,badge,send,stab,punch,open,speech=new Map())
         ctx.restore();
       }
       if(night){
-        if(chosen)ability(x,y-size*.215,Math.max(25,size*.365));
+        if(chosen)ability(x,y-size*.215,Math.max(25,size*.365),state.kill?'impostor':state.role);
       }else if(still){
         label(p,s.tag,s.cy-height-font*.68,nameWidth);
       }else if(!out){
